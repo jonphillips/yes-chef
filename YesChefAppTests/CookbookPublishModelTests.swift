@@ -160,6 +160,11 @@ struct CookbookPublishModelTests {
       fetchState.isFetchingChanges = false
       await fake.waitUntilSaveCount(1)
       await fake.waitUntilProfileSaveCount(1)
+      let clock = ContinuousClock()
+      let deadline = clock.now + .seconds(2)
+      while model.progressText != nil, clock.now < deadline {
+        try await Task.sleep(for: .milliseconds(10))
+      }
       #expect(await fake.saveCallCount == 1)
       #expect(await fake.profileSaveCount == 1)
       #expect(model.progressText == nil)

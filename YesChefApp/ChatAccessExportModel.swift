@@ -19,6 +19,7 @@ final class ChatAccessExportModel {
     @Dependency(\.defaultDatabase) var database
     @Dependency(\.chatAccessFolderClient) var folderClient
     @Dependency(\.uuid) var uuid
+    @Dependency(\.date) var date
     let writer = ChatAccessExportWriter(defaults: defaults, makeUUID: { uuid() })
     let resolveFolder = folderClient.resolveFolder
     self.lifecycle = ChatAccessExportRefresh(
@@ -32,10 +33,7 @@ final class ChatAccessExportModel {
         try checkCancellation()
         return try ChatAccessExportCoding.encode(export)
       },
-      now: {
-        @Dependency(\.date.now) var now
-        return now
-      }
+      now: { date.now }
     )
   }
 
