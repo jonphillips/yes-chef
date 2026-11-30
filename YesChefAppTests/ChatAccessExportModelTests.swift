@@ -8,7 +8,7 @@ import YesChefCore
 @Suite(.serialized)
 @MainActor
 struct ChatAccessExportModelTests {
-  @Test func exportIfDueChecksThrottleBeforeResolvingFolderAndExportsAtFifteenMinutes() async throws {
+  @Test func backgroundRefreshChecksThrottleBeforeResolvingFolderAndExportsAtFifteenMinutes() async throws {
     let temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     let folder = ChatAccessFolder(containerURL: temporary, isDevelopment: false)
     let suiteName = "ChatAccessExportModelTests-\(UUID().uuidString)"
@@ -36,13 +36,13 @@ struct ChatAccessExportModelTests {
     } operation: {
       let model = ChatAccessExportModel(defaults: defaults)
 
-      await model.exportIfDue()
+      await model.appDidEnterBackground()
       #expect(await resolver.count == 0)
       let unchangedData = try Data(contentsOf: exportURL)
       #expect(unchangedData == previousData)
 
       _ = try await seedWriter.write(previousData, to: folder, generatedAt: generatedAt.addingTimeInterval(-15 * 60), force: true)
-      await model.exportIfDue()
+      await model.appDidEnterBackground()
 
       #expect(await resolver.count == 1)
       #expect(model.errorMessage == nil)
