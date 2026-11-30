@@ -5,7 +5,7 @@ Summary: Lift the export refresh lifecycle (when to export, the background task,
 out) into `ChatAccessKit`, and adopt it here. The behavior change is that Yes Chef stops running an export past its
 background time. No schema, sync, or export-format change.
 
-Implements: [jon-platform ADR-0011](../../../jon-platform/docs/adr/0011-chat-access-export-refresh.md). Galavant and Fit
+Implements: [jon-platform ADR-0011](../../../../jon-platform/docs/adr/0011-chat-access-export-refresh.md). Galavant and Fit
 Happens adopt the kit later, from their own briefs (`chat-access-export-refresh-adoption` in each).
 
 ## Why Yes Chef goes first
