@@ -9,6 +9,8 @@
 > in jon-platform alongside this ADR.
 
 Status: **Accepted** — 2026-10-22, after S0's device pass confirmed D2 (OQ1 answered below). Proposed 2026-10-21.
+**Amendment 6 (2026-11-30, proposed):** a chat reads the label vocabulary with `get_labels`, stages labels in it, and may
+send the recipe page's own photo. See Amendment 6.
 **Amended by jon-platform [ADR-0008](../../../jon-platform/docs/adr/0008-automatic-scheduled-backups.md)** (2026-10-25,
 built by effort [`automatic-backups`](../efforts/archive/automatic-backups.md)): the container's `Documents/` is now
 published so automatic backups show in Files. D2's "the container is not published" no longer holds. `MCP/`
@@ -995,3 +997,93 @@ The opening names `stage_prep_plan`. It must stay within 512 characters, so the 
 - **OQ8 — steps that serve the whole menu** ("clean the grill", "set the table"). D6 files a multi-dish step under
   one dish, and a step for no dish can't be staged. Revisit if chats keep producing menu-wide steps that end up
   forced under a dish.
+
+## Amendment 6 — A chat reads the label vocabulary, stages labels in it, and may send a real photo (2026-11-30)
+
+Status: **Proposed** — 2026-11-30, accepted on the merge of its plan PR. Adds one read tool, an optional label list
+and image to the recipe contract, a label check in `stage_recipe`'s result, and the vocabulary to the export
+(additive, no export version bump). Schema-free. Built by effort [`chat-labels-and-images`](../efforts/chat-labels-and-images.md).
+The house rule it follows is jon-platform ADR-0007 Amendment 2, proposed alongside.
+
+### Context
+
+Bright Lights designed its chat staging on 2026-11-30 (bright-lights ADR-0014). Jon asked that a chat staging places
+"come in with suggested tags that match what's already in our world", so its design gives the chat a read tool for
+the app's label vocabulary and checks the labels when it stages. Jon then asked whether Yes Chef does the same. It
+doesn't, as of `origin/main` a6d626a:
+
+- **The chat can't see the labels.** The read tools are `search_recipes`, `get_recipe`, `list_menus`, `get_menu` and
+  `get_meal_plan`. None returns the facets and labels.
+- **The chat's labels are thrown away.** The contract asks for `recipeCuisine` and `recipeCategory` as free text
+  ("cuisine or omit"). Create Recipe then runs `LabelProposer` (ADR-0049) from the title, summary, publisher and
+  ingredients (`CreateRecipeModel.swift`, `proposeLabels`), and the chat's cuisine and course aren't among its
+  inputs. The model that spent a conversation on the dish isn't asked, and a second model call that knows less is.
+- **No photo.** The JSON-LD extractor already reads `image` and `keywords` (`RecipeJSONLDExtractor.swift`), and web
+  capture already saves a hero photo through `fetchImageData`. The contract doesn't ask for an image, and Create
+  Recipe records pasted text only ("images are an addition later").
+
+### Amd 6-D1 — `get_labels` returns the vocabulary the proposer uses
+
+A new read tool, `get_labels`, returns `LabelVocabulary`: each visible facet in order, with its labels as paths
+within the facet (`["Mexican", "Oaxacan"]`) and how many recipes carry each, then the loose labels with counts.
+Hidden facets and labels are left out, as `LabelVocabulary` already leaves them out. The export gains this as an
+optional `labels` key, written by the same Core function. It's additive, so the export's `version` stays 1, and an
+older helper ignores it.
+
+### Amd 6-D2 — The contract carries labels in that vocabulary
+
+`yesChef:labels` is an optional list in the recipe JSON-LD:
+
+```json
+"yesChef:labels": [{"facet": "Cuisine", "path": ["Mexican", "Oaxacan"]}, {"label": "Weeknight"}]
+```
+
+- **The instructions say:** call `get_labels` first, use an existing label wherever one fits, and send a new one
+  only when nothing fits. `LabelProposer`'s Cuisine rule carries over: name a cuisine that isn't there yet rather
+  than force the nearest one.
+- **A chat never creates a facet.** A label naming a facet that doesn't exist is rejected with the list of facets.
+  Creating a dimension is its own act (ADR-0049 Amendment 2).
+- `recipeCuisine` and `recipeCategory` stay in the contract for ordinary schema.org readers. When `yesChef:labels` is
+  absent, they're used as labels the same way (D4), so a paste from a chat without the tools still helps.
+- **The marker stays `YC-RECIPE-CONTRACT: v2`.** The field is optional, and the parser ignores keys it doesn't know,
+  which the effort's first test confirms. The Project source text changes, so Jon re-uploads it to the ChatGPT
+  Project once.
+
+### Amd 6-D3 — `stage_recipe` reports labels against the vocabulary
+
+After the existing decode, `stage_recipe` matches each label against the export's vocabulary with the proposer's
+normalized-name match. Its result says which matched, which are new, and the closest existing label for each new one
+("new: Szechuan; Cuisine has Sichuan"). The recipe is staged with new labels too; only a label naming an unknown
+facet is an error (D2). The report lets the model correct itself
+and stage again before Jon sees it. A missing or older export skips the report and never blocks staging.
+
+### Amd 6-D4 — Create Recipe shows the chat's labels as suggestions, and the proposer runs only without them
+
+When a staged or pasted recipe carries labels, Create Recipe maps them to `SuggestedLabel`s with the deterministic
+match: an existing label is `.existingCategory`, an unknown label in a known facet `.newChild`, an unknown loose label
+`.loose`. They appear in the existing suggestion chips.
+
+- **Existing labels start accepted. New ones start off** and need a tap, as ADR-0049 D2 requires.
+- **`LabelProposer` runs only when the recipe carries no labels,** which saves a model call on every recipe from a
+  chat that has the tools.
+- `SuggestionSource` gains `.chat`, transient like the others (ADR-0049 A4-D3).
+
+### Amd 6-D5 — A photo only when there's a real one
+
+The contract gains an optional `image`: the URL of the photo on the published recipe page the chat worked from, and
+nothing else.
+
+- **The instructions say:** send `image` only with the recipe page's own photo, and send `url` with it. Never a
+  generated, stock, or search-result image. A recipe the chat invented or adapted has no photo.
+- **Create Recipe fetches it** through `fetchImageData`, as web capture's hero is fetched, and shows it with its
+  source and **Remove**. Save keeps it as the recipe's photo. A fetch that fails is reported in the review, and the
+  recipe saves without it.
+- This is the effort's second slice. Labels matter on every recipe, and a photo only on some.
+
+### Amd 6 — consequences
+
+- One more read tool, named in the instructions' 512-character opening (Amd 2-D6).
+- The export grows by the vocabulary, which is small.
+- No synced schema change.
+- Galavant needs nothing from this yet: its ideas have kinds, not labels.
+
