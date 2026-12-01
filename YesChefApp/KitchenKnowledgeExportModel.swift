@@ -1,3 +1,4 @@
+import CloudSyncKit
 import Dependencies
 import Foundation
 import Observation
@@ -38,10 +39,11 @@ final class KitchenKnowledgeExportModel {
       // Resolving the ubiquity container can block, so it stays off the main actor.
       let url = try await Task.detached(priority: .utility) {
         guard let container = FileManager.default.url(
-          forUbiquityContainerIdentifier: "iCloud.com.jonphillips.yeschef"
+          forUbiquityContainerIdentifier: SharedBackupLocation.platformContainerIdentifier
         ) else { throw ExportError.iCloudUnavailable }
         let directory = container
           .appending(path: "Documents", directoryHint: .isDirectory)
+          .appending(path: "Yes Chef", directoryHint: .isDirectory)
           .appending(path: folderName, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appending(path: fileName)

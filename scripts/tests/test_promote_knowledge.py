@@ -32,6 +32,12 @@ class PromoteKnowledgeTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_default_export_path_uses_shared_jon_platform_folder(self):
+        self.assertEqual(
+            module.ICLOUD,
+            Path.home() / "Library/Mobile Documents/iCloud~com~jonphillips~platform/Documents/Yes Chef/Knowledge",
+        )
+
     def write_knowledge(self, data):
         self.knowledge_path.write_text(json.dumps(data))
 

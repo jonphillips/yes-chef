@@ -1,4 +1,6 @@
 import CloudSyncKit
+import Dependencies
+import Observation
 import SwiftUI
 import UniformTypeIdentifiers
 import YesChefCore
@@ -15,6 +17,7 @@ struct SettingsView: View {
   @State private var backupExport = DatabaseBackupExportModel(
     configuration: YesChefCloudSync.databaseBackupConfiguration
   )
+  @State private var backupFolder = BackupFolderModel()
   @State private var backupRestore: DatabaseBackupRestoreModel
   let automaticBackupModel: AutomaticBackupModel
   let chatAccessExportModel: ChatAccessExportModel
@@ -135,6 +138,7 @@ struct SettingsView: View {
 
         Button {
           Task {
+            await backupFolder.resolve()
             guard let snapshot = await backupExport.prepareBackupForExport() else { return }
             backupExportDocument = BackupExportDocument(snapshot: snapshot)
             backupExportFilename = backupExport.defaultFilename()
@@ -146,7 +150,10 @@ struct SettingsView: View {
         .disabled(backupExport.isPreparing)
 
         Button {
-          isPresentingBackupImporter = true
+          Task {
+            await backupFolder.resolve()
+            isPresentingBackupImporter = true
+          }
         } label: {
           HStack {
             Label("Restore from a Backup", systemImage: "externaldrive.badge.plus")
@@ -216,6 +223,7 @@ struct SettingsView: View {
       onCompletion: backupExportCompleted,
       onCancellation: backupExportCancelled
     )
+    .fileDialogDefaultDirectory(backupFolder.directoryURL)
     .fileImporter(
       isPresented: $isPresentingBackupImporter,
       // `.data` too: Galavant also exports a `.sqlite` backup type, and with both apps installed
@@ -224,6 +232,7 @@ struct SettingsView: View {
       allowedContentTypes: [.yesChefSQLiteBackup, .data],
       onCompletion: backupRestoreSelected
     )
+    .fileDialogDefaultDirectory(backupFolder.directoryURL)
     .alert("Restore This Backup?", isPresented: $isConfirmingRestore) {
       Button("Restore", role: .destructive) {
         Task {
@@ -471,6 +480,28 @@ struct SettingsView: View {
       } label: {
         SettingsPane.familyCookbook.label
       }
+    }
+  }
+}
+
+@MainActor
+@Observable
+private final class BackupFolderModel {
+  @ObservationIgnored @Dependency(\.automaticBackupClient) private var client
+  private(set) var directoryURL: URL?
+
+  func resolve() async {
+    do {
+      let configuration = YesChefCloudSync.databaseBackupConfiguration
+      guard let container = try await client.containerURL(configuration.backupContainerIdentifier) else {
+        directoryURL = nil
+        return
+      }
+      let directory = configuration.backupDirectory(in: container)
+      try await client.createDirectory(directory)
+      directoryURL = directory
+    } catch {
+      directoryURL = nil
     }
   }
 }

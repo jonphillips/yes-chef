@@ -89,8 +89,12 @@ targets:
           - remote-notification
         NSUbiquitousContainers:
           iCloud.com.jonphillips.yeschef:
-            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerIsDocumentScopePublic: false
             NSUbiquitousContainerName: Yes Chef
+            NSUbiquitousContainerSupportedFolderLevels: Any
+          iCloud.com.jonphillips.platform:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: jon-platform
             NSUbiquitousContainerSupportedFolderLevels: Any
         # ADR-0030's backup file type. This MUST live here, not hand-added to
         # YesChefApp/Info.plist: that file is generated from this block, so a
