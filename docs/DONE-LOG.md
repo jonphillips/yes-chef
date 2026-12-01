@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-11-30 — Chat-access export refresh adoption (`effort/chat-access-export-refresh`)
+
+- **Result:** Moved the Yes Chef export lifecycle to ChatAccessKit, resolved the simulator destination by available UDID, and fixed the existing cookbook publish completion assertion.
+- **Verification:** Ran against 546c78b (pushed to origin/effort/chat-access-export-refresh). Passed: xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=A4D672C4-6B04-4B80-9131-7C78648CA58F -skipMacroValidation test; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=A4D672C4-6B04-4B80-9131-7C78648CA58F -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. check-drift passed (907 YesChefPackage tests, 20 YesChefMCP tests, SwiftLint, and app test target build); generic iOS build passed; YesChefTests passed all 174 tests.
+- **Owed:** chat-access-export-refresh (Part 1 in jon-platform, then Part 2 here)'s device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-11-19 — Move grocery items (`effort/grocery-move-items`)
 
 - **Result:** Added grocery item selection mode and transactional cross-list moves that preserve item identities, merge compatible lines with the existing consolidation logic, and leave trip assignments unchanged. Updated grocery help and added core and model regression coverage.

@@ -184,7 +184,13 @@ $qr swift test --package-path YesChefMCP
 # ---------------------------------------------------------------------------
 
 app_test_scheme="YesChef"
-app_test_destination="platform=iOS Simulator,name=iPhone 17 Pro"
+available_simulator_udids="$(xcrun simctl list devices available | grep -oE '[0-9A-Fa-f-]{36}')"
+app_test_udid="${available_simulator_udids%%$'\n'*}"
+if [[ -z "$app_test_udid" ]]; then
+  echo "check-drift.sh: no available iOS simulator was found; cannot build the app test target." >&2
+  exit 1
+fi
+app_test_destination="platform=iOS Simulator,id=$app_test_udid"
 
 if [[ -n "${YESCHEF_SKIP_APP_TEST_BUILD:-}" ]]; then
   cat >&2 <<EOF
