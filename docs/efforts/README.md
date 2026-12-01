@@ -27,6 +27,5 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [shared-icloud-folder.md](shared-icloud-folder.md) | jon-platform ADR-0013 | Ready |
 | [chat-labels-and-images.md](chat-labels-and-images.md) | ADR-0060 Amd 6 | Designed |
 
