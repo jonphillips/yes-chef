@@ -1,6 +1,6 @@
 #!/bin/sh
 # Report pending Yes Chef knowledge exports for TestFlight preflight. Always non-failing.
-folder="$HOME/Library/Mobile Documents/iCloud~com~jonphillips~yeschef/Documents/Knowledge"
+folder="$HOME/Library/Mobile Documents/iCloud~com~jonphillips~platform/Documents/Yes Chef/Knowledge"
 [ -d "$folder" ] || exit 0
 for file in "$folder"/*.json; do
   [ -f "$file" ] || continue

@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-01 — Yes Chef files move under the shared iCloud folder (`effort/yes-chef-s-files-move-under-iclo`)
+
+- **Result:** Automatic backups and Kitchen Knowledge now use jon-platform/Yes Chef/, the app no longer publishes its own Files container, and knowledge promotion reads the shared path.
+- **Verification:** Ran against 8b5ede3 (pushed to origin/effort/yes-chef-s-files-move-under-iclo). Passed: ./scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=A4D672C4-6B04-4B80-9131-7C78648CA58F -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. check-drift passed (907 YesChefPackage tests, 20 MCP tests, app test target compiled); promote-knowledge 7 tests and the generic iOS build passed.
+- **Owed:** shared-icloud-folder Dispatch 1's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-11-30 — Chat-access export refresh adoption (`effort/chat-access-export-refresh`)
 
 - **Result:** Moved the Yes Chef export lifecycle to ChatAccessKit, resolved the simulator destination by available UDID, and fixed the existing cookbook publish completion assertion.

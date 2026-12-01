@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 KNOWLEDGE = ROOT / "YesChefPackage/Sources/YesChefCore/Resources/BuiltInKnowledge.json"
-ICLOUD = Path.home() / "Library/Mobile Documents/iCloud~com~jonphillips~yeschef/Documents/Knowledge"
+ICLOUD = Path.home() / "Library/Mobile Documents/iCloud~com~jonphillips~platform/Documents/Yes Chef/Knowledge"
 
 
 def normalize(value):

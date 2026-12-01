@@ -195,7 +195,7 @@ struct DatabaseBackupTests {
       return
     }
     #expect(bytes > 0)
-    let backupFolder = containerURL.appendingPathComponent("Documents/Backups", isDirectory: true)
+    let backupFolder = YesChefCloudSync.databaseBackupConfiguration.backupDirectory(in: containerURL)
     let automaticFile = try #require(
       FileManager.default.contentsOfDirectory(at: backupFolder, includingPropertiesForKeys: nil)
         .first { $0.lastPathComponent.hasPrefix("YesChef-Auto-") && $0.pathExtension == "sqlite" }

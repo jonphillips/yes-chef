@@ -3,7 +3,7 @@
 Status: Ready
 Summary: Yes Chef's backups and Kitchen Knowledge exports go to `jon-platform/Yes Chef/` in the shared `iCloud.com.jonphillips.platform` container, Back Up Now and Restore open there, and Yes Chef stops publishing its own container, so the *Yes Chef* folder leaves the top of iCloud Drive. No schema, sync, or sharing change.
 
-**Implements:** jon-platform [ADR-0013](../../../jon-platform/docs/adr/0013-one-jon-platform-folder-in-icloud-drive.md)
+**Implements:** jon-platform [ADR-0013](../../../../jon-platform/docs/adr/0013-one-jon-platform-folder-in-icloud-drive.md)
 Rollout step 2. Read the ADR first, D4 especially. `CloudSyncKit` already has everything this needs (jon-platform
 #226). Fit Happens went first and passed its gate (fit-happens #46, its DONE-LOG 2026-12-01); this follows the same
 shape. Fit Happens' gate found one gap, so item 4 below is new here.

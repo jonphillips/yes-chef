@@ -40,6 +40,7 @@ public enum YesChefCloudSync {
     declaredSchemaVersion: 63,
     lastPreRestoreDefaultsKey: "YesChefDatabaseBackupLastPreRestorePath",
     cloudSync: configuration,
+    sharedBackupLocation: .platform(folderName: "Yes Chef"),
     variant: backupVariant,
     liveStoreURL: { try YesChefDatabaseStorage.liveSharedDatabaseURL() },
     migrate: { try DependencyValues.migrateRestoreCandidate(at: $0) }
