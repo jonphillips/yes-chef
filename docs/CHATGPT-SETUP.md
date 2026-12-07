@@ -63,7 +63,7 @@ SCRIPT
 chmod 755 ~/.local/bin/yeschef-mcp-dev
 ```
 
-Create a separate tunnel in Platform, then run `~/code/jon-platform/scripts/mcp-tunnel init yeschef-dev <dev-tunnel-id> "$HOME/.local/bin/yeschef-mcp-dev" --health-port 8083` and `~/code/jon-platform/scripts/mcp-tunnel install-agent yeschef-dev`. Add that tunnel as a separately named Yes Chef Dev plugin in ChatGPT. Use the Dev plugin for Dev hand-offs and the existing Yes Chef plugin for TestFlight; do not enable both in the same chat. Use the general tunnel setup in jon-platform's `docs/ios/mcp-access.md` for key and plugin setup. The Dev app removes its own legacy export from the production folder once on launch; exports from old installations cannot be identified safely by another install.
+Create a separate tunnel in Platform, then run `~/code/jon-platform/scripts/mcp-tunnel init yeschef-dev <dev-tunnel-id> "$HOME/.local/bin/yeschef-mcp-dev" --health-port 8085` and `~/code/jon-platform/scripts/mcp-tunnel install-agent yeschef-dev`. Add that tunnel as a separately named Yes Chef Dev plugin in ChatGPT. Use the Dev plugin for Dev hand-offs and the existing Yes Chef plugin for TestFlight; do not enable both in the same chat. Use the general tunnel setup in jon-platform's `docs/ios/mcp-access.md` for key and plugin setup. The Dev app removes its own legacy export from the production folder once on launch; exports from old installations cannot be identified safely by another install.
 
 ### After a helper update
 
