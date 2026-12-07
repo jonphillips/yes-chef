@@ -27,5 +27,6 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
+| [chat-export-on-change.md](chat-export-on-change.md) | jon-platform ADR-0011 Amd 1 | Ready |
 | [chat-labels-and-images.md](chat-labels-and-images.md) | ADR-0060 Amd 6 | Designed |
 
