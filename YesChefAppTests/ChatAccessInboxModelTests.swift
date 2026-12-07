@@ -584,13 +584,13 @@ struct ChatAccessInboxModelTests {
     }
   }
 
-  @Test
-  func newRecipeReturnStaysUnclaimedUntilSave() async throws {
+  @Test(arguments: [AIHandoffTaskType.adjustRecipe, .recipe])
+  func newRecipeReturnStaysUnclaimedUntilSave(task: AIHandoffTaskType) async throws {
     let (folder, defaults, suiteName, temporary) = try fixture()
     defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
     let handoffID = UUID(), recipeID = UUID(), recorder = InboxClaims()
     let create = CreateRecipeCoordinator()
-    let label = "YC-NEW-RECIPE:\n"
+    let label = task == .recipe ? "YC-NEW-RECIPE:\n" : ""
     let text = "YC-HANDOFF: \(handoffID.uuidString)\n\(label){\"@context\":\"https://schema.org\",\"@type\":\"Recipe\",\"name\":\"Soup\",\"recipeIngredient\":[\"1 cup water\"],\"recipeInstructions\":[{\"@type\":\"HowToStep\",\"text\":\"Heat it.\"}]}"
     try await withDependencies {
       try $0.bootstrapDatabase()
@@ -605,7 +605,7 @@ struct ChatAccessInboxModelTests {
       try await database.write { db in
         try Recipe.insert { Recipe(id: recipeID, title: "Original", dateCreated: .now, dateModified: .now) }.execute(db)
         try AIHandoffRepository.create(AIHandoff(id: handoffID, sourceType: .recipe, sourceID: recipeID,
-          taskType: .recipe, createdAt: .now, exportedPrompt: "Recipe: Original"), in: db)
+          taskType: task, createdAt: .now, exportedPrompt: "Recipe: Original"), in: db)
       }
       let url = folder.inboxURL.appending(path: "20261022T180000Z-\(handoffID.uuidString).ycreturn")
       let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
