@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import SQLiteData
 
 /// Text-only snapshot shared with the macOS MCP helper. The format is deliberately
@@ -138,6 +139,14 @@ public enum ChatAccessExportCoding {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     return try encoder.encode(export)
+  }
+
+  public static func fingerprint(_ export: ChatAccessExport) throws -> String {
+    var normalized = export
+    normalized.generatedAt = Date(timeIntervalSince1970: 0)
+    normalized.device = ""
+    let digest = SHA256.hash(data: try encode(normalized))
+    return digest.map { String(format: "%02x", $0) }.joined()
   }
 
   public static func decode(_ data: Data) throws -> ChatAccessExport {

@@ -24,6 +24,7 @@ Dev, on CloudKit Development.
 - **grocery-move-items MV move selected grocery items to another list:** On iPhone 17 Pro and iPad Pro 13-inch, verify Select Items, selection across purchased and assumed pantry rows, Move to merging matching lines, and Done and list-switch behavior. ([brief](efforts/archive/grocery-move-items.md))
 - **chat-access-export-refresh (Part 1 in jon-platform, then Part 2 here):** On iPhone, after Settings → Chat Access shows a last export more than 15 minutes old, background Yes Chef and confirm chat reads an export from just now; Settings → Refresh then shows a new Last export time. ([brief](efforts/archive/chat-access-export-refresh.md))
 - **shared-icloud-folder Dispatch 1:** After the architect moves the old backups on the Mac, verify Files shows jon-platform with Fit Happens and Yes Chef, the old automatic backups are in jon-platform/Yes Chef/Backups, Back Up Now and Restore open there, and the top-level Yes Chef folder is gone on iPhone and Mac. ([brief](efforts/archive/shared-icloud-folder.md))
+- **chat-export-on-change Dispatch 1 (jon-platform package PR, then the Yes Chef PR):** On iPhone, refresh Chat Access, save a new recipe and switch to ChatGPT immediately; confirm chat finds it and export age is about 0 minutes. Then switch away and back without edits; confirm Last export time is unchanged. ([brief](efforts/archive/chat-export-on-change.md))
 
 ## Held
 
