@@ -13,6 +13,8 @@ Status: **Accepted** — 2026-10-22, after S0's device pass confirmed D2 (OQ1 an
 send the recipe page's own photo. See Amendment 6.
 **Amendment 7 (2026-12-06, proposed):** an item that opens into Create Recipe stays in From Chat until a recipe from it is
 saved, so a relaunch doesn't lose the chat's output. See Amendment 7.
+**Amendment 8 (2026-12-07, proposed):** `add_to_grocery_list` adds lines to the default grocery list. A device applies
+them with no review, the first exception to D3. See Amendment 8.
 **Amended by jon-platform [ADR-0008](../../../jon-platform/docs/adr/0008-automatic-scheduled-backups.md)** (2026-10-25,
 built by effort [`automatic-backups`](../efforts/archive/automatic-backups.md)): the container's `Documents/` is now
 published so automatic backups show in Files. D2's "the container is not published" no longer holds. `MCP/`
@@ -1150,3 +1152,87 @@ Recipe without staging the text again. Staging it again would raise the replace 
 - A recipe item now stays in the inbox for as long as it's unsaved. `json` items don't expire unclaimed, so it waits.
   A `.ycreturn` still expires unclaimed after 30 days (`ChatInboxRetention.interval`), as it does today.
 - No schema, sync, contract, or helper change.
+
+## Amendment 8 — A chat adds items to the grocery list, with no review (2026-12-07)
+
+Status: **Proposed** — 2026-12-07, accepted on the merge of its plan PR. The first exception to D3's "writes stage
+only". Schema-free; adds one tool and one inbox kind. Built by effort [`chat-grocery-add`](../efforts/chat-grocery-add.md).
+
+### Context
+
+Jon, 2026-12-07: "Could be nice to have an MCP command to add something to grocery list. This should be frictionless
+... I know we like to have me approve stuff, but I'm hoping this could happen without a committee needed to review."
+
+D3 makes every chat write a staged proposal that Jon reviews on a device before anything touches the library.
+That earns its keep for a recipe, a menu, a menu day or a prep plan: each is a lot of structure, the model can get it
+wrong in ways that are tedious to undo, and some of it replaces what's there. A grocery item is none of those things.
+It's one line of text, it only adds, and it's undone with a swipe. A review screen for "2 lemons" costs more than the
+mistake it would catch.
+
+The helper still can't write the database (D2), so "no review" can't mean "written from the Mac". It means a device
+applies the item on its own, the next time it sees it.
+
+### Amd 8-D1 — `add_to_grocery_list` stages lines that a device applies without asking
+
+- **The tool** takes `items`, a list of strings, one grocery line each, written the way Jon would type them into the
+  list's add field: "2 lemons", "parmesan, a wedge", "paper towels". The helper checks each line with the same parse
+  rapid add uses (`GroceryRapidAddItem(line:)`). If a line has no item, the call fails with `isError: true` and names
+  the line, so the model can fix it. Otherwise it writes one `.ycgrocery` file to the inbox. There's no cap on the
+  number of lines: the file is a few hundred bytes of text, and a cap would only make the model split a list.
+- **Annotations:** `readOnlyHint: false, destructiveHint: false`, the same as every staging tool. Yes Chef adds no
+  confirmation of its own. A chat client may still ask before any write tool (ChatGPT does, unless Jon allows it for
+  the chat; Claude Code follows its permission settings). That prompt is the client's, not ours.
+- **A device applies it with no review.** When the app's inbox watcher sees a downloaded `.ycgrocery` file, it adds
+  each line to the **default grocery list** (`GroceryRepository.ensureDefaultList`), the same write as rapid add:
+  `addCustomItem` with the parsed title, amount, unit and notes. Then it claims the file. Nothing appears in
+  From Chat, and there's nothing to tap.
+- **Jon sees what happened.** The app shows the grocery-add toast ("Added 3 items from chat to My Grocery List").
+  Each item's source reads **From Chat**, with the line as sent, so a long-press shows where it came from
+  (`sourceTitle` is free text, so no new `GroceryItemSource` origin is needed).
+- **What stays the same as rapid add:** pantry settings don't skip anything (Jon asked for it by name), and nothing
+  merges at add time; **Consolidate List** merges later, as it does for typed items.
+
+### Amd 8-D2 — Applying twice adds nothing twice
+
+The iPhone and the iPad both watch the inbox, so both can see the file before either claims it. Every other kind
+claims after its write and relies on Jon acting on only one device. Here nobody acts, so both devices would add the
+items.
+
+So each item's id and its source's id are **derived from the file name and the line's position**
+(`DeterministicID.chatGroceryItem(file:line:)` and `…Source`), the pattern ADR-0068 D3 uses. A device that finds the
+first item already in its database (synced from the other device) skips the write and only claims. If both write
+before either syncs, CloudKit gets the same records twice and keeps one, because the ids are equal.
+
+If a device's write fails, it doesn't claim, and the file stays for the next pass. A claim that fails because the file
+is gone means another device took it, which is fine, as D3 already says.
+
+### Amd 8-D3 — Where it lands, and when
+
+- **When:** the next time Yes Chef is in the foreground on a device. iOS doesn't run the app to watch iCloud Drive,
+  so "add milk" said while the phone is locked lands when Jon next opens Yes Chef, within seconds (S0 measured about
+  7 s from Mac to iPhone). The tool's result says so, so the model doesn't claim the item is already on the list.
+- **Which list:** always the default list. The model can't see list names today (the export has no grocery data), and
+  "add to the Fresh list" is rare enough to do by hand. See OQ.
+- **A file that can't be read** (a newer format, a damaged file) is the one case that shows in From Chat: a row that
+  says the grocery add couldn't be read, with Discard. Applying a file you can't read is guessing.
+
+### Amd 8 — rejected
+
+- **A review step, even a one-tap one.** That's the committee Jon asked not to have.
+- **Writing from the Mac.** D2's reasons stand; the Mac is not a database peer.
+- **Skipping pantry items.** An item Jon named is an item he wants.
+- **Merging into an existing line at add.** Rapid add doesn't, and two "milk" lines are visible and easy to fix;
+  an automatic merge with no review isn't.
+
+### Amd 8 — consequences
+
+- D3 now reads: writes stage, and a staged change that only adds a line of text to a list may apply without review.
+  The next kind that wants this exception argues for it the same way; it's not a general escape hatch.
+- One new inbox kind (`.ycgrocery`, kept until claimed, like `json`) and one new tool. The server's instructions name
+  it in their opening (Amd 2-D6).
+- No schema, sync or export change.
+
+### Amd 8 — open question
+
+- **Naming a list.** If Jon wants "add this to the Thanksgiving Advance list", the export needs grocery list titles and
+  the tool an optional `list`. Not built until he asks.
