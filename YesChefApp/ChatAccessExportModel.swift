@@ -26,12 +26,15 @@ final class ChatAccessExportModel {
       writer: writer,
       resolveFolder: resolveFolder,
       isEnabled: { true },
-      build: { generatedAt, device, checkCancellation in
+      fingerprintedBuild: { generatedAt, device, checkCancellation in
         let export = try await database.read { db in
           try ChatAccessExportBuilder.build(in: db, generatedAt: generatedAt, device: device)
         }
         try checkCancellation()
-        return try ChatAccessExportCoding.encode(export)
+        return ChatAccessExportFingerprintBuild(
+          data: try ChatAccessExportCoding.encode(export),
+          fingerprint: try ChatAccessExportCoding.fingerprint(export)
+        )
       },
       now: { date.now }
     )

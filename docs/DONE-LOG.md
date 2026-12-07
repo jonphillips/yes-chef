@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-06 — Chat export refresh tracks library changes (`effort/the-chat-export-is-written-whene`)
+
+- **Result:** Yes Chef now fingerprints the normalized chat export and writes promptly when exported library content changes; unchanged content remains throttled.
+- **Verification:** Ran against 7dc9165 (pushed to origin/effort/the-chat-export-is-written-whene). Passed: `scripts/check-drift.sh` (909 YesChefCore tests, 20 MCP tests, SwiftLint, and app test target build-for-testing); `scripts/xcodebuild-summary.sh -scheme YesChef -destination 'platform=iOS Simulator,id=A4D672C4-6B04-4B80-9131-7C78648CA58F' -skipMacroValidation -only-testing:YesChefTests/ChatAccessExportModelTests test` (3 tests). Failed: none.
+- **Owed:** chat-export-on-change Dispatch 1 (jon-platform package PR, then the Yes Chef PR)'s device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-01 — Yes Chef files move under the shared iCloud folder (`effort/yes-chef-s-files-move-under-iclo`)
 
 - **Result:** Automatic backups and Kitchen Knowledge now use jon-platform/Yes Chef/, the app no longer publishes its own Files container, and knowledge promotion reads the shared path.

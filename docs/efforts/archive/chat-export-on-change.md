@@ -5,9 +5,9 @@ Summary: Switching away from Yes Chef writes a fresh chat export whenever the li
 instead of at most once per 15 minutes. The kit's refresh type takes an optional content fingerprint, and Yes Chef
 passes a hash of its export. No schema, sync, or export-format change.
 
-Implements: [jon-platform ADR-0011 Amendment 1](../../../jon-platform/docs/adr/0011-chat-access-export-refresh.md#amendment-1--a-changed-library-skips-the-throttle-2026-12-06).
-Follows [chat-access-export-refresh](archive/chat-access-export-refresh.md), which moved the lifecycle into
-`ChatAccessKit`. Makes [ADR-0060](../decisions/ADR-0060-chat-access-over-mcp.md) Amendment 2-D5's "recipe first"
+Implements: [jon-platform ADR-0011 Amendment 1](../../../../jon-platform/docs/adr/0011-chat-access-export-refresh.md#amendment-1--a-changed-library-skips-the-throttle-2026-12-06).
+Follows [chat-access-export-refresh](chat-access-export-refresh.md), which moved the lifecycle into
+`ChatAccessKit`. Makes [ADR-0060](../../decisions/ADR-0060-chat-access-over-mcp.md) Amendment 2-D5's "recipe first"
 flow hold: Jon saves the recipe, switches to ChatGPT, and chat finds it.
 
 ## Why
