@@ -11,6 +11,8 @@
 Status: **Accepted** — 2026-10-22, after S0's device pass confirmed D2 (OQ1 answered below). Proposed 2026-10-21.
 **Amendment 6 (2026-11-30, proposed):** a chat reads the label vocabulary with `get_labels`, stages labels in it, and may
 send the recipe page's own photo. See Amendment 6.
+**Amendment 7 (2026-12-06, proposed):** an item that opens into Create Recipe stays in From Chat until a recipe from it is
+saved, so a relaunch doesn't lose the chat's output. See Amendment 7.
 **Amended by jon-platform [ADR-0008](../../../jon-platform/docs/adr/0008-automatic-scheduled-backups.md)** (2026-10-25,
 built by effort [`automatic-backups`](../efforts/archive/automatic-backups.md)): the container's `Documents/` is now
 published so automatic backups show in Files. D2's "the container is not published" no longer holds. `MCP/`
@@ -145,6 +147,7 @@ This is ADR-0007 D3, unchanged except for where the inbox is:
 - **Claiming an item:** both the iPhone and the iPad see the inbox. Moving an item to `Processed/` is how a
   device claims it. If a device's move fails because the file is already gone, another device took it, and
   this device drops the item quietly. Discarding an item also moves it to `Processed/`.
+  *(Amendment 7 moves the claim for an item that opens into Create Recipe from Open to its first Save.)*
 
 **Out of scope here: returns that target an existing recipe** (a revision brief, learnings, `YC-HANDOFF`
 blocks). A paste never carries a recipe's identity (ADR-0042 D2 and Amd 1-D2). A tool call could carry an
@@ -1087,3 +1090,63 @@ nothing else.
 - No synced schema change.
 - Galavant needs nothing from this yet: its ideas have kinds, not labels.
 
+
+## Amendment 7 — A recipe from chat stays in From Chat until it's saved (2026-12-06)
+
+Status: **Proposed** — 2026-12-06, accepted on the merge of its plan PR. Narrows D3's claim rule for the items that
+open into Create Recipe. Schema-free, no contract or helper change. Built by effort
+[`chat-recipe-claim-on-save`](../efforts/chat-recipe-claim-on-save.md).
+
+### Context
+
+Jon, 2026-12-06: "If I start to review a recipe from chat, don't save it yet, navigate away (to, say, get a recipe
+photo), and come back, the staged recipe is often gone and the list is empty."
+
+As of `origin/main` 4f8437e:
+
+- **Opening a recipe row claims it first.** `ChatAccessInboxModel.open(_: Row)` calls `openAndClaim`, which moves
+  the file to `Processed/` and only then calls `CreateRecipeCoordinator.stage(text:)`. A `.ycreturn` whose review is
+  `.recipeNew` does the same: it's sent to Create Recipe, then claimed.
+- **Create Recipe holds the recipe in memory only.** That's ADR-0053 D4, and Amd 1 keeps the session across sidebar
+  switches, so moving around inside the app is safe.
+- **iOS ends a backgrounded app when it needs the memory.** Switching to Photos or Safari for a picture makes that
+  likely. On relaunch, Create Recipe is blank and From Chat no longer lists the item. The chat's work is gone from
+  the app, though the file still sits in `Processed/` until retention prunes it.
+
+The other kinds already work the safe way. A menu, a menu day and a prep plan are read on Open and claimed only after
+Create Menu or Apply writes. The recipe row is the one kind claimed before anything is written.
+
+### Amd 7-D1 — An item that opens into Create Recipe is claimed when a recipe from it is saved
+
+This applies to a `json` recipe row, and to a `.ycreturn` whose review is `.recipeNew`.
+
+- **Open reads the file and stages it,** with no claim. The row stays in From Chat.
+- **The session remembers which item its text came from:** the item whose text is in the compose box. A later
+  paste, intent, or accepted offer that replaces the compose text replaces or clears that link. An offer the cook
+  turns down leaves it alone.
+- **The first successful Save claims the linked item,** using the same claim code as today. `alreadyClaimed` is
+  dropped quietly. A failed claim after a successful save doesn't undo the save. It shows on the row with a Discard
+  hint, as Create Menu's failed claim does.
+- **Clear doesn't claim.** Clear discards the draft, not the chat's output; the row's Discard is how the item goes.
+- **Process death claims nothing,** so after a relaunch the row is back in From Chat and Open starts again. Edits made
+  in Create Recipe are still lost. That's ADR-0053 D4, unchanged.
+
+### Amd 7-D2 — The row shows that it's open, and Open takes you back to it
+
+While this device's session is linked to an item, its row reads **In Create Recipe**, and Open switches to Create
+Recipe without staging the text again. Staging it again would raise the replace offer over the cook's own draft.
+
+### Amd 7 — rejected
+
+- **Persist the draft or the staged text so it survives a relaunch.** That's the draft table ADR-0053 D4 rules out.
+  The inbox file is already the durable copy of the chat's output; it only needs to stay where it is until a save.
+- **Restore from `Processed/`.** That's a second listing to build, and the item should never have left the inbox.
+
+### Amd 7 — consequences
+
+- **Two devices can both open the same item before either saves,** because nothing marks it taken until a save. If
+  both save, the library gets two copies. That needs Jon to act on both devices, and the copy is easy to delete. A
+  lock file to prevent it isn't worth it for one cook.
+- A recipe item now stays in the inbox for as long as it's unsaved. `json` items don't expire unclaimed, so it waits.
+  A `.ycreturn` still expires unclaimed after 30 days (`ChatInboxRetention.interval`), as it does today.
+- No schema, sync, contract, or helper change.
