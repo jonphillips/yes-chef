@@ -27,7 +27,6 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [chat-recipe-claim-on-save.md](chat-recipe-claim-on-save.md) | ADR-0060 Amd 7 | Dispatched |
 | [chat-grocery-add.md](chat-grocery-add.md) | ADR-0060 Amd 8 | Ready |
 | [chat-labels-and-images.md](chat-labels-and-images.md) | ADR-0060 Amd 6 | Designed |
 

@@ -11,7 +11,7 @@
 Status: **Accepted** — 2026-10-22, after S0's device pass confirmed D2 (OQ1 answered below). Proposed 2026-10-21.
 **Amendment 6 (2026-11-30, proposed):** a chat reads the label vocabulary with `get_labels`, stages labels in it, and may
 send the recipe page's own photo. See Amendment 6.
-**Amendment 7 (2026-12-06, proposed):** an item that opens into Create Recipe stays in From Chat until a recipe from it is
+**Amendment 7 (2026-12-06, accepted, built by #552):** an item that opens into Create Recipe stays in From Chat until a recipe from it is
 saved, so a relaunch doesn't lose the chat's output. See Amendment 7.
 **Amendment 8 (2026-12-07, proposed):** `add_to_grocery_list` adds lines to the default grocery list. A device applies
 them with no review, the first exception to D3. See Amendment 8.
@@ -1095,9 +1095,9 @@ nothing else.
 
 ## Amendment 7 — A recipe from chat stays in From Chat until it's saved (2026-12-06)
 
-Status: **Proposed** — 2026-12-06, accepted on the merge of its plan PR. Narrows D3's claim rule for the items that
+Status: **Accepted** — 2026-12-06, on the merge of its plan PR (#548). **Built** 2026-12-07 by #552. Narrows D3's claim rule for the items that
 open into Create Recipe. Schema-free, no contract or helper change. Built by effort
-[`chat-recipe-claim-on-save`](../efforts/chat-recipe-claim-on-save.md).
+[`chat-recipe-claim-on-save`](../efforts/archive/chat-recipe-claim-on-save.md).
 
 ### Context
 

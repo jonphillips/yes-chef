@@ -21,7 +21,7 @@ struct ChatAccessInboxModelTests {
 
     try await withDependencies {
       try $0.bootstrapDatabase()
-      $0.chatAccessInboxFileClient = .init(read: { _ in text }, openAndClaim: { _, _ in "" },
+      $0.chatAccessInboxFileClient = .init(read: { _ in text },
         claim: { _, _ in }, maintain: { _, _, _ in })
     } operation: {
       let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
@@ -48,7 +48,7 @@ struct ChatAccessInboxModelTests {
       try $0.bootstrapDatabase()
       $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
       $0.createRecipeCoordinator = CreateRecipeCoordinator()
-      $0.chatAccessInboxFileClient = .init(read: { _ in "" }, openAndClaim: { _, _ in throw InboxReadFailure.unavailable },
+      $0.chatAccessInboxFileClient = .init(read: { _ in throw InboxReadFailure.unavailable },
         claim: { _, _ in }, maintain: { _, _, _ in })
     } operation: {
       let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
@@ -69,92 +69,137 @@ struct ChatAccessInboxModelTests {
   }
 
   @Test
-  func openClaimsTheFileThenStagesItsOriginalText() async throws {
+  func openReadsAndStagesWithoutClaimingTheRow() async throws {
     let (folder, defaults, suiteName, temporary) = try fixture()
-    defer {
-      defaults.removePersistentDomain(forName: suiteName)
-      try? FileManager.default.removeItem(at: temporary)
-    }
+    defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
     let coordinator = CreateRecipeCoordinator()
-
+    let claims = InboxClaims()
     try await withDependencies {
       try $0.bootstrapDatabase()
       $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
       $0.uuid = .incrementing
       $0.createRecipeCoordinator = coordinator
-      $0.chatAccessInboxFileClient = ChatAccessInboxFileClient(
-        read: { _ in "" },
-        openAndClaim: { _, _ in "original recipe JSON-LD" },
-        claim: { _, _ in },
-        maintain: { _, _, _ in }
-      )
+      $0.chatAccessInboxFileClient = .init(read: { _ in "original recipe JSON-LD" },
+        claim: { _, url in await claims.add(url) }, maintain: { _, _, _ in })
     } operation: {
       let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
       let row = makeRow(in: folder)
-      model.updateRows(from: [ChatAccessInbox.MetadataSnapshot(url: row.url, name: row.url.lastPathComponent, isCurrent: true)])
-
+      model.updateRows(from: [.init(url: row.url, name: row.url.lastPathComponent, isCurrent: true)])
       await model.open(try #require(model.rows.first))
-
-      #expect(model.rows.isEmpty)
+      #expect(model.rows.count == 1)
       #expect(coordinator.stagedText?.text == "original recipe JSON-LD")
+      #expect(coordinator.stagedText?.chatItemLink?.url == row.url)
+      #expect(await claims.urls.isEmpty)
+    }
+  }
+
+  @Test
+  func savingLinkedRecipeClaimsTheItemOnceAndRemovesItsRow() async throws {
+    let (folder, defaults, suiteName, temporary) = try fixture()
+    defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
+    let claims = InboxClaims()
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.createRecipeCoordinator = CreateRecipeCoordinator()
+      $0.chatAccessInboxFileClient = .init(read: { _ in "recipe" },
+        claim: { _, url in await claims.add(url) }, maintain: { _, _, _ in })
+    } operation: {
+      let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
+      let row = makeRow(in: folder)
+      let supersededURL = folder.inboxURL.appending(path: "20261022T190000Z-superseded.ycreturn")
+      model.updateRows(from: [.init(url: row.url, name: row.url.lastPathComponent, isCurrent: true)])
+      let link = CreateRecipeModel.ChatItemLink(url: row.url, superseded: [supersededURL])
+      await model.recipeSaved(from: link)
+      await model.recipeSaved(from: link)
+      #expect(await claims.urls == [row.url, supersededURL])
+      #expect(model.rows.isEmpty)
+    }
+  }
+
+  @Test
+  func openingLinkedRowReturnsToCreateRecipeWithoutReadingAgain() async throws {
+    let (folder, defaults, suiteName, temporary) = try fixture()
+    defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
+    let coordinator = CreateRecipeCoordinator()
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.uuid = .incrementing
+      $0.createRecipeCoordinator = coordinator
+      $0.chatAccessInboxFileClient = .init(read: { _ in throw InboxReadFailure.unavailable },
+        claim: { _, _ in }, maintain: { _, _, _ in })
+    } operation: {
+      let createRecipeModel = CreateRecipeModel()
+      let row = makeRow(in: folder)
+      createRecipeModel.pastedTextReceived(["original"], chatItemLink: .init(url: row.url, superseded: []))
+      let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
+      model.updateRows(from: [.init(url: row.url, name: row.url.lastPathComponent, isCurrent: true)])
+      var returnedToCreateRecipe = false
+      model.onCreateRecipeSelected = { returnedToCreateRecipe = true }
+
+      await model.open(try #require(model.rows.first), createRecipeModel: createRecipeModel)
+
+      #expect(returnedToCreateRecipe)
+      #expect(coordinator.stagedText == nil)
+      #expect(model.rows.count == 1)
+      #expect(model.rowErrors.isEmpty)
+    }
+  }
+
+  @Test
+  func failedClaimAfterSaveLeavesTheRowWithDiscardHint() async throws {
+    let (folder, defaults, suiteName, temporary) = try fixture()
+    defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.createRecipeCoordinator = CreateRecipeCoordinator()
+      $0.chatAccessInboxFileClient = .init(read: { _ in "recipe" },
+        claim: { _, _ in throw InboxReadFailure.unavailable }, maintain: { _, _, _ in })
+    } operation: {
+      let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
+      let row = makeRow(in: folder)
+      model.updateRows(from: [.init(url: row.url, name: row.url.lastPathComponent, isCurrent: true)])
+      await model.recipeSaved(from: .init(url: row.url, superseded: []))
+      #expect(model.rows.count == 1)
+      #expect(model.rowErrors[row.id]?.contains("Recipe saved, but this item couldn't be cleared:") == true)
+      #expect(model.rowErrors[row.id]?.contains("Discard it.") == true)
     }
   }
 
   @Test
   func failedReadKeepsTheRowAndShowsItsError() async throws {
     let (folder, defaults, suiteName, temporary) = try fixture()
-    defer {
-      defaults.removePersistentDomain(forName: suiteName)
-      try? FileManager.default.removeItem(at: temporary)
-    }
-
+    defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
     try await withDependencies {
       try $0.bootstrapDatabase()
       $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
       $0.createRecipeCoordinator = CreateRecipeCoordinator()
-      $0.chatAccessInboxFileClient = ChatAccessInboxFileClient(
-        read: { _ in "" },
-        openAndClaim: { _, _ in throw InboxReadFailure.unavailable },
-        claim: { _, _ in },
-        maintain: { _, _, _ in }
-      )
+      $0.chatAccessInboxFileClient = .init(read: { _ in throw InboxReadFailure.unavailable },
+        claim: { _, _ in }, maintain: { _, _, _ in })
     } operation: {
       let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
       let row = makeRow(in: folder)
-      model.updateRows(from: [ChatAccessInbox.MetadataSnapshot(url: row.url, name: row.url.lastPathComponent, isCurrent: true)])
-
+      model.updateRows(from: [.init(url: row.url, name: row.url.lastPathComponent, isCurrent: true)])
       await model.open(try #require(model.rows.first))
-
       #expect(model.rows.count == 1)
-      #expect(model.rowErrors[model.rows[0].id] == InboxReadFailure.unavailable.localizedDescription)
+      #expect(model.rowErrors[row.id] == InboxReadFailure.unavailable.localizedDescription)
     }
   }
 
   @Test
-  func alreadyClaimedDropsTheRowQuietly() async throws {
+  func alreadyClaimedDiscardDropsTheRowQuietly() async throws {
     let (folder, defaults, suiteName, temporary) = try fixture()
-    defer {
-      defaults.removePersistentDomain(forName: suiteName)
-      try? FileManager.default.removeItem(at: temporary)
-    }
-
+    defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
     try await withDependencies {
       try $0.bootstrapDatabase()
       $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
       $0.createRecipeCoordinator = CreateRecipeCoordinator()
-      $0.chatAccessInboxFileClient = ChatAccessInboxFileClient(
-        read: { _ in "" },
-        openAndClaim: { _, _ in throw HandoffInboxError.alreadyClaimed },
-        claim: { _, _ in throw HandoffInboxError.alreadyClaimed },
-        maintain: { _, _, _ in }
-      )
+      $0.chatAccessInboxFileClient = .init(read: { _ in "recipe" },
+        claim: { _, _ in throw HandoffInboxError.alreadyClaimed }, maintain: { _, _, _ in })
     } operation: {
       let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
       let row = makeRow(in: folder)
-      model.updateRows(from: [ChatAccessInbox.MetadataSnapshot(url: row.url, name: row.url.lastPathComponent, isCurrent: true)])
-
-      await model.open(try #require(model.rows.first))
-
+      model.updateRows(from: [.init(url: row.url, name: row.url.lastPathComponent, isCurrent: true)])
+      await model.discard(try #require(model.rows.first))
       #expect(model.rows.isEmpty)
       #expect(model.rowErrors.isEmpty)
     }
@@ -173,7 +218,7 @@ struct ChatAccessInboxModelTests {
       $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
       $0.uuid = .incrementing
       $0.handoffReviewCoordinator = HandoffReviewCoordinator()
-      $0.chatAccessInboxFileClient = .init(read: { _ in text }, openAndClaim: { _, _ in "" },
+      $0.chatAccessInboxFileClient = .init(read: { _ in text },
         claim: { _, url in await recorder.add(url) }, maintain: { _, _, _ in })
     } operation: {
       @Dependency(\.defaultDatabase) var database
@@ -203,7 +248,7 @@ struct ChatAccessInboxModelTests {
     try await withDependencies {
       try $0.bootstrapDatabase()
       $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
-      $0.chatAccessInboxFileClient = .init(read: { _ in "return" }, openAndClaim: { _, _ in "" },
+      $0.chatAccessInboxFileClient = .init(read: { _ in "return" },
         claim: { _, url in await recorder.add(url) }, maintain: { _, _, _ in })
     } operation: {
       let url = folder.inboxURL.appending(path: "20261022T180000Z-\(UUID().uuidString).ycreturn")
@@ -228,7 +273,7 @@ struct ChatAccessInboxModelTests {
       try $0.bootstrapDatabase()
       $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
       $0.chatAccessInboxFileClient = .init(read: { _ in "YC-HANDOFF: \(handoffID.uuidString)\nA revision" },
-        openAndClaim: { _, _ in "" }, claim: { _, url in await recorder.add(url) }, maintain: { _, _, _ in })
+        claim: { _, url in await recorder.add(url) }, maintain: { _, _, _ in })
     } operation: {
       @Dependency(\.defaultDatabase) var database
       try await database.write { db in
@@ -275,7 +320,7 @@ struct ChatAccessInboxModelTests {
     try await withDependencies {
       try $0.bootstrapDatabase()
       $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
-      $0.chatAccessInboxFileClient = .init(read: { _ in "" }, openAndClaim: { _, _ in "" },
+      $0.chatAccessInboxFileClient = .init(read: { _ in "" },
         claim: { _, _ in }, maintain: { _, _, _ in throw InboxReadFailure.unavailable })
     } operation: {
       let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
@@ -331,7 +376,8 @@ struct ChatAccessInboxModelTests {
     try await withDependencies {
       try $0.bootstrapDatabase()
       $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
-      $0.chatAccessInboxFileClient = .init(read: { _ in "" }, openAndClaim: { _, _ in "" }, claim: { _, _ in }, maintain: { _, _, _ in })
+      $0.chatAccessInboxFileClient = .init(read: { _ in "" },
+        claim: { _, _ in }, maintain: { _, _, _ in })
     } operation: {
       let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
       let url = makeRow(in: folder).url
@@ -370,7 +416,7 @@ struct ChatAccessInboxModelTests {
       $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
       $0.uuid = .incrementing
       $0.handoffReviewCoordinator = coordinator
-      $0.chatAccessInboxFileClient = .init(read: { _ in text }, openAndClaim: { _, _ in "" },
+      $0.chatAccessInboxFileClient = .init(read: { _ in text },
         claim: { _, url in await recorder.add(url) }, maintain: { _, _, _ in })
     } operation: {
       @Dependency(\.defaultDatabase) var database
@@ -404,7 +450,7 @@ struct ChatAccessInboxModelTests {
       try $0.bootstrapDatabase()
       $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
       $0.uuid = .incrementing
-      $0.chatAccessInboxFileClient = .init(read: { _ in text }, openAndClaim: { _, _ in "" },
+      $0.chatAccessInboxFileClient = .init(read: { _ in text },
         claim: { _, url in await recorder.add(url) }, maintain: { _, _, _ in })
     } operation: {
       @Dependency(\.defaultDatabase) var database
@@ -450,7 +496,7 @@ struct ChatAccessInboxModelTests {
       try $0.bootstrapDatabase()
       $0.date.now = now
       $0.uuid = .incrementing
-      $0.chatAccessInboxFileClient = .init(read: { _ in text }, openAndClaim: { _, _ in "" },
+      $0.chatAccessInboxFileClient = .init(read: { _ in text },
         claim: { _, url in await recorder.add(url) }, maintain: { _, _, _ in })
     } operation: {
       @Dependency(\.defaultDatabase) var database
@@ -485,7 +531,8 @@ struct ChatAccessInboxModelTests {
     let url = folder.inboxURL.appending(path: "20261110T120000Z-week.ycprepplan"), recorder = InboxClaims()
     try await withDependencies {
       try $0.bootstrapDatabase(); $0.date.now = now; $0.uuid = .incrementing
-      $0.chatAccessInboxFileClient = .init(read: { _ in text }, openAndClaim: { _, _ in "" }, claim: { _, url in await recorder.add(url) }, maintain: { _, _, _ in })
+      $0.chatAccessInboxFileClient = .init(read: { _ in text },
+        claim: { _, url in await recorder.add(url) }, maintain: { _, _, _ in })
     } operation: {
       @Dependency(\.defaultDatabase) var database
       let dishID = try await database.write { db -> UUID in
@@ -517,7 +564,7 @@ struct ChatAccessInboxModelTests {
     let url = folder.inboxURL.appending(path: "20261110T120000Z-\(recipeID.uuidString).ycrecipereturn")
     try await withDependencies {
       try $0.bootstrapDatabase()
-      $0.chatAccessInboxFileClient = .init(read: { _ in text }, openAndClaim: { _, _ in "" },
+      $0.chatAccessInboxFileClient = .init(read: { _ in text },
         claim: { _, url in await recorder.add(url) }, maintain: { _, _, _ in })
     } operation: {
       @Dependency(\.defaultDatabase) var database
@@ -538,7 +585,7 @@ struct ChatAccessInboxModelTests {
   }
 
   @Test(arguments: [AIHandoffTaskType.adjustRecipe, .recipe])
-  func newRecipeReturnOpensCreateAndMarksImported(task: AIHandoffTaskType) async throws {
+  func newRecipeReturnStaysUnclaimedUntilSave(task: AIHandoffTaskType) async throws {
     let (folder, defaults, suiteName, temporary) = try fixture()
     defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
     let handoffID = UUID(), recipeID = UUID(), recorder = InboxClaims()
@@ -551,7 +598,7 @@ struct ChatAccessInboxModelTests {
       $0.uuid = .incrementing
       $0.createRecipeCoordinator = create
       $0.handoffReviewCoordinator = HandoffReviewCoordinator()
-      $0.chatAccessInboxFileClient = .init(read: { _ in text }, openAndClaim: { _, _ in "" },
+      $0.chatAccessInboxFileClient = .init(read: { _ in text },
         claim: { _, url in await recorder.add(url) }, maintain: { _, _, _ in })
     } operation: {
       @Dependency(\.defaultDatabase) var database
@@ -565,8 +612,10 @@ struct ChatAccessInboxModelTests {
       await model.updateReturnRows(from: [.init(url: url, name: url.lastPathComponent, isCurrent: true)])
       await model.open(try #require(model.returnRows.first))
       #expect(create.stagedText?.text.contains("Soup") == true)
+      #expect(create.stagedText?.chatItemLink?.url == url)
+      #expect(model.returnRows.count == 1)
       #expect(try await database.read { db in try AIHandoffRepository.handoff(id: handoffID, in: db)?.status } == .imported)
-      #expect(await recorder.urls == [url])
+      #expect(await recorder.urls.isEmpty)
     }
   }
 
@@ -580,7 +629,7 @@ struct ChatAccessInboxModelTests {
       $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
       $0.uuid = .incrementing
       $0.handoffReviewCoordinator = HandoffReviewCoordinator()
-      $0.chatAccessInboxFileClient = .init(read: { _ in text }, openAndClaim: { _, _ in "" },
+      $0.chatAccessInboxFileClient = .init(read: { _ in text },
         claim: { _, _ in }, maintain: { _, _, _ in })
     } operation: {
       @Dependency(\.defaultDatabase) var database

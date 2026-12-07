@@ -12,6 +12,7 @@ struct CreateRecipeView: View {
   /// Called with the saved recipe's ID so the app can jump to it in the library. The session is a
   /// resident sidebar destination, not a modal, so there is nothing to dismiss here.
   let onSaved: (Recipe.ID) -> Void
+  let onChatItemSaved: (CreateRecipeModel.ChatItemLink) async -> Void
   @FocusState private var focusedIngredientSectionID: IngredientSection.ID?
   @FocusState private var focusedIngredientSectionNameID: IngredientSection.ID?
 
@@ -131,9 +132,12 @@ struct CreateRecipeView: View {
               self.focusedIngredientSectionNameID = nil
             }
             Task {
-              if case let .saved(recipeID, sessionComplete) = await createRecipeCoordinator.saveButtonTapped(for: model),
-                 sessionComplete {
-                onSaved(recipeID)
+              if case let .saved(recipeID, sessionComplete) = await createRecipeCoordinator.saveButtonTapped(for: model) {
+                if let link = model.chatItemLink {
+                  await onChatItemSaved(link)
+                  model.clearChatItemLink()
+                }
+                if sessionComplete { onSaved(recipeID) }
               }
             }
           } label: {

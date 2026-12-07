@@ -7,12 +7,13 @@ extension HandoffReviewCoordinator {
     _ result: AIHandoffReviewResult,
     pendingHandoff: AIHandoff? = nil,
     preservingQueue: Bool = false,
-    toastCenter: AppToastCenter? = nil
+    toastCenter: AppToastCenter? = nil,
+    chatItemLink: CreateRecipeModel.ChatItemLink? = nil
   ) async {
     if !preservingQueue { recipeReturnToastCenter = toastCenter }
     if case let .recipeNew(_, text) = result.review {
       if !preservingQueue { discardAll() }
-      await createRecipeCoordinator.stage(text: text)
+      await createRecipeCoordinator.stage(text: text, chatItemLink: chatItemLink)
       newRecipeWarning = result.warning
     } else {
       present(result.review, warning: result.warning, pendingHandoff: pendingHandoff)

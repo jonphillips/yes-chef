@@ -9,6 +9,33 @@ import YesChefCore
 @MainActor
 struct CreateRecipeModelTests {
   @Test
+  func chatItemLinkFollowsAcceptedSourceAndClearsWhenSourceIsReplacedOrReset() throws {
+    try withDependencies {
+      try $0.bootstrapDatabase()
+      $0.uuid = .incrementing
+    } operation: {
+      let model = CreateRecipeModel()
+      let first = CreateRecipeModel.ChatItemLink(url: URL(fileURLWithPath: "/inbox/first.json"), superseded: [])
+      let second = CreateRecipeModel.ChatItemLink(url: URL(fileURLWithPath: "/inbox/second.json"), superseded: [])
+
+      model.pastedTextReceived(["first recipe"], chatItemLink: first)
+      model.offerIncomingPastedText("second recipe", referral: nil, chatItemLink: second)
+      model.discardIncomingPastedText()
+      #expect(model.chatItemLink == first)
+
+      model.offerIncomingPastedText("second recipe", referral: nil, chatItemLink: second)
+      model.acceptIncomingPastedText("second recipe")
+      #expect(model.chatItemLink == second)
+
+      model.pastedTextReceived(["typed recipe"])
+      #expect(model.chatItemLink == nil)
+      model.pastedTextReceived(["from chat"], chatItemLink: first)
+      model.reset()
+      #expect(model.chatItemLink == nil)
+    }
+  }
+
+  @Test
   func movingRecipeSectionsReordersDraftAndMarksItDirty() throws {
     try withDependencies {
       try $0.bootstrapDatabase()

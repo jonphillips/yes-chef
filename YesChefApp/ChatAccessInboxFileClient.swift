@@ -4,7 +4,6 @@ import Foundation
 
 struct ChatAccessInboxFileClient: Sendable {
   var read: @Sendable (URL) async throws -> String
-  var openAndClaim: @Sendable (ChatAccessFolder, URL) async throws -> String
   var claim: @Sendable (ChatAccessFolder, URL) async throws -> Void
   var maintain: @Sendable (ChatAccessFolder, Date, Bool) async throws -> Void
   var cleanupLegacyDevExport: @Sendable (ChatAccessFolder, String) async throws -> Void = { _, _ in }
@@ -22,11 +21,6 @@ extension ChatAccessInboxFileClient: DependencyKey {
     let kinds = [recipe, handoff, recipeReturn, menu, menuDay, prepPlan]
     return Self(
       read: client.read,
-      openAndClaim: { folder, url in
-        let text = try await client.read(url)
-        try await client.claim(folder, url, recipe)
-        return text
-      },
       claim: { folder, url in
         let kind = kinds.first { $0.fileExtension == url.pathExtension } ?? recipe
         try await client.claim(folder, url, kind)

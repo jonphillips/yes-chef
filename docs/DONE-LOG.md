@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-07 — A recipe from chat stays in From Chat until saved · Dispatch 1 (`effort/a-recipe-from-chat-stays-in-from`)
+
+- **Result:** Chat recipe items remain in From Chat until their recipe saves; reopening the linked row returns to the draft.
+- **Verification:** Ran against fba35c8 (pushed to origin/effort/a-recipe-from-chat-stays-in-from). Passed: xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=A4D672C4-6B04-4B80-9131-7C78648CA58F -skipMacroValidation test. Failed: none.
+- **Owed:** chat-recipe-claim-on-save Dispatch 1 (one Yes Chef PR)'s device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-06 — Chat export refresh tracks library changes (`effort/the-chat-export-is-written-whene`)
 
 - **Result:** Yes Chef now fingerprints the normalized chat export and writes promptly when exported library content changes; unchanged content remains throttled.

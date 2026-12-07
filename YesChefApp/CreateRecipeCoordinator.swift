@@ -16,6 +16,7 @@ final class CreateRecipeCoordinator {
     let id: UUID
     let text: String
     let referral: FindReferral?
+    let chatItemLink: CreateRecipeModel.ChatItemLink?
   }
 
   enum SaveResult {
@@ -40,13 +41,13 @@ final class CreateRecipeCoordinator {
 
   /// Keeps the transport payload in memory only until the app root can select Create Recipe and apply it
   /// to the live session. The content is intentionally not normalized so source fidelity is retained.
-  func stage(text: String) async {
+  func stage(text: String, chatItemLink: CreateRecipeModel.ChatItemLink? = nil) async {
     await declineReferral(.dismissed)
     await waitForSaveToFinish()
     await reconcilePersistedReferral()
     referralID = nil
     admittedRecipeIDs = []
-    stagedText = StagedText(id: uuid(), text: text, referral: nil)
+    stagedText = StagedText(id: uuid(), text: text, referral: nil, chatItemLink: chatItemLink)
   }
 
   @discardableResult
@@ -73,7 +74,7 @@ final class CreateRecipeCoordinator {
       admittedRecipeIDs = []
     }
     referralID = referral.referralID
-    stagedText = StagedText(id: uuid(), text: referral.rawText, referral: referral)
+    stagedText = StagedText(id: uuid(), text: referral.rawText, referral: referral, chatItemLink: nil)
     defaults.set(referral.referralID, forKey: Self.outstandingReferralDefaultsKey)
     defaults.set(admittedRecipeIDs.map(\.uuidString), forKey: Self.admittedReferralRecipeIDsDefaultsKey)
     return true
@@ -95,10 +96,10 @@ final class CreateRecipeCoordinator {
 
     if model.isEmpty {
       model.beginReferral(stagedText.referral)
-      model.pastedTextReceived([stagedText.text])
+      model.pastedTextReceived([stagedText.text], chatItemLink: stagedText.chatItemLink)
       await extractButtonTapped(for: model)
     } else {
-      model.offerIncomingPastedText(stagedText.text, referral: stagedText.referral)
+      model.offerIncomingPastedText(stagedText.text, referral: stagedText.referral, chatItemLink: stagedText.chatItemLink)
     }
 
     // Keep the task identity stable through fresh-session extraction. If another intent staged a newer

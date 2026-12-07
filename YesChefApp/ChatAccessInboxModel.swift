@@ -74,6 +74,7 @@ final class ChatAccessInboxModel {
     set { if let newValue { review = .prepPlan(newValue) } else if case .prepPlan? = review { review = nil } }
   }
   var onMenuSelected: ((Menu.ID) -> Void)?
+  var onCreateRecipeSelected: (() -> Void)?
   private(set) var rowErrors: [String: String] = [:]
   private(set) var workingIDs: Set<String> = []
   private(set) var message: String?
@@ -131,38 +132,39 @@ final class ChatAccessInboxModel {
     }
   }
 
-  func open(_ row: ChatAccessInbox.Row) async {
+  func open(_ row: ChatAccessInbox.Row, createRecipeModel: CreateRecipeModel? = nil) async {
+    if createRecipeModel?.chatItemLink?.url == row.url {
+      onCreateRecipeSelected?()
+      return
+    }
     guard row.downloadState == .current,
-      let folder,
+      folder != nil,
       !workingIDs.contains(row.id)
     else { return }
     workingIDs.insert(row.id)
     defer { workingIDs.remove(row.id) }
     do {
-      let text = try await fileClient.openAndClaim(folder, row.url)
-      forget([row.url])
-      rows.removeAll { $0.id == row.id }
+      let text = try await fileClient.read(row.url)
       rowErrors[row.id] = nil
-      await createRecipeCoordinator.stage(text: text)
-    } catch let error as HandoffInboxError where error == .alreadyClaimed {
-      forget([row.url])
-      rows.removeAll { $0.id == row.id }
-      rowErrors[row.id] = nil
+      let link = CreateRecipeModel.ChatItemLink(url: row.url, superseded: [])
+      await createRecipeCoordinator.stage(text: text, chatItemLink: link)
     } catch {
       rowErrors[row.id] = error.localizedDescription
     }
   }
 
-  func discard(_ row: ChatAccessInbox.Row) async {
+  func discard(_ row: ChatAccessInbox.Row, createRecipeModel: CreateRecipeModel? = nil) async {
     guard let folder, !workingIDs.contains(row.id) else { return }
     workingIDs.insert(row.id)
     defer { workingIDs.remove(row.id) }
     do {
       try await fileClient.claim(folder, row.url)
+      if createRecipeModel?.chatItemLink?.url == row.url { createRecipeModel?.clearChatItemLink() }
       forget([row.url])
       rows.removeAll { $0.id == row.id }
       rowErrors[row.id] = nil
     } catch let error as HandoffInboxError where error == .alreadyClaimed {
+      if createRecipeModel?.chatItemLink?.url == row.url { createRecipeModel?.clearChatItemLink() }
       forget([row.url])
       rows.removeAll { $0.id == row.id }
       rowErrors[row.id] = nil
@@ -171,7 +173,11 @@ final class ChatAccessInboxModel {
     }
   }
 
-  func open(_ row: ChatAccessInbox.ReturnRow) async {
+  func open(_ row: ChatAccessInbox.ReturnRow, createRecipeModel: CreateRecipeModel? = nil) async {
+    if createRecipeModel?.chatItemLink?.url == row.url {
+      onCreateRecipeSelected?()
+      return
+    }
     guard case let .openable(handoff) = row.destination, row.downloadState == .current,
       let folder, !workingIDs.contains(row.id) else { return }
     workingIDs.insert(row.id)
@@ -183,9 +189,14 @@ final class ChatAccessInboxModel {
       )
       let hasMarker = text.components(separatedBy: .newlines).contains { $0.trimmingCharacters(in: .whitespaces).hasPrefix("YC-CONTRACT:") }
       let result = AIHandoffReviewResult(review: staged.review, warning: hasMarker ? staged.warning : nil)
-      await handoffReviewCoordinator.presentStaged(result, toastCenter: toastCenter)
-      if case .recipeNew = staged.review { toastCenter?.postSuccess("New recipe sent to Create Recipe.") }
-      try await claim(row, in: folder)
+      if case .recipeNew = staged.review {
+        await handoffReviewCoordinator.presentStaged(result, toastCenter: toastCenter,
+          chatItemLink: .init(url: row.url, superseded: row.superseded))
+        toastCenter?.postSuccess("New recipe sent to Create Recipe.")
+      } else {
+        await handoffReviewCoordinator.presentStaged(result, toastCenter: toastCenter)
+        try await claim(row, in: folder)
+      }
     } catch let error as HandoffInboxError where error == .alreadyClaimed {
       forget([row.url] + row.superseded)
       returnRows.removeAll { $0.id == row.id }
@@ -195,13 +206,35 @@ final class ChatAccessInboxModel {
     }
   }
 
-  func discard(_ row: ChatAccessInbox.ReturnRow) async {
+  func recipeSaved(from link: CreateRecipeModel.ChatItemLink) async {
+    guard !claimedIDs.contains(link.url.path), !workingIDs.contains(link.url.path) else { return }
+    guard let folder else { return }
+    workingIDs.insert(link.url.path)
+    defer { workingIDs.remove(link.url.path) }
+    let urls = [link.url] + link.superseded
+    do {
+      for url in urls {
+        do { try await fileClient.claim(folder, url) }
+        catch HandoffInboxError.alreadyClaimed { }
+      }
+      forget(urls)
+      rows.removeAll { $0.url == link.url }
+      returnRows.removeAll { $0.url == link.url }
+      rowErrors[link.url.path] = nil
+    } catch {
+      rowErrors[link.url.path] = "Recipe saved, but this item couldn't be cleared: \(error.localizedDescription). Discard it."
+    }
+  }
+
+  func discard(_ row: ChatAccessInbox.ReturnRow, createRecipeModel: CreateRecipeModel? = nil) async {
     guard case .openable = row.destination, let folder, !workingIDs.contains(row.id) else { return }
     workingIDs.insert(row.id)
     defer { workingIDs.remove(row.id) }
     do {
       try await claim(row, in: folder)
+      if createRecipeModel?.chatItemLink?.url == row.url { createRecipeModel?.clearChatItemLink() }
     } catch let error as HandoffInboxError where error == .alreadyClaimed {
+      if createRecipeModel?.chatItemLink?.url == row.url { createRecipeModel?.clearChatItemLink() }
       forget([row.url] + row.superseded)
       returnRows.removeAll { $0.id == row.id }
       rowErrors[row.id] = nil
