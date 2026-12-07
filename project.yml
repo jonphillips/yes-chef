@@ -19,6 +19,9 @@ packages:
   Dependencies:
     url: https://github.com/pointfreeco/swift-dependencies
     from: 1.0.0
+  ConcurrencyExtras:
+    url: https://github.com/pointfreeco/swift-concurrency-extras
+    from: 1.4.0
   # SQLiteData and GRDB are declared here so the app and the share extension can
   # LINK them, not merely compile against them. Both reach the type checker for
   # free (`import YesChefCore` re-exports SQLiteData, which `@_exported`-re-exports
@@ -250,6 +253,8 @@ targets:
       # `.test` context is detected by Dependencies at runtime without it.
       - package: Dependencies
         product: Dependencies
+      - package: ConcurrencyExtras
+        product: ConcurrencyExtras
       - package: SQLiteData
         product: SQLiteData
       - package: GRDB
