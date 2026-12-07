@@ -92,4 +92,60 @@ struct ChatAccessExportTests {
     let decoded = try ChatAccessExportCoding.decode(ChatAccessExportCoding.encode(export))
     #expect(decoded.menus.first?.prepPlan == nil)
   }
+
+  @Test func fingerprintIgnoresExportTimeAndDevice() throws {
+    let export = fingerprintFixture()
+    var otherExport = export
+    otherExport.generatedAt = Date(timeIntervalSince1970: 1_800_086_400)
+    otherExport.device = "iPad"
+
+    #expect(try ChatAccessExportCoding.fingerprint(export) == ChatAccessExportCoding.fingerprint(otherExport))
+  }
+
+  @Test func fingerprintChangesForEveryExportedLibraryChange() throws {
+    let export = fingerprintFixture()
+    let fingerprint = try ChatAccessExportCoding.fingerprint(export)
+
+    var changedTitle = export
+    changedTitle.recipes[0].recipe.title = "New title"
+    #expect(try ChatAccessExportCoding.fingerprint(changedTitle) != fingerprint)
+
+    var changedIngredient = export
+    changedIngredient.recipes[0].ingredientLines[0].originalText = "2 cups beans"
+    #expect(try ChatAccessExportCoding.fingerprint(changedIngredient) != fingerprint)
+
+    var addedNote = export
+    let recipeID = try #require(export.recipes.first?.recipe.id)
+    addedNote.recipes[0].recipeNotes.append(
+      RecipeNote(id: UUID(), recipeID: recipeID, text: "More salt", dateCreated: .now, dateModified: .now)
+    )
+    #expect(try ChatAccessExportCoding.fingerprint(addedNote) != fingerprint)
+
+    var deletedRecipe = export
+    deletedRecipe.recipes.removeAll()
+    #expect(try ChatAccessExportCoding.fingerprint(deletedRecipe) != fingerprint)
+
+    var addedMenuItem = export
+    addedMenuItem.menus[0].items.append(
+      ChatAccessExport.MenuItemRecord(kind: .recipe, title: "Beans", recipeID: recipeID, dayOffset: 0, slot: .dinner, note: nil, scale: 1)
+    )
+    #expect(try ChatAccessExportCoding.fingerprint(addedMenuItem) != fingerprint)
+
+    var addedMealPlanItem = export
+    addedMealPlanItem.mealPlan.append(
+      ChatAccessExport.MealPlanRecord(kind: .recipe, title: "Beans", recipeID: recipeID, scheduledDate: Date(timeIntervalSince1970: 1_800_000_000), slot: .dinner, note: nil, scale: 1)
+    )
+    #expect(try ChatAccessExportCoding.fingerprint(addedMealPlanItem) != fingerprint)
+  }
+
+  private func fingerprintFixture() -> ChatAccessExport {
+    let date = Date(timeIntervalSince1970: 1_800_000_000)
+    let recipeID = UUID()
+    let sectionID = UUID()
+    let recipe = Recipe(id: recipeID, title: "Beans", dateCreated: date, dateModified: date)
+    let ingredient = IngredientLine(id: UUID(), recipeID: recipeID, sectionID: sectionID, originalText: "1 cup beans", sortOrder: 0)
+    let bundle = RecipeBundleCoding.RecipeBundle(recipe: recipe, ingredientLines: [ingredient])
+    let menu = ChatAccessExport.MenuRecord(id: UUID(), title: "Dinner", notes: nil, dayCount: 1, modified: date, items: [])
+    return ChatAccessExport(generatedAt: date, device: "iPhone", recipes: [bundle], menus: [menu], mealPlan: [])
+  }
 }
