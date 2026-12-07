@@ -1,6 +1,6 @@
 # Effort — A recipe from chat stays in From Chat until it's saved
 
-Status: Ready
+Status: Dispatched
 Summary: Opening a recipe from From Chat no longer uses up the item. It stays in the list, marked In Create Recipe,
 until a recipe from it is saved. So when iOS ends the app in the background, the chat's recipe is still there to
 reopen. No schema, sync, contract, or helper change.
