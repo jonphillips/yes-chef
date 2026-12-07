@@ -134,7 +134,8 @@ struct AppMainLayout: View {
       NavigationStack {
         CreateRecipeView(
           model: createRecipeModel,
-          onSaved: onRecipeCreated
+          onSaved: onRecipeCreated,
+          onChatItemSaved: { link in await chatAccessInboxModel.recipeSaved(from: link) }
         )
       }
     } label: {
@@ -146,7 +147,7 @@ struct AppMainLayout: View {
   private var fromChatTab: some TabContent<AppSection?> {
     Tab(value: AppSection.fromChat) {
       NavigationStack {
-        FromChatView(model: chatAccessInboxModel)
+        FromChatView(model: chatAccessInboxModel, createRecipeModel: createRecipeModel)
       }
     } label: {
       Label(AppSection.fromChat.title, symbol: AppSection.fromChat.symbol)

@@ -3,6 +3,7 @@ import YesChefCore
 
 struct ChatAccessInboxSection: View {
   let model: ChatAccessInboxModel
+  let createRecipeModel: CreateRecipeModel
 
   var body: some View {
     if model.hasContent {
@@ -23,9 +24,11 @@ struct ChatAccessInboxSection: View {
                   .foregroundStyle(.secondary)
               }
             }
-            Text(row.stagedAt.formatted(date: .omitted, time: .shortened))
-              .font(.caption)
-              .foregroundStyle(.secondary)
+            HStack {
+              Text(row.stagedAt.formatted(date: .omitted, time: .shortened))
+              if createRecipeModel.chatItemLink?.url == row.url { Text("· In Create Recipe") }
+            }
+            .font(.caption).foregroundStyle(.secondary)
             if let error = model.rowErrors[row.id] {
               Label(error, systemImage: "exclamationmark.triangle")
                 .font(.footnote)
@@ -33,13 +36,13 @@ struct ChatAccessInboxSection: View {
             }
             HStack {
               Button("Open") {
-                Task { await model.open(row) }
+                Task { await model.open(row, createRecipeModel: createRecipeModel) }
               }
               .disabled(row.downloadState != .current || model.workingIDs.contains(row.id))
               .buttonStyle(.bordered)
 
               Button("Discard", role: .destructive) {
-                Task { await model.discard(row) }
+                Task { await model.discard(row, createRecipeModel: createRecipeModel) }
               }
               .disabled(model.workingIDs.contains(row.id))
               .buttonStyle(.bordered)
@@ -48,7 +51,7 @@ struct ChatAccessInboxSection: View {
           .accessibilityElement(children: .contain)
         }
         ForEach(model.returnRows.filter { if case .openable = $0.destination { true } else { false } }) { row in
-          returnRow(row)
+          returnRow(row, createRecipeModel: createRecipeModel)
         }
         ForEach(model.recipeReturnRows) { row in
           VStack(alignment: .leading, spacing: 8) {
@@ -127,7 +130,7 @@ struct ChatAccessInboxSection: View {
           Text("Started on another device")
             .font(.headline)
           ForEach(model.returnRows.filter { if case .openable = $0.destination { false } else { true } }) { row in
-            returnRow(row)
+            returnRow(row, createRecipeModel: createRecipeModel)
           }
         }
       } header: {
@@ -138,14 +141,17 @@ struct ChatAccessInboxSection: View {
     }
   }
 
-  private func returnRow(_ row: ChatAccessInbox.ReturnRow) -> some View {
+  private func returnRow(_ row: ChatAccessInbox.ReturnRow, createRecipeModel: CreateRecipeModel? = nil) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack {
         Text(row.title).font(.headline)
         Spacer()
         if row.downloadState == .downloading { Text("Downloading…").font(.caption).foregroundStyle(.secondary) }
       }
-      Text(row.stagedAt.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
+      HStack {
+        Text(row.stagedAt.formatted(date: .abbreviated, time: .shortened))
+        if createRecipeModel?.chatItemLink?.url == row.url { Text("· In Create Recipe") }
+      }.font(.caption).foregroundStyle(.secondary)
       if case .capture = row.destination {
         Text("This return can only be opened in the capture editor that started it.")
           .font(.footnote).foregroundStyle(.secondary)
@@ -155,7 +161,7 @@ struct ChatAccessInboxSection: View {
       }
       HStack {
         if case .openable = row.destination {
-          Button("Open") { Task { await model.open(row) } }
+          Button("Open") { Task { await model.open(row, createRecipeModel: createRecipeModel) } }
             .disabled(row.downloadState != .current || model.workingIDs.contains(row.id))
             .buttonStyle(.bordered)
         }
@@ -163,7 +169,7 @@ struct ChatAccessInboxSection: View {
           .disabled(row.downloadState != .current || model.workingIDs.contains(row.id))
           .buttonStyle(.bordered)
         if case .openable = row.destination {
-          Button("Discard", role: .destructive) { Task { await model.discard(row) } }
+          Button("Discard", role: .destructive) { Task { await model.discard(row, createRecipeModel: createRecipeModel) } }
             .disabled(model.workingIDs.contains(row.id))
             .buttonStyle(.bordered)
         }
@@ -176,11 +182,12 @@ struct ChatAccessInboxSection: View {
 
 struct FromChatView: View {
   let model: ChatAccessInboxModel
+  let createRecipeModel: CreateRecipeModel
 
   var body: some View {
     @Bindable var model = model
     Form {
-      ChatAccessInboxSection(model: model)
+      ChatAccessInboxSection(model: model, createRecipeModel: createRecipeModel)
       if !model.hasContent {
         ContentUnavailableView(
           "Nothing from Chat",

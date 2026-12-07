@@ -20,11 +20,18 @@ final class CreateRecipeModel {
   struct IncomingPastedText: Equatable {
     let content: String
     let referral: FindReferral?
+    let chatItemLink: ChatItemLink?
 
-    init(content: String, referral: FindReferral? = nil) {
+    init(content: String, referral: FindReferral? = nil, chatItemLink: ChatItemLink? = nil) {
       self.content = content
       self.referral = referral
+      self.chatItemLink = chatItemLink
     }
+  }
+
+  struct ChatItemLink: Equatable {
+    let url: URL
+    let superseded: [URL]
   }
 
   enum Destination: Equatable {
@@ -58,6 +65,7 @@ final class CreateRecipeModel {
   private(set) var selectedExtractionID: UUID?
   private(set) var foundNoRecipe = false
   private(set) var referralProvenance: FindProvenance?
+  private(set) var chatItemLink: ChatItemLink?
   private var composeSourceID: CreateRecipeSourceItem.ID?
   private var composeSourceIsLocked = false
   var destination: Destination?
@@ -102,6 +110,7 @@ final class CreateRecipeModel {
     selectedExtractionID = nil
     foundNoRecipe = false
     referralProvenance = nil
+    chatItemLink = nil
     composeSourceID = nil
     composeSourceIsLocked = false
     destination = nil
@@ -173,12 +182,17 @@ final class CreateRecipeModel {
   /// Accepts user-initiated clipboard text as its own pasted source item. Editing it remains possible in the
   /// compose field, but the source list preserves that it arrived through the paste path.
   func pastedTextReceived(_ strings: [String]) {
+    pastedTextReceived(strings, chatItemLink: nil)
+  }
+
+  func pastedTextReceived(_ strings: [String], chatItemLink: ChatItemLink?) {
     guard let text = strings.first, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
     let source = CreateRecipeSourceItem(id: uuid(), kind: .pastedText, content: text)
     sources.append(source)
     composeSourceID = source.id
     composeSourceIsLocked = false
     composeText = text
+    self.chatItemLink = chatItemLink
   }
 
   /// Holds an App Intent payload until the cook decides whether to make it the next pasted source. This
@@ -188,25 +202,32 @@ final class CreateRecipeModel {
     offerIncomingPastedText(text, referral: nil)
   }
 
-  func offerIncomingPastedText(_ text: String, referral: FindReferral?) {
+  func offerIncomingPastedText(_ text: String, referral: FindReferral?, chatItemLink: ChatItemLink? = nil) {
     guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-    destination = .incomingPastedTextOffer(IncomingPastedText(content: text, referral: referral))
+    destination = .incomingPastedTextOffer(IncomingPastedText(content: text, referral: referral, chatItemLink: chatItemLink))
   }
 
   func acceptIncomingPastedText(_ text: String) {
     let referral: FindReferral?
+    let incomingChatItemLink: ChatItemLink?
     if case let .incomingPastedTextOffer(incoming)? = destination {
       referral = incoming.referral
+      incomingChatItemLink = incoming.chatItemLink
     } else {
       referral = nil
+      incomingChatItemLink = nil
     }
     destination = nil
     beginReferral(referral)
-    pastedTextReceived([text])
+    pastedTextReceived([text], chatItemLink: incomingChatItemLink)
   }
 
   func discardIncomingPastedText() {
     destination = nil
+  }
+
+  func clearChatItemLink() {
+    chatItemLink = nil
   }
 
   func beginReferral(_ referral: FindReferral?) {

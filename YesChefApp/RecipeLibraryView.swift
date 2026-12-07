@@ -84,6 +84,7 @@ struct AppContainer: View {
       groceryModel: groceryModel
     )
     .onAppear {
+      chatAccessInboxModel.onCreateRecipeSelected = { selectedSection = .createRecipe }
       chatAccessInboxModel.onMenuSelected = { menuID in
         menuModel.selectMenu(menuID)
         selectedSection = .menus
