@@ -1097,7 +1097,7 @@ nothing else.
 
 Status: **Proposed** — 2026-12-06, accepted on the merge of its plan PR. Narrows D3's claim rule for the items that
 open into Create Recipe. Schema-free, no contract or helper change. Built by effort
-[`chat-recipe-claim-on-save`](../efforts/chat-recipe-claim-on-save.md).
+[`chat-recipe-claim-on-save`](../efforts/archive/chat-recipe-claim-on-save.md).
 
 ### Context
 

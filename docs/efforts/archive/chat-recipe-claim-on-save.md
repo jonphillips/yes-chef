@@ -5,8 +5,8 @@ Summary: Opening a recipe from From Chat no longer uses up the item. It stays in
 until a recipe from it is saved. So when iOS ends the app in the background, the chat's recipe is still there to
 reopen. No schema, sync, contract, or helper change.
 
-Implements: [ADR-0060 Amendment 7](../decisions/ADR-0060-chat-access-over-mcp.md#amendment-7--a-recipe-from-chat-stays-in-from-chat-until-its-saved-2026-12-06).
-Queued after [chat-export-on-change](chat-export-on-change.md) (#547). Keeps [ADR-0053](../decisions/ADR-0053-create-recipe-destination.md)
+Implements: [ADR-0060 Amendment 7](../../decisions/ADR-0060-chat-access-over-mcp.md#amendment-7--a-recipe-from-chat-stays-in-from-chat-until-its-saved-2026-12-06).
+Queued after [chat-export-on-change](chat-export-on-change.md) (#547). Keeps [ADR-0053](../../decisions/ADR-0053-create-recipe-destination.md)
 D4 as it is: the draft is still never persisted.
 
 ## Why
