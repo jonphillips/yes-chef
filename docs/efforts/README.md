@@ -27,6 +27,5 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [chat-grocery-add.md](chat-grocery-add.md) | ADR-0060 Amd 8 | Ready |
 | [chat-labels-and-images.md](chat-labels-and-images.md) | ADR-0060 Amd 6 | Designed |
 

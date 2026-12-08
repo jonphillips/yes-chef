@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-08 — Chat adds groceries without review (`effort/chat-grocery-add`)
+
+- **Result:** The helper stages validated grocery lines; the app applies each file once to the default list with From Chat provenance.
+- **Verification:** Ran against ac1d7dd (pushed to origin/effort/chat-grocery-add). Passed: xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache; swift test --package-path YesChefMCP --filter groceryToolStagesOneValidatedEnvelope. Failed: none. Core and MCP suites passed (912 and 21 tests); lint and the app test target build passed. Simulator execution crashed before connecting, so app assertions did not run.
+- **Owed:** chat-grocery-add's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-07 — A recipe from chat stays in From Chat until saved · Dispatch 1 (`effort/a-recipe-from-chat-stays-in-from`)
 
 - **Result:** Chat recipe items remain in From Chat until their recipe saves; reopening the linked row returns to the draft.

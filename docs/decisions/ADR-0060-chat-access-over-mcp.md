@@ -1156,7 +1156,7 @@ Recipe without staging the text again. Staging it again would raise the replace 
 ## Amendment 8 — A chat adds items to the grocery list, with no review (accepted and built 2026-12-08)
 
 Status: **Proposed** — 2026-12-07, accepted on the merge of its plan PR. The first exception to D3's "writes stage
-only". Schema-free; adds one tool and one inbox kind. Built by effort [`chat-grocery-add`](../efforts/chat-grocery-add.md).
+only". Schema-free; adds one tool and one inbox kind. Built by effort [`chat-grocery-add`](../efforts/archive/chat-grocery-add.md).
 
 ### Context
 

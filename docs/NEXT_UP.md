@@ -1,6 +1,5 @@
-# Next Up — A chat adds items to the grocery list
+# Next Up — nothing dispatched
 
-**Slices:** effort `chat-grocery-add`
-**Briefs:** [docs/efforts/chat-grocery-add.md](efforts/chat-grocery-add.md)
-**Done when:** per the brief
+Nothing dispatched.
+
 **Owed:** see [device-passes.md](device-passes.md)

@@ -26,6 +26,7 @@ Dev, on CloudKit Development.
 - **shared-icloud-folder Dispatch 1:** After the architect moves the old backups on the Mac, verify Files shows jon-platform with Fit Happens and Yes Chef, the old automatic backups are in jon-platform/Yes Chef/Backups, Back Up Now and Restore open there, and the top-level Yes Chef folder is gone on iPhone and Mac. ([brief](efforts/archive/shared-icloud-folder.md))
 - **chat-export-on-change Dispatch 1 (jon-platform package PR, then the Yes Chef PR):** On iPhone, refresh Chat Access, save a new recipe and switch to ChatGPT immediately; confirm chat finds it and export age is about 0 minutes. Then switch away and back without edits; confirm Last export time is unchanged. ([brief](efforts/archive/chat-export-on-change.md))
 - **chat-recipe-claim-on-save Dispatch 1 (one Yes Chef PR):** On iPhone, stage a recipe from ChatGPT and Open it in From Chat. Confirm the row reads In Create Recipe. Swipe Yes Chef away in the app switcher and reopen: the row returns without the mark, and Open stages the recipe again. Save it: the row leaves From Chat, and From Chat on iPad no longer lists it. ([brief](efforts/archive/chat-recipe-claim-on-save.md))
+- **chat-grocery-add:** TestFlight, iPhone then iPad. With Yes Chef closed, ask ChatGPT to add 2 lemons and a wedge of parmesan to the grocery list → open Yes Chef on iPhone → toast says two items were added; both are on the default list; long-press shows From Chat → open iPad → no toast or From Chat item; each item appears once. ([brief](efforts/archive/chat-grocery-add.md))
 
 ## Held
 
