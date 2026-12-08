@@ -48,6 +48,7 @@ On the Mac, build and install the local helper by running `install-mcp-helper` i
 - `stage_recipe_return` sends labeled changes to a recipe found with `search_recipes`.
 - `stage_menu` stages a new menu of library recipes and note rows for review.
 - `stage_handoff_return` stages a return from a conversation that began with a Yes Chef hand-off prompt.
+- `add_to_grocery_list` adds lines to the default grocery list the next time Yes Chef is open, with no review.
 - `search_recipes`, `get_recipe`, `list_menus`, `get_menu` and `get_meal_plan` read the library export that the app writes to iCloud (Settings → **Chat Access**).
 
 ### Using Yes Chef Dev

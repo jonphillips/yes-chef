@@ -39,7 +39,7 @@ struct YesChefMCPTests {
     let server = YesChefMCPServer.make(home: temporary) { fixedDate }
     let list = try #require(await server.handle(line: request("tools/list")))
     let tools = try object(list)["result"]?.objectValue?["tools"]?.arrayValue ?? []
-    #expect(Set(tools.compactMap { $0.objectValue?["name"]?.stringValue }) == Set(["stage_recipe", "stage_handoff_return", "stage_recipe_return", "stage_menu", "stage_menu_day", "stage_prep_plan", "search_recipes", "get_recipe", "list_menus", "get_menu", "get_meal_plan"]))
+    #expect(Set(tools.compactMap { $0.objectValue?["name"]?.stringValue }) == Set(["stage_recipe", "stage_handoff_return", "stage_recipe_return", "stage_menu", "stage_menu_day", "stage_prep_plan", "add_to_grocery_list", "search_recipes", "get_recipe", "list_menus", "get_menu", "get_meal_plan"]))
 
     let response = try #require(await server.handle(line: toolCall("stage_recipe", recipe: validRecipe)))
     let responseObject = try object(response)["result"]?.objectValue ?? [:]
@@ -57,6 +57,30 @@ struct YesChefMCPTests {
     let stagedText = try inbox.read(staged)
     let parsed = try RecipeContractStaging.validate(stagedText)
     #expect(parsed.title == "Braised Beans")
+    #expect(try inbox.list().count == 1)
+  }
+
+  @Test func groceryToolStagesOneValidatedEnvelope() async throws {
+    let temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    let container = ChatAccessHelperFolder.containerURL(for: "iCloud.com.jonphillips.yeschef", home: temporary)
+    try FileManager.default.createDirectory(at: container, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: temporary) }
+    let server = YesChefMCPServer.make(home: temporary)
+    #expect(ChatAccessServerInstructions.text.components(separatedBy: "\n").first?.contains("add_to_grocery_list") == true)
+
+    let response = try #require(await server.handle(line: genericToolCall("add_to_grocery_list", args: ["items": .array([.string("2 lemons"), .string("a wedge of parmesan")])])) )
+    #expect(try object(response)["result"]?.objectValue?["isError"] != .bool(true))
+    #expect(try toolText(response) == "Staged 2 items. Yes Chef adds them to the default grocery list the next time it's open on Jon's iPhone or iPad.")
+    let inbox = HandoffInbox(root: ChatAccessFolder(containerURL: container, isDevelopment: false).inboxURL, fileExtension: "ycgrocery")
+    let staged = try #require(try inbox.list().first)
+    #expect(try inbox.list().count == 1)
+    #expect(try JSONDecoder().decode(ChatAccessStagedGroceryAdd.self, from: Data(inbox.read(staged).utf8)).lines == ["2 lemons", "a wedge of parmesan"])
+
+    let invalid = try #require(await server.handle(line: genericToolCall("add_to_grocery_list", args: ["items": .array([.string("lemons"), .string("   ")])])) )
+    #expect(try object(invalid)["result"]?.objectValue?["isError"] == .bool(true))
+    #expect(try toolText(invalid).contains("   "))
+    let empty = try #require(await server.handle(line: genericToolCall("add_to_grocery_list", args: ["items": .array([])])))
+    #expect(try object(empty)["result"]?.objectValue?["isError"] == .bool(true))
     #expect(try inbox.list().count == 1)
   }
 

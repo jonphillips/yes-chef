@@ -10,6 +10,58 @@ import YesChefCore
 @MainActor
 struct ChatAccessInboxModelTests {
   @Test
+  func downloadedGroceryAddAppliesAndClaimsOnceWhileDownloadingWaits() async throws {
+    let (folder, defaults, suiteName, temporary) = try fixture()
+    defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
+    let claims = InboxClaims()
+    let text = String(decoding: try JSONEncoder().encode(ChatAccessStagedGroceryAdd(lines: ["2 lemons"])), as: UTF8.self)
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
+      $0.chatAccessInboxFileClient = .init(read: { _ in text },
+        claim: { _, url in await claims.add(url) }, maintain: { _, _, _ in })
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      let toastCenter = AppToastCenter()
+      let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
+      model.toastCenter = toastCenter
+      let url = folder.inboxURL.appending(path: "20261208T120000Z-grocery.ycgrocery")
+      model.receiveSnapshots([.init(url: url, name: url.lastPathComponent, isCurrent: false)])
+      try await Task.sleep(for: .milliseconds(30))
+      #expect(await claims.urls.isEmpty)
+      model.receiveSnapshots([.init(url: url, name: url.lastPathComponent, isCurrent: true)])
+      for _ in 0..<100 where await claims.urls.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+      model.receiveSnapshots([.init(url: url, name: url.lastPathComponent, isCurrent: true)])
+      #expect(await claims.urls == [url])
+      #expect(model.rows.isEmpty)
+      #expect(model.groceryErrorRows.isEmpty)
+      #expect(toastCenter.message?.text == "Added 1 items from chat to My Grocery List")
+      #expect(try await database.read { db in try GroceryItem.fetchAll(db).count } == 1)
+    }
+  }
+
+  @Test
+  func undecodableGroceryAddShowsDiscardOnlyRow() async throws {
+    let (folder, defaults, suiteName, temporary) = try fixture()
+    defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
+    let claims = InboxClaims()
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.chatAccessInboxFileClient = .init(read: { _ in #"{"format":"yc-grocery","version":2,"lines":[]}"# },
+        claim: { _, url in await claims.add(url) }, maintain: { _, _, _ in })
+    } operation: {
+      let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
+      let url = folder.inboxURL.appending(path: "20261208T120000Z-grocery.ycgrocery")
+      model.receiveSnapshots([.init(url: url, name: url.lastPathComponent, isCurrent: true)])
+      for _ in 0..<100 where model.groceryErrorRows.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+      #expect(model.groceryErrorRows.map(\.name) == ["Grocery add couldn't be read"])
+      await model.discard(try #require(model.groceryErrorRows.first))
+      #expect(await claims.urls == [url])
+      #expect(model.groceryErrorRows.isEmpty)
+    }
+  }
+
+  @Test
   func hasContentIncludesUnopenableMenuDayWithoutCountingIt() async throws {
     let (folder, defaults, suiteName, temporary) = try fixture()
     defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
