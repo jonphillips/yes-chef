@@ -135,7 +135,8 @@ struct ChatAccessInboxTests {
     #expect(ChatAccessServerInstructions.text.contains(RecipeJSONLDContract.projectSource))
     let text = ChatAccessServerInstructions.text
     let firstParagraph = try #require(text.components(separatedBy: "\n\n").first)
-    #expect(firstParagraph == "These are Yes Chef's recipe tools. Read with `search_recipes`, `get_recipe`, `list_menus`, `get_menu`, `get_meal_plan`. In a conversation with a `YC-HANDOFF:` line, finalize through `stage_handoff_return`. Without one, stage a new recipe (`stage_recipe`), changes to a recipe (`stage_recipe_return`), a new menu (`stage_menu`), one day of a menu (`stage_menu_day`), or the prep plan for some of a menu's dishes (`stage_prep_plan`). Nothing is saved until Jon reviews it in the app.")
+    #expect(firstParagraph == "These are Yes Chef's recipe tools. Read with `search_recipes`, `get_recipe`, `list_menus`, `get_menu`, `get_meal_plan`. Use `add_to_grocery_list` when Jon asks to add something to his grocery list; it needs no review. In a `YC-HANDOFF:` chat, finalize with `stage_handoff_return`. Otherwise stage recipes (`stage_recipe`), recipe changes (`stage_recipe_return`), menus (`stage_menu`), menu days (`stage_menu_day`), or prep plans (`stage_prep_plan`) for review.")
+    #expect(firstParagraph.contains("Use `add_to_grocery_list` when Jon asks to add something to his grocery list; it needs no review."))
     #expect(firstParagraph.count <= 512)
     let opening = String(text.prefix(512))
     #expect(opening.contains("stage_recipe"))

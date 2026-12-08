@@ -246,10 +246,14 @@ public enum GroceryRepository {
   @discardableResult
   public static func addCustomItem(
     title: String,
+    itemID: GroceryItem.ID? = nil,
+    sourceID: GroceryItemSource.ID? = nil,
     quantityText: String? = nil,
     unit: String? = nil,
     aisle: String? = nil,
     notes: String? = nil,
+    sourceTitle: String = "Custom",
+    ingredientText: String? = nil,
     groceryListID: GroceryList.ID,
     in db: Database,
     now: Date,
@@ -263,7 +267,7 @@ public enum GroceryRepository {
     let fixes = try IngredientNameFixes.load(in: db)
     let canonicalName = CanonicalIngredient.baseName(title)
     let item = GroceryItem(
-      id: uuid(),
+      id: itemID ?? uuid(),
       groceryListID: groceryListID,
       title: title,
       canonicalName: canonicalName,
@@ -278,11 +282,11 @@ public enum GroceryRepository {
     try GroceryItem.insert { item }.execute(db)
     try GroceryItemSource.insert {
       GroceryItemSource(
-        id: uuid(),
+        id: sourceID ?? uuid(),
         groceryItemID: item.id,
         origin: .custom,
-        sourceTitle: "Custom",
-        ingredientText: title,
+        sourceTitle: sourceTitle,
+        ingredientText: ingredientText ?? title,
         dateCreated: now
       )
     }

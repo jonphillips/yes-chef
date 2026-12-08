@@ -59,18 +59,19 @@ public struct AppHelpPage: Equatable, Sendable {
     title: "How Groceries Work",
     sections: [
       Section(heading: "Adding ingredients", bullets: [
-        "**Add Ingredients** adds a calendar day or a menu to this list. You pick which lines to add first. **Add Day to Groceries** on a menu or Calendar day does the same for one day.",
+        "**Add Ingredients** adds a day or menu to this list. Pick which lines to add. **Add Day to Groceries** on a menu or Calendar day adds one day.",
+        "Chat can add items to the default list without review. They appear when Yes Chef opens; long-press one to see **From Chat**.",
         "Lines matching a pantry item set to **Always have it** start unchecked under **Skipped Pantry Staples**. Check one to buy it anyway.",
-        "Turn on **Split into two trips** to send each line to an **Advance** list or a **Fresh** list. Tap a line's **Advance** or **Fresh** tag to switch it. The app remembers your switch."
+        "Turn on **Split into two trips** to send lines to **Advance** or **Fresh**. Tap a line's tag to switch it; the app remembers."
       ]),
       Section(heading: "Merging", bullets: [
-        "The same ingredient from different recipes becomes one item with the amounts added up, when the units can be added. Notes and areas don't keep items apart.",
+        "Matching ingredients become one item with amounts added when units allow. Notes and areas don't keep items apart.",
         "Use **Same As…** when two names mean one ingredient; fixes are in **List Actions › Name Fixes**.",
-        "**List Actions › Consolidate List** merges this list again, such as after a new fix. **Select Items** moves lines to another list and merges them there.",
+        "**List Actions › Consolidate List** merges again after a fix. **Select Items** moves lines to another list and merges there.",
         "Long-press an item to see where it came from, or remove one recipe's share."
       ]),
       Section(heading: "Pantry", bullets: [
-        "Pantry items say what you usually have. Set each one in **Pantry**: **Always have it** hides it from the list, **Remind me** hides small amounts and shows big ones under **You may need more**, **Always confirm** always shows it.",
+        "Set pantry items in **Pantry**: **Always have it** hides them, **Remind me** hides small amounts and shows big ones under **You may need more**, and **Always confirm** always shows them.",
         "Hidden items sit under **Assumed in pantry**. **Add Back** puts one on the list for now.",
         "Swipe an item right and tap **Add to Pantry** to stop buying it."
       ]),
@@ -78,7 +79,7 @@ public struct AppHelpPage: Equatable, Sendable {
         "Items are grouped by store area. Change one with **Edit Item › Aisle**; the app remembers it for that ingredient."
       ]),
       Section(heading: "Teaching everyone", bullets: [
-        "Your **Same As…**, **Aisle** and trip fixes can ship to everyone: tap **Settings › Export What I've Taught**. On someone else's device, send it with **Share Export File**.",
+        "Share your **Same As…**, **Aisle** and trip fixes: tap **Settings › Export What I've Taught**, then **Share Export File** on the other device.",
         "Then run scripts/promote-knowledge on the Mac before TestFlight. Shipped fixes leave **Name Fixes** but still work."
       ])
     ]

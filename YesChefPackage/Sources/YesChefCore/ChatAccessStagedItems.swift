@@ -1,6 +1,32 @@
 import Foundation
 import SQLiteData
 
+/// Grocery lines staged by chat. Versioning keeps a newer helper payload loud on older devices.
+public struct ChatAccessStagedGroceryAdd: Codable, Equatable, Sendable {
+  public var format: String
+  public var version: Int
+  public var lines: [String]
+
+  public init(lines: [String]) {
+    self.format = "yc-grocery"
+    self.version = 1
+    self.lines = lines
+  }
+
+  private enum CodingKeys: String, CodingKey { case format, version, lines }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    let format = try c.decode(String.self, forKey: .format)
+    let version = try c.decode(Int.self, forKey: .version)
+    guard format == "yc-grocery" else { throw ChatAccessStagedEnvelopeError.unsupportedFormat(format) }
+    guard version == 1 else { throw ChatAccessStagedEnvelopeError.unsupportedVersion(found: version, supported: 1) }
+    self.format = format
+    self.version = version
+    self.lines = try c.decode([String].self, forKey: .lines)
+  }
+}
+
 /// A lossless-or-loud transport for recipe-targeted prose from the chat helper.
 public struct ChatAccessStagedRecipeReturn: Codable, Equatable, Sendable {
   public var format: String

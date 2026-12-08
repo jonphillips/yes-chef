@@ -5,8 +5,8 @@ Summary: A new MCP tool, `add_to_grocery_list`, stages grocery lines that the ne
 default list on its own, with no review: a toast says what was added, and each item's source reads From Chat. No
 schema, sync or export change.
 
-Implements: [ADR-0060 Amendment 8](../decisions/ADR-0060-chat-access-over-mcp.md#amendment-8--a-chat-adds-items-to-the-grocery-list-with-no-review-2026-12-07).
-Queued after [chat-recipe-claim-on-save](archive/chat-recipe-claim-on-save.md); it touches the same `ChatAccessInboxModel`.
+Implements: [ADR-0060 Amendment 8](../../decisions/ADR-0060-chat-access-over-mcp.md#amendment-8--a-chat-adds-items-to-the-grocery-list-with-no-review-2026-12-07).
+Queued after [chat-recipe-claim-on-save](chat-recipe-claim-on-save.md); it touches the same `ChatAccessInboxModel`.
 
 ## Why
 

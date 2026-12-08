@@ -18,7 +18,8 @@ extension ChatAccessInboxFileClient: DependencyKey {
     let menu = ChatInboxItemKind(fileExtension: "ycmenu", expiresUnclaimed: false, datesProcessedByClaim: false)
     let menuDay = ChatInboxItemKind(fileExtension: "ycmenuday", expiresUnclaimed: false, datesProcessedByClaim: false)
     let prepPlan = ChatInboxItemKind(fileExtension: "ycprepplan", expiresUnclaimed: false, datesProcessedByClaim: false)
-    let kinds = [recipe, handoff, recipeReturn, menu, menuDay, prepPlan]
+    let grocery = ChatInboxItemKind(fileExtension: "ycgrocery", expiresUnclaimed: false, datesProcessedByClaim: false)
+    let kinds = [recipe, handoff, recipeReturn, menu, menuDay, prepPlan, grocery]
     return Self(
       read: client.read,
       claim: { folder, url in

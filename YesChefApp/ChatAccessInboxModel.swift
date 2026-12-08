@@ -54,6 +54,7 @@ final class ChatAccessInboxModel {
   private(set) var menuRows: [ChatAccessInbox.MenuRow] = []
   private(set) var menuDayRows: [ChatAccessInbox.MenuDayRow] = []
   private(set) var prepPlanRows: [ChatAccessInbox.PrepPlanRow] = []
+  private(set) var groceryErrorRows: [ChatAccessInbox.Row] = []
   var review: ChatAccessInboxReview?
   var menuReview: ChatMenuReviewModel? {
     get { if case let .menu(value) = review { value } else { nil } }
@@ -81,13 +82,14 @@ final class ChatAccessInboxModel {
 
   var inboxCount: Int {
     rows.count + menuRows.count + menuDayRows.filter(\.canOpen).count + prepPlanRows.filter(\.canOpen).count
+      + groceryErrorRows.count
       + returnRows.filter { if case .openable = $0.destination { true } else { false } }.count
       + recipeReturnRows.filter { if case .openable = $0.destination { true } else { false } }.count
   }
 
   var hasContent: Bool {
     !rows.isEmpty || !returnRows.isEmpty || !recipeReturnRows.isEmpty || !menuRows.isEmpty
-      || !menuDayRows.isEmpty || !prepPlanRows.isEmpty || message != nil
+      || !menuDayRows.isEmpty || !prepPlanRows.isEmpty || !groceryErrorRows.isEmpty || message != nil
   }
 
   init(folder: ChatAccessFolder? = nil, defaults: UserDefaults = .standard) {
@@ -162,11 +164,13 @@ final class ChatAccessInboxModel {
       if createRecipeModel?.chatItemLink?.url == row.url { createRecipeModel?.clearChatItemLink() }
       forget([row.url])
       rows.removeAll { $0.id == row.id }
+      groceryErrorRows.removeAll { $0.id == row.id }
       rowErrors[row.id] = nil
     } catch let error as HandoffInboxError where error == .alreadyClaimed {
       if createRecipeModel?.chatItemLink?.url == row.url { createRecipeModel?.clearChatItemLink() }
       forget([row.url])
       rows.removeAll { $0.id == row.id }
+      groceryErrorRows.removeAll { $0.id == row.id }
       rowErrors[row.id] = nil
     } catch {
       rowErrors[row.id] = error.localizedDescription
@@ -484,12 +488,6 @@ final class ChatAccessInboxModel {
     metadataGeneration += 1
   }
 
-  func receiveSnapshots(_ snapshots: [ChatInboxSnapshot]) {
-    claimedIDs.formIntersection(Set(snapshots.map { $0.url.path }))
-    latestSnapshots = snapshots.filter { !claimedIDs.contains($0.url.path) }
-    rebuildRows()
-  }
-
   private func rebuildRows() {
     let snapshots = latestSnapshots.map { snapshot in
       if !snapshot.isCurrent { rowErrors[snapshot.url.path] = snapshot.downloadError }
@@ -506,9 +504,16 @@ final class ChatAccessInboxModel {
 
   func updateRows(from snapshots: [ChatAccessInbox.MetadataSnapshot]) {
     rows = ChatAccessInbox.rows(from: snapshots)
+    groceryErrorRows = snapshots.compactMap { snapshot in
+      guard groceryErrorIDs.contains(snapshot.url.path), snapshot.url.pathExtension == "ycgrocery", snapshot.isCurrent else { return nil }
+      return ChatAccessInbox.Row(url: snapshot.url, name: "Grocery add couldn't be read", stagedAt: StagedHandoff(url: snapshot.url)?.stagedAt ?? now, downloadState: .current)
+    }
     let visibleIDs = Set(snapshots.map { $0.url.path } + returnRows.map(\.id) + recipeReturnRows.map(\.id) + menuRows.map(\.id) + menuDayRows.map(\.id) + prepPlanRows.map(\.id))
+    groceryErrorIDs.formIntersection(visibleIDs)
     rowErrors = rowErrors.filter { visibleIDs.contains($0.key) }
   }
+
+  @ObservationIgnored private var groceryErrorIDs: Set<String> = []
 
   func updateReturnRows(from snapshots: [ChatAccessInbox.MetadataSnapshot], generation: Int? = nil) async {
     do {
@@ -557,14 +562,6 @@ final class ChatAccessInboxModel {
       updateRows(from: snapshots)
     } catch {
       message = error.localizedDescription
-    }
-  }
-
-  private func loadNames(for snapshots: [ChatAccessInbox.MetadataSnapshot]) {
-    for snapshot in snapshots where snapshot.isCurrent && ["json", "ycmenu", "ycmenuday", "ycprepplan"].contains(snapshot.url.pathExtension) {
-      let id = snapshot.url.path
-      guard !nameReadIDs.contains(id), nameReadsInProgress.insert(id).inserted else { continue }
-      Task { await loadName(for: snapshot.url, id: id) }
     }
   }
 
@@ -618,6 +615,65 @@ final class ChatAccessInboxModel {
       }
     }
     watcher?.start()
+  }
+}
+
+extension ChatAccessInboxModel {
+  func receiveSnapshots(_ snapshots: [ChatInboxSnapshot]) {
+    claimedIDs.formIntersection(Set(snapshots.map { $0.url.path }))
+    latestSnapshots = snapshots.filter { !claimedIDs.contains($0.url.path) }
+    rebuildRows()
+    Task { await applyStagedGroceryAdds(in: snapshots) }
+  }
+}
+
+private extension ChatAccessInboxModel {
+  func loadNames(for snapshots: [ChatAccessInbox.MetadataSnapshot]) {
+    for snapshot in snapshots where snapshot.isCurrent && ["json", "ycmenu", "ycmenuday", "ycprepplan"].contains(snapshot.url.pathExtension) {
+      let id = snapshot.url.path
+      guard !nameReadIDs.contains(id), nameReadsInProgress.insert(id).inserted else { continue }
+      Task { await loadName(for: snapshot.url, id: id) }
+    }
+  }
+
+  func applyStagedGroceryAdds(in snapshots: [ChatInboxSnapshot]) async {
+    guard let folder else { return }
+    for snapshot in snapshots where snapshot.url.pathExtension == "ycgrocery" && snapshot.isCurrent {
+      let id = snapshot.url.path
+      // A file that couldn't be read waits for Discard; reading it again on every snapshot changes nothing.
+      guard !claimedIDs.contains(id), !workingIDs.contains(id), !groceryErrorIDs.contains(id) else { continue }
+      workingIDs.insert(id)
+      defer { workingIDs.remove(id) }
+      do {
+        let text = try await fileClient.read(snapshot.url)
+        let envelope = try JSONDecoder().decode(ChatAccessStagedGroceryAdd.self, from: Data(text.utf8))
+        let appliedAt = now
+        let makeUUID = uuid
+        let result = try await database.write { db in
+          try ChatGroceryAddImport.apply(envelope, file: snapshot.url.lastPathComponent, in: db, now: appliedAt, uuid: { makeUUID() })
+        }
+        do {
+          try await fileClient.claim(folder, snapshot.url)
+        } catch let error as HandoffInboxError where error == .alreadyClaimed {
+          forget([snapshot.url])
+          continue
+        }
+        forget([snapshot.url])
+        groceryErrorRows.removeAll { $0.id == id }
+        if let message = result.toastMessage { toastCenter?.postSuccess(message) }
+      } catch is DecodingError {
+        groceryErrorIDs.insert(id)
+        rebuildRows()
+      } catch is ChatAccessStagedEnvelopeError {
+        groceryErrorIDs.insert(id)
+        rebuildRows()
+      } catch is ChatGroceryAddImport.Error {
+        groceryErrorIDs.insert(id)
+        rebuildRows()
+      } catch {
+        // A failed write or file operation leaves the staged file unclaimed for the next snapshot.
+      }
+    }
   }
 }
 

@@ -50,6 +50,17 @@ struct ChatAccessInboxSection: View {
           }
           .accessibilityElement(children: .contain)
         }
+        ForEach(model.groceryErrorRows) { row in
+          VStack(alignment: .leading, spacing: 8) {
+            Text(row.name).font(.headline)
+            Button("Discard", role: .destructive) {
+              Task { await model.discard(row, createRecipeModel: createRecipeModel) }
+            }
+            .disabled(model.workingIDs.contains(row.id))
+            .buttonStyle(.bordered)
+          }
+          .accessibilityElement(children: .contain)
+        }
         ForEach(model.returnRows.filter { if case .openable = $0.destination { true } else { false } }) { row in
           returnRow(row, createRecipeModel: createRecipeModel)
         }

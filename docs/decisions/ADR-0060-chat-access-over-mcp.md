@@ -13,7 +13,7 @@ Status: **Accepted** — 2026-10-22, after S0's device pass confirmed D2 (OQ1 an
 send the recipe page's own photo. See Amendment 6.
 **Amendment 7 (2026-12-06, accepted, built by #552):** an item that opens into Create Recipe stays in From Chat until a recipe from it is
 saved, so a relaunch doesn't lose the chat's output. See Amendment 7.
-**Amendment 8 (2026-12-07, proposed):** `add_to_grocery_list` adds lines to the default grocery list. A device applies
+**Amendment 8 (2026-12-07, accepted, built by #553):** `add_to_grocery_list` adds lines to the default grocery list. A device applies
 them with no review, the first exception to D3. See Amendment 8.
 **Amended by jon-platform [ADR-0008](../../../jon-platform/docs/adr/0008-automatic-scheduled-backups.md)** (2026-10-25,
 built by effort [`automatic-backups`](../efforts/archive/automatic-backups.md)): the container's `Documents/` is now
@@ -1155,8 +1155,8 @@ Recipe without staging the text again. Staging it again would raise the replace 
 
 ## Amendment 8 — A chat adds items to the grocery list, with no review (2026-12-07)
 
-Status: **Proposed** — 2026-12-07, accepted on the merge of its plan PR. The first exception to D3's "writes stage
-only". Schema-free; adds one tool and one inbox kind. Built by effort [`chat-grocery-add`](../efforts/chat-grocery-add.md).
+Status: **Accepted** — 2026-12-07, on the merge of its plan PR (#551). **Built** 2026-12-08 by #553. The first exception to D3's "writes stage
+only". Schema-free; adds one tool and one inbox kind. Built by effort [`chat-grocery-add`](../efforts/archive/chat-grocery-add.md).
 
 ### Context
 

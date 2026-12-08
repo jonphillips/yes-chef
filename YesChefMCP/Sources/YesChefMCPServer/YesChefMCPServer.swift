@@ -12,6 +12,10 @@ private struct StageReturnInput: Decodable, Sendable {
   var text: String
 }
 
+private struct StageGroceryAddInput: Decodable, Sendable {
+  var items: [String]
+}
+
 private struct StageReturnResult: Encodable, Sendable {
   var staged: String
   var next: String
@@ -127,6 +131,14 @@ private struct StageContext: Sendable {
       steps: envelope.dishes.reduce(0) { $0 + $1.steps.count }, next: "Jon reviews it in Yes Chef → From Chat.")
   }
 
+  func stageGroceryAdd(_ envelope: ChatAccessStagedGroceryAdd) throws -> String {
+    let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+    let data = try encoder.encode(envelope)
+    let inbox = HandoffInbox(root: try stagingFolder().inboxURL, fileExtension: "ycgrocery")
+    _ = try inbox.stage(String(decoding: data, as: UTF8.self), slug: "grocery-add", now: now())
+    return "Staged \(envelope.lines.count) items. Yes Chef adds them to the default grocery list the next time it's open on Jon's iPhone or iPad."
+  }
+
   private func stagingFolder() throws -> ChatAccessFolder {
     try ChatAccessHelperFolder.existing(
       containerIdentifier: "iCloud.com.jonphillips.yeschef", isDevelopment: isDevelopment, home: home
@@ -236,6 +248,24 @@ public enum YesChefMCPServer {
     let menuDayItemProperties = itemProperties.filter { $0.key != "day" }
     let menuDayItemSchema: MCPValue = .object(["type": .string("object"), "properties": .object(menuDayItemProperties), "additionalProperties": .bool(false)])
     return [
+      MCPTool(
+        name: "add_to_grocery_list",
+        description: "Add grocery lines to Jon's default grocery list. Yes Chef applies them the next time the app is open, with no review.",
+        inputSchema: .object(["type": .string("object"), "properties": .object([
+          "items": .object(["type": .string("array"), "items": string]),
+        ]), "required": .array([.string("items")]), "additionalProperties": .bool(false)]),
+        annotations: .init(readOnly: false, destructive: false, openWorld: false)
+      ) { input in
+        guard let data = try? JSONEncoder().encode(input),
+          let payload = try? JSONDecoder().decode(StageGroceryAddInput.self, from: data)
+        else { return .error("Provide grocery lines in `items`.") }
+        guard !payload.items.isEmpty else { return .error("`items` must contain at least one grocery line.") }
+        for line in payload.items where GroceryRapidAddItem(line: line) == nil {
+          return .error("Couldn't parse grocery line: \(line)")
+        }
+        do { return .text(try context.stageGroceryAdd(ChatAccessStagedGroceryAdd(lines: payload.items))) }
+        catch { return .error(error.localizedDescription) }
+      },
       MCPTool(
         name: "stage_recipe_return",
         description: "Use this to send changes to a recipe found with `search_recipes`. Do not use it in a conversation with a `YC-HANDOFF:` line; use `stage_handoff_return`. Do not use it for `YC-NEW-RECIPE:`; a new dish goes through `stage_recipe`. Then add these deliverable lines exactly:\n\(RecipeReturnLabels.deliverableLines)\nOne call per recipe; several calls are fine.",

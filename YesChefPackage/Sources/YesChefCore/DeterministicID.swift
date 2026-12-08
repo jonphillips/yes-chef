@@ -21,6 +21,14 @@ public enum DeterministicID {
     uuidV5(namespace: oidNamespace, name: "groceryTrip:\(canonicalName)")
   }
 
+  public static func chatGroceryItem(file: String, line: Int) -> UUID {
+    uuidV5(namespace: oidNamespace, name: "chatGroceryItem:\(file):\(line)")
+  }
+
+  public static func chatGrocerySource(file: String, line: Int) -> UUID {
+    uuidV5(namespace: oidNamespace, name: "chatGrocerySource:\(file):\(line)")
+  }
+
   public static func ingredientNameFix(fromName: String) -> UUID {
     uuidV5(namespace: oidNamespace, name: "ingredientNameFix:\(fromName)")
   }
