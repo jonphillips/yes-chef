@@ -71,7 +71,7 @@ public struct AppHelpPage: Equatable, Sendable {
         "Long-press an item to see where it came from, or remove one recipe's share."
       ]),
       Section(heading: "Pantry", bullets: [
-        "Set pantry items in **Pantry**: **Always have it** hides them, **Remind me** shows big amounts under **You may need more**, and **Always confirm** always shows them.",
+        "Set pantry items in **Pantry**: **Always have it** hides them, **Remind me** hides small amounts and shows big ones under **You may need more**, and **Always confirm** always shows them.",
         "Hidden items sit under **Assumed in pantry**. **Add Back** puts one on the list for now.",
         "Swipe an item right and tap **Add to Pantry** to stop buying it."
       ]),

@@ -31,6 +31,15 @@ struct ChatGroceryAddImportTests {
     }
   }
 
+  @Test func toastNamesTheCountAndListOnlyWhenItemsWereAdded() {
+    let listID = UUID()
+    #expect(ChatGroceryAddImport.Result.applied(listID: listID, listTitle: "My Grocery List", count: 1).toastMessage
+      == "Added 1 item from chat to My Grocery List")
+    #expect(ChatGroceryAddImport.Result.applied(listID: listID, listTitle: "My Grocery List", count: 3).toastMessage
+      == "Added 3 items from chat to My Grocery List")
+    #expect(ChatGroceryAddImport.Result.alreadyApplied.toastMessage == nil)
+  }
+
   @Test func envelopeRoundTripsAndRejectsNewerVersions() throws {
     let envelope = ChatAccessStagedGroceryAdd(lines: ["lemons"])
     let data = try JSONEncoder().encode(envelope)

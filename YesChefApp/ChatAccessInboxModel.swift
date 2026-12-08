@@ -640,7 +640,8 @@ private extension ChatAccessInboxModel {
     guard let folder else { return }
     for snapshot in snapshots where snapshot.url.pathExtension == "ycgrocery" && snapshot.isCurrent {
       let id = snapshot.url.path
-      guard !claimedIDs.contains(id), !workingIDs.contains(id) else { continue }
+      // A file that couldn't be read waits for Discard; reading it again on every snapshot changes nothing.
+      guard !claimedIDs.contains(id), !workingIDs.contains(id), !groceryErrorIDs.contains(id) else { continue }
       workingIDs.insert(id)
       defer { workingIDs.remove(id) }
       do {
@@ -659,9 +660,7 @@ private extension ChatAccessInboxModel {
         }
         forget([snapshot.url])
         groceryErrorRows.removeAll { $0.id == id }
-        if case let .applied(_, listTitle, count) = result {
-          toastCenter?.postSuccess("Added \(count) items from chat to \(listTitle)")
-        }
+        if let message = result.toastMessage { toastCenter?.postSuccess(message) }
       } catch is DecodingError {
         groceryErrorIDs.insert(id)
         rebuildRows()

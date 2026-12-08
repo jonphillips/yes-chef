@@ -18,6 +18,7 @@ struct ChatAccessInboxModelTests {
     try await withDependencies {
       try $0.bootstrapDatabase()
       $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
+      $0.uuid = .incrementing
       $0.chatAccessInboxFileClient = .init(read: { _ in text },
         claim: { _, url in await claims.add(url) }, maintain: { _, _, _ in })
     } operation: {
@@ -30,12 +31,80 @@ struct ChatAccessInboxModelTests {
       try await Task.sleep(for: .milliseconds(30))
       #expect(await claims.urls.isEmpty)
       model.receiveSnapshots([.init(url: url, name: url.lastPathComponent, isCurrent: true)])
-      for _ in 0..<100 where await claims.urls.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+      for _ in 0..<100 where toastCenter.message == nil { try await Task.sleep(for: .milliseconds(10)) }
       model.receiveSnapshots([.init(url: url, name: url.lastPathComponent, isCurrent: true)])
+      try await Task.sleep(for: .milliseconds(30))
       #expect(await claims.urls == [url])
       #expect(model.rows.isEmpty)
       #expect(model.groceryErrorRows.isEmpty)
-      #expect(toastCenter.message?.text == "Added 1 items from chat to My Grocery List")
+      #expect(toastCenter.message?.text == "Added 1 item from chat to My Grocery List")
+      #expect(try await database.read { db in try GroceryItem.fetchAll(db).count } == 1)
+    }
+  }
+
+  @Test
+  func failedGroceryWriteLeavesTheFileUnclaimedAndQuiet() async throws {
+    let (folder, defaults, suiteName, temporary) = try fixture()
+    defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
+    let claims = InboxClaims()
+    let reads = InboxClaims()
+    let url = folder.inboxURL.appending(path: "20261208T120000Z-grocery.ycgrocery")
+    let text = String(decoding: try JSONEncoder().encode(ChatAccessStagedGroceryAdd(lines: ["2 lemons", "parmesan"])), as: UTF8.self)
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
+      $0.uuid = .incrementing
+      $0.chatAccessInboxFileClient = .init(read: { url in await reads.add(url); return text },
+        claim: { _, url in await claims.add(url) }, maintain: { _, _, _ in })
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      // The second line's id is already taken, so the write fails after the first insert and rolls back.
+      try await database.write { db in
+        let listID = try GroceryRepository.ensureDefaultList(in: db, now: Date(timeIntervalSince1970: 1_800_000_000), uuid: { UUID() })
+        try GroceryRepository.addCustomItem(title: "taken", itemID: DeterministicID.chatGroceryItem(file: url.lastPathComponent, line: 1),
+          groceryListID: listID, in: db, now: Date(timeIntervalSince1970: 1_800_000_000), uuid: { UUID() })
+      }
+      let toastCenter = AppToastCenter()
+      let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
+      model.toastCenter = toastCenter
+      model.receiveSnapshots([.init(url: url, name: url.lastPathComponent, isCurrent: true)])
+      for _ in 0..<100 where await reads.urls.isEmpty || !model.workingIDs.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+      #expect(await claims.urls.isEmpty)
+      #expect(toastCenter.message == nil)
+      #expect(model.groceryErrorRows.isEmpty)
+      #expect(try await database.read { db in try GroceryItem.fetchAll(db).map(\.title) } == ["taken"])
+      model.receiveSnapshots([.init(url: url, name: url.lastPathComponent, isCurrent: true)])
+      for _ in 0..<100 where await reads.urls.count < 2 || !model.workingIDs.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+      #expect(await reads.urls == [url, url])
+      #expect(await claims.urls.isEmpty)
+    }
+  }
+
+  @Test
+  func alreadyClaimedGroceryAddIsQuietAndNotReapplied() async throws {
+    let (folder, defaults, suiteName, temporary) = try fixture()
+    defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
+    let reads = InboxClaims()
+    let text = String(decoding: try JSONEncoder().encode(ChatAccessStagedGroceryAdd(lines: ["2 lemons"])), as: UTF8.self)
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = Date(timeIntervalSince1970: 1_800_000_000)
+      $0.uuid = .incrementing
+      $0.chatAccessInboxFileClient = .init(read: { url in await reads.add(url); return text },
+        claim: { _, _ in throw HandoffInboxError.alreadyClaimed }, maintain: { _, _, _ in })
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      let toastCenter = AppToastCenter()
+      let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
+      model.toastCenter = toastCenter
+      let url = folder.inboxURL.appending(path: "20261208T120000Z-grocery.ycgrocery")
+      model.receiveSnapshots([.init(url: url, name: url.lastPathComponent, isCurrent: true)])
+      for _ in 0..<100 where await reads.urls.isEmpty || !model.workingIDs.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+      model.receiveSnapshots([.init(url: url, name: url.lastPathComponent, isCurrent: true)])
+      try await Task.sleep(for: .milliseconds(30))
+      #expect(await reads.urls == [url])
+      #expect(toastCenter.message == nil)
+      #expect(model.groceryErrorRows.isEmpty)
       #expect(try await database.read { db in try GroceryItem.fetchAll(db).count } == 1)
     }
   }
@@ -45,9 +114,10 @@ struct ChatAccessInboxModelTests {
     let (folder, defaults, suiteName, temporary) = try fixture()
     defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
     let claims = InboxClaims()
+    let reads = InboxClaims()
     try await withDependencies {
       try $0.bootstrapDatabase()
-      $0.chatAccessInboxFileClient = .init(read: { _ in #"{"format":"yc-grocery","version":2,"lines":[]}"# },
+      $0.chatAccessInboxFileClient = .init(read: { url in await reads.add(url); return #"{"format":"yc-grocery","version":2,"lines":[]}"# },
         claim: { _, url in await claims.add(url) }, maintain: { _, _, _ in })
     } operation: {
       let model = ChatAccessInboxModel(folder: folder, defaults: defaults)
@@ -55,6 +125,10 @@ struct ChatAccessInboxModelTests {
       model.receiveSnapshots([.init(url: url, name: url.lastPathComponent, isCurrent: true)])
       for _ in 0..<100 where model.groceryErrorRows.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
       #expect(model.groceryErrorRows.map(\.name) == ["Grocery add couldn't be read"])
+      model.receiveSnapshots([.init(url: url, name: url.lastPathComponent, isCurrent: true)])
+      try await Task.sleep(for: .milliseconds(30))
+      #expect(await reads.urls == [url])
+      #expect(model.groceryErrorRows.count == 1)
       await model.discard(try #require(model.groceryErrorRows.first))
       #expect(await claims.urls == [url])
       #expect(model.groceryErrorRows.isEmpty)

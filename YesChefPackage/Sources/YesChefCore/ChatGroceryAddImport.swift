@@ -5,6 +5,12 @@ public enum ChatGroceryAddImport {
   public enum Result: Equatable, Sendable {
     case applied(listID: GroceryList.ID, listTitle: String, count: Int)
     case alreadyApplied
+
+    /// The grocery-add toast for an apply that added items; nil when this device added nothing.
+    public var toastMessage: String? {
+      guard case let .applied(_, listTitle, count) = self else { return nil }
+      return "Added \(count) \(count == 1 ? "item" : "items") from chat to \(listTitle)"
+    }
   }
 
   public enum Error: LocalizedError, Equatable, Sendable {
