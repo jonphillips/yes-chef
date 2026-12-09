@@ -9,6 +9,18 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-09 — Device passes as a run sheet (`plan/device-pass-run-sheet`)
+
+- **Result:** `device-passes.md` gains a run sheet: the 13 gates as five sittings (iPhone and ChatGPT, the iPad, the
+  iPhone again, Wendy, later), each step naming the gates it serves, all on TestFlight build 1333. The Held
+  "family-cookbooks §S3 publish" entry is gone: the cookbook container's Production schema is deployed. The SQLiteData
+  1.13.0 gate's parked-count check waits on sync-not-applied-diagnosis, because the iPad's one parked record is that
+  effort's evidence.
+- **Verification:** on the mini, 2026-12-09: `cktool` exports of `iCloud.com.jonphillips.yeschef.cookbook` match,
+  Development and Production; the old backups are in `jon-platform/Yes Chef/Backups`; `~/.local/bin/yeschef-mcp`
+  dates from after #553; `testflight/1.0.0-1333` is at 352d2d3, and only docs have merged since. `jon-todo` reads 13.
+
+---
 ## 2026-12-08 — Chat adds groceries without review (`effort/chat-grocery-add`)
 
 - **Result:** The helper stages validated grocery lines; the app applies each file once to the default list with From Chat provenance.
