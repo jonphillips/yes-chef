@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-09 — Effort sync-not-applied-diagnosis · Slice 2 — Yes Chef names parked records (`effort/sync-not-applied-diagnosis-slice`)
+
+- **Result:** Merged prerequisite jon-platform PR #290 added the parked-record and parent-check APIs. Yes Chef PR #556 consumes that API in Settings → Sync with named records, parent status, console diagnostics, and Copy Details; no retry/delete path or schema change.
+- **Verification:** Ran against 375db01 (pushed to origin/effort/sync-not-applied-diagnosis-slice). Passed: xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation test. Failed: none. YesChefTests passed all 188 tests in 36 suites. check-drift passed, including 913 YesChefPackage tests, 21 YesChefMCP tests, and the YesChefTests bundle build.
+- **Owed:** sync-not-applied-diagnosis: Slice 1 in jon-platform (CloudSyncKit), then Slice 2 in Yes Chef's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-08 — Chat adds groceries without review (`effort/chat-grocery-add`)
 
 - **Result:** The helper stages validated grocery lines; the app applies each file once to the default list with From Chat provenance.

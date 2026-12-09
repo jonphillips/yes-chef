@@ -122,6 +122,28 @@ struct SyncStatusDetailView: View {
           }
         }
 
+        if !model.notAppliedRows.isEmpty {
+          Section {
+            ForEach(model.notAppliedRows) { row in
+              VStack(alignment: .leading, spacing: 3) {
+                Text(row.title)
+                  .foregroundStyle(.primary)
+                Text(row.detail)
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+              }
+            }
+            Button("Copy Details", systemImage: "doc.on.doc") {
+              guard let report = model.notAppliedReportText else { return }
+              UIPasteboard.general.string = report
+            }
+          } header: {
+            Text("Couldn't save here")
+          } footer: {
+            Text("These records came from iCloud but point at something this device doesn't have. Sync tries them again each time it downloads changes.")
+          }
+        }
+
         Section {
           Button {
             Task { await model.checkForLeftovers() }
