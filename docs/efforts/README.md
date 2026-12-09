@@ -28,5 +28,4 @@ discoverable"):
 | Brief | Implements | Status |
 | --- | --- | --- |
 | [chat-labels-and-images.md](chat-labels-and-images.md) | ADR-0060 Amd 6 | Designed |
-| [sync-not-applied-diagnosis.md](sync-not-applied-diagnosis.md) | jon-platform ADR-0003 Amd 1 | Dispatched |
 

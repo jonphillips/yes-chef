@@ -7,12 +7,12 @@ Origin: Jon, 2026-12-09. A recipe revision staged from chat on the iPhone (Spani
 a new "Master béchamel" ingredient section and its lines) left the iPad with **no ingredients** and Settings → Sync
 reading **"1 item hasn't synced · 1 couldn't be saved here"**. The count survived turning Tailscale off and relaunching.
 We can't say which record it is, so we can't fix it. Two PRs, jon-platform first (additive), then Yes Chef, the
-shape of [`archive/sync-failure-surfacing.md`](archive/sync-failure-surfacing.md).
+shape of [`archive/sync-failure-surfacing.md`](sync-failure-surfacing.md).
 
-Related: [`archive/sync-failure-surfacing.md`](archive/sync-failure-surfacing.md) (introduced the not-applied count) ·
-[`archive/sqlite-data-parked-retry.md`](archive/sqlite-data-parked-retry.md) (how parking works; the retry patch
-was later dropped for upstream 1.13.0) · [`archive/sync-activity-log.md`](archive/sync-activity-log.md) (the
-Release-build logging pattern) · [ADR-0028](../decisions/ADR-0028-multi-foreign-key-sync-loss.md) · jon-platform
+Related: [`archive/sync-failure-surfacing.md`](sync-failure-surfacing.md) (introduced the not-applied count) ·
+[`archive/sqlite-data-parked-retry.md`](sqlite-data-parked-retry.md) (how parking works; the retry patch
+was later dropped for upstream 1.13.0) · [`archive/sync-activity-log.md`](sync-activity-log.md) (the
+Release-build logging pattern) · [ADR-0028](../../decisions/ADR-0028-multi-foreign-key-sync-loss.md) · jon-platform
 `docs/adr/0003-extract-cloud-sync-kit.md` Amendment 1 · jon-platform `docs/ios/persistence-and-sync.md`
 § "SQLiteData fails silently".
 
@@ -110,7 +110,7 @@ the result on the model until the next refresh. Don't add a second button, and d
 **Logging.** Whenever a refresh finds a set of parked records (`recordType:primaryKey` keys) different from the
 last one it logged, write one `AppLog.sync.notice` line per record, using the report text's line for it. Every
 value is `privacy: .public`, because `.debug`/`.info` don't survive `log collect`, and Release redacts private
-values (see [`archive/sync-activity-log.md`](archive/sync-activity-log.md)). Log the `checkNotAppliedParents`
+values (see [`archive/sync-activity-log.md`](sync-activity-log.md)). Log the `checkNotAppliedParents`
 outcome the same way. Keep it in memory: there's no ledger and no file.
 
 **Tests** (`YesChefTests`): `makeNotAppliedRows` for a recipe child whose recipe is local, a child whose recipe
@@ -127,7 +127,7 @@ parents and a checked iCloud state.
 ## Done when
 
 - Both PRs are merged: jon-platform first, then Yes Chef. Verification per
-  [`verification.md`](../verification.md): `CloudSyncKit` tests, `check-drift.sh`, the app build, and
+  [`verification.md`](../../verification.md): `CloudSyncKit` tests, `check-drift.sh`, the app build, and
   `YesChefTests`. Then closeout (ADR-0005 D16).
 - **Jon's device gate (iPad first, the device with the stuck record):**
   - Settings → Sync shows **Couldn't save here** with one row, named after the recipe if it belongs to one.
