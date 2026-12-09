@@ -138,19 +138,24 @@ final class SyncHealthModel {
       failureReport = nil
       syncFailureReportError = nil
     }
+    // Every finished sync cycle refreshes this screen. A Check iCloud result stays true
+    // while the same records are parked, so it's dropped only when that set changes.
+    if Self.notAppliedKeys(failureReport) != Self.notAppliedKeys(latestSyncFailureReport) {
+      notAppliedParentServerStates = [:]
+    }
     if let failureReport {
       notUploadedRows = (try? await database.read { db in
         try Self.makeNotUploadedRows(from: failureReport, in: db)
       }) ?? Self.fallbackNotUploadedRows(from: failureReport)
+      let parentServerStates = notAppliedParentServerStates
       notAppliedRows = (try? await database.read { db in
-        try Self.makeNotAppliedRows(from: failureReport, in: db)
+        try Self.makeNotAppliedRows(from: failureReport, in: db, parentServerStates: parentServerStates)
       }) ?? []
     } else {
       notUploadedRows = []
       notAppliedRows = []
     }
     latestSyncFailureReport = failureReport
-    notAppliedParentServerStates = [:]
     logNotAppliedRecordsIfChanged(failureReport)
 
     health = SyncHealth(
@@ -690,9 +695,13 @@ extension SyncHealthModel {
     logNotAppliedParentCheck(states, for: report.notApplied)
   }
 
+  nonisolated private static func notAppliedKeys(_ report: SyncFailureReport?) -> Set<String> {
+    Set((report?.notApplied ?? []).map { "\($0.recordType):\($0.primaryKey)" })
+  }
+
   private func logNotAppliedRecordsIfChanged(_ report: SyncFailureReport?) {
     let records = report?.notApplied ?? []
-    let keys = Set(records.map { "\($0.recordType):\($0.primaryKey)" })
+    let keys = Self.notAppliedKeys(report)
     guard keys != lastLoggedNotAppliedKeys else { return }
     lastLoggedNotAppliedKeys = keys
     for record in records {
@@ -706,14 +715,17 @@ extension SyncHealthModel {
     for records: [NotAppliedRecord]
   ) {
     for record in records {
+      var changed = false
       for parent in record.missingParents {
         guard let state = states[parent] else { continue }
         let key = "\(record.recordType):\(record.primaryKey)|\(parent.column):\(parent.parentTable):\(parent.parentKey)"
         guard lastLoggedNotAppliedParentStates[key] != state else { continue }
         lastLoggedNotAppliedParentStates[key] = state
-        let line = Self.notAppliedRecordLine(record, parentServerStates: states)
-        AppLog.sync.notice("\(line, privacy: .public)")
+        changed = true
       }
+      guard changed else { continue }
+      let line = Self.notAppliedRecordLine(record, parentServerStates: states)
+      AppLog.sync.notice("\(line, privacy: .public)")
     }
   }
 
@@ -725,7 +737,7 @@ extension SyncHealthModel {
     try report.notApplied.map { record in
       let title: String
       if record.recordType == "recipes" {
-        title = record.fields["title"]?.stringValue ?? "Recipe on this device"
+        title = record.fields["title"]?.stringValue ?? "Untitled recipe"
       } else if isRecipeChildRecordType(record.recordType) {
         if let recipeID = record.fields["recipeID"]?.stringValue,
            let recipeTitle = try String.fetchOne(
@@ -784,7 +796,7 @@ extension SyncHealthModel {
     let parents = record.missingParents.map { parent in
       var line = "\(parent.column):\(parent.parentTable)/\(parent.parentKey) \(parentLocalStateText(parent.localState))"
       if let state = parentServerStates[parent] {
-        line += " (iCloud: \(parentServerStateText(state)))"
+        line += " (iCloud: \(parentServerStateText(state, formatter: formatter)))"
       }
       return line
     }.joined(separator: ", ")
@@ -849,11 +861,22 @@ extension SyncHealthModel {
     }
   }
 
-  nonisolated private static func parentServerStateText(_ state: ParentServerState) -> String {
-    parentServerStateDescription(state)
+  /// The report keeps what the row summarizes: when iCloud last changed the parent, and
+  /// the error a failed check returned (a throttle reads as one, not as an outcome).
+  nonisolated private static func parentServerStateText(
+    _ state: ParentServerState,
+    formatter: ISO8601DateFormatter
+  ) -> String {
+    switch state {
+    case let .onServer(modificationDate):
+      "in iCloud, modified \(modificationDate.map(formatter.string(from:)) ?? "unknown")"
+    case .notOnServer: "deleted from iCloud"
+    case let .unknown(message): "check failed: \(message)"
+    }
   }
 
   nonisolated private static func notAppliedTableName(_ name: String) -> String {
+    if let irregular = irregularSingularTableNames[name] { return irregular }
     let readable = readableTableName(name)
     let lowercased = readable.lowercased()
     let singular: String
@@ -866,6 +889,13 @@ extension SyncHealthModel {
     }
     return singular.prefix(1).uppercased() + singular.dropFirst().lowercased()
   }
+
+  /// Tables the suffix rule above would misspell ("lense", "workbenche", "shelve").
+  nonisolated private static let irregularSingularTableNames: [String: String] = [
+    "recipeLenses": "Recipe lens",
+    "recipeLensShelves": "Recipe lens shelf",
+    "workbenches": "Workbench",
+  ]
 }
 
 extension SyncHealthModel {

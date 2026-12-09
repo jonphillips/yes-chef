@@ -220,8 +220,24 @@ struct SyncFailureDisplayRowsTests {
     #expect(text.contains("Device model: iPad"))
     #expect(text.contains("App version: 1.2.3 (build 45)"))
     #expect(text.contains("Not applied count: 9"))
-    #expect(text.contains("ingredientSectionID:ingredientSections/\(first.parentKey) never arrived (iCloud: in iCloud)"))
-    #expect(text.contains("recipeID:recipes/\(second.parentKey) deleted here (iCloud: iCloud check failed)"))
+    #expect(text.contains("ingredientSectionID:ingredientSections/\(first.parentKey) never arrived (iCloud: in iCloud, modified 2027-01-15T08:00:00Z)"))
+    #expect(text.contains("recipeID:recipes/\(second.parentKey) deleted here (iCloud: check failed: Temporary failure)"))
+  }
+
+  @Test
+  func notAppliedDetailSpellsIrregularTableNames() throws {
+    let database = try makeDatabase()
+    let parent = MissingParent(
+      column: "workbenchID", parentTable: "workbenches",
+      parentKey: uuid(80).uuidString.lowercased(), localState: .neverArrived
+    )
+    let report = notAppliedReport(record(
+      type: "workbenchCandidates", key: uuid(81).uuidString.lowercased(), fields: [:], parents: [parent]
+    ))
+
+    let rows = try database.read { try SyncHealthModel.makeNotAppliedRows(from: report, in: $0) }
+
+    #expect(rows.first?.detail == "Workbench candidate · waiting for its workbench, which never arrived")
   }
 
   private func notAppliedReport(_ record: NotAppliedRecord, count: Int = 1) -> SyncFailureReport {

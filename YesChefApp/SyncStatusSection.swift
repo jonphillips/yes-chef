@@ -135,12 +135,7 @@ struct SyncStatusDetailView: View {
             }
             Button("Copy Details", systemImage: "doc.on.doc") {
               guard let report = model.notAppliedReportText else { return }
-              #if canImport(UIKit)
               UIPasteboard.general.string = report
-              #elseif canImport(AppKit)
-              NSPasteboard.general.clearContents()
-              NSPasteboard.general.setString(report, forType: .string)
-              #endif
             }
           } header: {
             Text("Couldn't save here")
