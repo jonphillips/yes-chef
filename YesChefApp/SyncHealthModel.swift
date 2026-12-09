@@ -27,9 +27,14 @@ final class SyncHealthModel {
   /// Rows that CloudSyncKit can name as not uploaded, grouped into user-readable
   /// retry actions for the Sync detail sheet.
   private(set) var notUploadedRows: [NotUploadedDisplayRow] = []
+  private(set) var notAppliedRows: [NotAppliedDisplayRow] = []
+  private(set) var notAppliedParentServerStates: [MissingParent: ParentServerState] = [:]
   private(set) var isRetryingRows: Set<String> = []
   private(set) var retryError: String?
   private var syncFailureVerdictCache = SyncFailureVerdictCache()
+  private var latestSyncFailureReport: SyncFailureReport?
+  private var lastLoggedNotAppliedKeys: Set<String>?
+  private var lastLoggedNotAppliedParentStates: [String: ParentServerState] = [:]
 
   private(set) var isCheckingLeftovers = false
   private(set) var isDeletingLeftovers = false
@@ -137,9 +142,16 @@ final class SyncHealthModel {
       notUploadedRows = (try? await database.read { db in
         try Self.makeNotUploadedRows(from: failureReport, in: db)
       }) ?? Self.fallbackNotUploadedRows(from: failureReport)
+      notAppliedRows = (try? await database.read { db in
+        try Self.makeNotAppliedRows(from: failureReport, in: db)
+      }) ?? []
     } else {
       notUploadedRows = []
+      notAppliedRows = []
     }
+    latestSyncFailureReport = failureReport
+    notAppliedParentServerStates = [:]
+    logNotAppliedRecordsIfChanged(failureReport)
 
     health = SyncHealth(
       isManuallyEnabled: isManuallyEnabled,
@@ -175,53 +187,6 @@ final class SyncHealthModel {
       await refresh()
     } catch {
       retryError = "Couldn’t retry \(row.title): \(error.localizedDescription)"
-    }
-  }
-
-  func isRetrying(_ row: NotUploadedDisplayRow) -> Bool {
-    isRetryingRows.contains(row.id)
-  }
-
-  /// Fetch remote changes first, then compare the private zones with this device's
-  /// rows. This is intentionally an on-demand network operation; zone scans are large.
-  func checkForLeftovers() async {
-    guard !isCheckingLeftovers, !isDeletingLeftovers else { return }
-    isCheckingLeftovers = true
-    leftoverCheckError = nil
-    leftoverDeleteSummary = nil
-    leftoverReport = nil
-    leftoverDisplayGroups = []
-    defer { isCheckingLeftovers = false }
-
-    let fetchStartedAt = Date.now
-    do {
-      try await syncEngine.fetchChanges()
-      let engineRunning = syncEngine.isRunning
-      let pending = await currentPendingCount()
-      let client = CloudKitLeftoverClient(
-        database: CKContainer(identifier: YesChefCloudSync.containerIdentifier).privateCloudDatabase
-      )
-      switch try await YesChefCloudSync.leftoverCheck(
-        in: database,
-        client: client,
-        isEngineRunning: engineRunning,
-        pendingChangeCount: pending,
-        isSendingChanges: engineRunning && syncEngine.isSendingChanges,
-        fetchStartedAt: fetchStartedAt
-      ) {
-      case .notIdle:
-        leftoverCheckError = "Sync has pending changes. Wait for it to finish, then check again."
-      case let .completed(report):
-        let groups = try await database.read { db in
-          try Self.makeLeftoverDisplayGroups(from: report, in: db)
-        }
-        leftoverReport = report
-        leftoverDisplayGroups = groups
-        recordMissingRows(report.missing)
-        await refresh()
-      }
-    } catch {
-      leftoverCheckError = "Couldn’t check iCloud for leftovers: \(error.localizedDescription)"
     }
   }
 
@@ -649,6 +614,261 @@ final class SyncHealthModel {
 }
 
 extension SyncHealthModel {
+  /// Fetch remote changes first, then compare the private zones with this device's
+  /// rows. This is intentionally an on-demand network operation; zone scans are large.
+  func checkForLeftovers() async {
+    guard !isCheckingLeftovers, !isDeletingLeftovers else { return }
+    isCheckingLeftovers = true
+    leftoverCheckError = nil
+    leftoverDeleteSummary = nil
+    leftoverReport = nil
+    leftoverDisplayGroups = []
+    defer { isCheckingLeftovers = false }
+
+    let fetchStartedAt = Date.now
+    let client = CloudKitLeftoverClient(
+      database: CKContainer(identifier: YesChefCloudSync.containerIdentifier).privateCloudDatabase
+    )
+    var shouldRefreshAfterLeftoverCheck = false
+    do {
+      try await syncEngine.fetchChanges()
+      let engineRunning = syncEngine.isRunning
+      let pending = await currentPendingCount()
+      switch try await YesChefCloudSync.leftoverCheck(
+        in: database,
+        client: client,
+        isEngineRunning: engineRunning,
+        pendingChangeCount: pending,
+        isSendingChanges: engineRunning && syncEngine.isSendingChanges,
+        fetchStartedAt: fetchStartedAt
+      ) {
+      case .notIdle:
+        leftoverCheckError = "Sync has pending changes. Wait for it to finish, then check again."
+      case let .completed(report):
+        let groups = try await database.read { db in
+          try Self.makeLeftoverDisplayGroups(from: report, in: db)
+        }
+        leftoverReport = report
+        leftoverDisplayGroups = groups
+        recordMissingRows(report.missing)
+        shouldRefreshAfterLeftoverCheck = true
+      }
+    } catch {
+      leftoverCheckError = "Couldn’t check iCloud for leftovers: \(error.localizedDescription)"
+    }
+    if shouldRefreshAfterLeftoverCheck {
+      await refresh()
+    }
+    await checkNotAppliedParents(using: client)
+  }
+
+  func isRetrying(_ row: NotUploadedDisplayRow) -> Bool {
+    isRetryingRows.contains(row.id)
+  }
+
+  var notAppliedReportText: String? {
+    guard let report = latestSyncFailureReport, !report.notApplied.isEmpty else { return nil }
+    let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
+    let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown"
+    return Self.makeNotAppliedReportText(
+      from: report,
+      capturedAt: .now,
+      deviceModel: UIDevice.current.model,
+      appVersion: version,
+      appBuild: build,
+      parentServerStates: notAppliedParentServerStates
+    )
+  }
+
+  private func checkNotAppliedParents(using client: any CloudSyncLeftoverClient) async {
+    guard let report = latestSyncFailureReport, !report.notApplied.isEmpty else { return }
+    let states = await CloudSync.checkNotAppliedParents(report.notApplied, using: client)
+    notAppliedParentServerStates = states
+    notAppliedRows = (try? await database.read { db in
+      try Self.makeNotAppliedRows(from: report, in: db, parentServerStates: states)
+    }) ?? notAppliedRows
+    logNotAppliedParentCheck(states, for: report.notApplied)
+  }
+
+  private func logNotAppliedRecordsIfChanged(_ report: SyncFailureReport?) {
+    let records = report?.notApplied ?? []
+    let keys = Set(records.map { "\($0.recordType):\($0.primaryKey)" })
+    guard keys != lastLoggedNotAppliedKeys else { return }
+    lastLoggedNotAppliedKeys = keys
+    for record in records {
+      let line = Self.notAppliedRecordLine(record, parentServerStates: notAppliedParentServerStates)
+      AppLog.sync.notice("\(line, privacy: .public)")
+    }
+  }
+
+  private func logNotAppliedParentCheck(
+    _ states: [MissingParent: ParentServerState],
+    for records: [NotAppliedRecord]
+  ) {
+    for record in records {
+      for parent in record.missingParents {
+        guard let state = states[parent] else { continue }
+        let key = "\(record.recordType):\(record.primaryKey)|\(parent.column):\(parent.parentTable):\(parent.parentKey)"
+        guard lastLoggedNotAppliedParentStates[key] != state else { continue }
+        lastLoggedNotAppliedParentStates[key] = state
+        let line = Self.notAppliedRecordLine(record, parentServerStates: states)
+        AppLog.sync.notice("\(line, privacy: .public)")
+      }
+    }
+  }
+
+  nonisolated static func makeNotAppliedRows(
+    from report: SyncFailureReport,
+    in db: Database,
+    parentServerStates: [MissingParent: ParentServerState] = [:]
+  ) throws -> [NotAppliedDisplayRow] {
+    try report.notApplied.map { record in
+      let title: String
+      if record.recordType == "recipes" {
+        title = record.fields["title"]?.stringValue ?? "Recipe on this device"
+      } else if isRecipeChildRecordType(record.recordType) {
+        if let recipeID = record.fields["recipeID"]?.stringValue,
+           let recipeTitle = try String.fetchOne(
+             db,
+             sql: "SELECT \"title\" FROM \"recipes\" WHERE \"id\" = ?",
+             arguments: [recipeID]
+           ) {
+          title = recipeTitle
+        } else {
+          title = "A recipe not on this device"
+        }
+      } else {
+        title = notAppliedTableName(record.recordType)
+      }
+      return NotAppliedDisplayRow(
+        recordType: record.recordType,
+        primaryKey: record.primaryKey,
+        title: title,
+        detail: notAppliedDetail(for: record, parentServerStates: parentServerStates)
+      )
+    }
+  }
+
+  nonisolated static func makeNotAppliedReportText(
+    from report: SyncFailureReport,
+    capturedAt: Date,
+    deviceModel: String,
+    appVersion: String,
+    appBuild: String,
+    parentServerStates: [MissingParent: ParentServerState] = [:]
+  ) -> String {
+    let formatter = ISO8601DateFormatter()
+    var lines = [
+      "Couldn't save here",
+      "Date: \(formatter.string(from: capturedAt))",
+      "Device model: \(deviceModel)",
+      "App version: \(appVersion) (build \(appBuild))",
+      "Not applied count: \(report.notAppliedCount)",
+      "Records:",
+    ]
+    lines += report.notApplied.map {
+      notAppliedRecordLine($0, parentServerStates: parentServerStates, formatter: formatter)
+    }
+    return lines.joined(separator: "\n")
+  }
+
+  nonisolated private static func notAppliedRecordLine(
+    _ record: NotAppliedRecord,
+    parentServerStates: [MissingParent: ParentServerState],
+    formatter: ISO8601DateFormatter = ISO8601DateFormatter()
+  ) -> String {
+    let fields = record.fields.keys.sorted().compactMap { key in
+      guard let value = record.fields[key] else { return nil }
+      return "\(key)=\(notAppliedFieldText(value, formatter: formatter))"
+    }.joined(separator: ", ")
+    let parents = record.missingParents.map { parent in
+      var line = "\(parent.column):\(parent.parentTable)/\(parent.parentKey) \(parentLocalStateText(parent.localState))"
+      if let state = parentServerStates[parent] {
+        line += " (iCloud: \(parentServerStateText(state)))"
+      }
+      return line
+    }.joined(separator: ", ")
+    let modified = record.modificationDate.map(formatter.string(from:)) ?? "unknown"
+    let parentText = record.isUndecodable ? "unavailable" : (parents.isEmpty ? "none" : parents)
+    let decodeText = record.isUndecodable ? "; Couldn't read the saved copy" : ""
+    return "- table=\(record.recordType); key=\(record.primaryKey); modified=\(modified); fields=\(fields.isEmpty ? "none" : fields); parents=\(parentText)\(decodeText)"
+  }
+
+  nonisolated private static func notAppliedFieldText(
+    _ value: NotAppliedFieldValue,
+    formatter: ISO8601DateFormatter
+  ) -> String {
+    switch value {
+    case let .string(string):
+      string.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
+    case let .number(number): number
+    case let .date(date): formatter.string(from: date)
+    }
+  }
+
+  nonisolated private static func notAppliedDetail(
+    for record: NotAppliedRecord,
+    parentServerStates: [MissingParent: ParentServerState]
+  ) -> String {
+    if record.isUndecodable { return "Couldn't read the saved copy" }
+    guard !record.missingParents.isEmpty else {
+      return "Its parent has arrived; this should clear on the next sync"
+    }
+    let tableName = notAppliedTableName(record.recordType)
+    let parentClauses = record.missingParents.map { parent in
+      var clause = "waiting for its \(notAppliedTableName(parent.parentTable).lowercased()), \(parentLocalStateDescription(parent.localState))"
+      if let state = parentServerStates[parent] {
+        clause += " · \(parentServerStateDescription(state))"
+      }
+      return clause
+    }
+    return ([tableName] + parentClauses).joined(separator: " · ")
+  }
+
+  nonisolated private static func parentLocalStateDescription(_ state: MissingParentLocalState) -> String {
+    switch state {
+    case .neverArrived: "which never arrived"
+    case .deletedHere: "which was deleted on this device"
+    case .parkedToo: "which couldn't be saved either"
+    }
+  }
+
+  nonisolated private static func parentLocalStateText(_ state: MissingParentLocalState) -> String {
+    switch state {
+    case .neverArrived: "never arrived"
+    case .deletedHere: "deleted here"
+    case .parkedToo: "parked too"
+    }
+  }
+
+  nonisolated private static func parentServerStateDescription(_ state: ParentServerState) -> String {
+    switch state {
+    case .onServer: "in iCloud"
+    case .notOnServer: "deleted from iCloud"
+    case .unknown: "iCloud check failed"
+    }
+  }
+
+  nonisolated private static func parentServerStateText(_ state: ParentServerState) -> String {
+    parentServerStateDescription(state)
+  }
+
+  nonisolated private static func notAppliedTableName(_ name: String) -> String {
+    let readable = readableTableName(name)
+    let lowercased = readable.lowercased()
+    let singular: String
+    if lowercased.hasSuffix("ies") {
+      singular = String(readable.dropLast(3)) + "y"
+    } else if lowercased.hasSuffix("s") {
+      singular = String(readable.dropLast())
+    } else {
+      singular = readable
+    }
+    return singular.prefix(1).uppercased() + singular.dropFirst().lowercased()
+  }
+}
+
+extension SyncHealthModel {
   /// Queue the latest finding, then let the ordinary not-uploaded report own status.
   func reuploadMissingRows() async {
     guard !isReuploadingMissing, !missingRows.isEmpty else { return }
@@ -698,6 +918,22 @@ struct NotUploadedDisplayRow: Identifiable, Equatable, Sendable {
   let detail: String
 
   var id: String { "\(recordType):\(primaryKeys.joined(separator: ","))" }
+}
+
+struct NotAppliedDisplayRow: Identifiable, Equatable, Sendable {
+  let recordType: String
+  let primaryKey: String
+  let title: String
+  let detail: String
+
+  var id: String { "\(recordType):\(primaryKey)" }
+}
+
+private extension NotAppliedFieldValue {
+  var stringValue: String? {
+    guard case let .string(value) = self else { return nil }
+    return value
+  }
 }
 
 struct LeftoverDisplayGroup: Identifiable, Sendable {
