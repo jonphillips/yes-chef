@@ -135,3 +135,8 @@ parents and a checked iCloud state.
   - Copy Details pastes the report into this effort's PR, or to the architect. **That paste is the readout. It
     specifies the fix as a follow-up slice here.**
   - On the iPhone, with nothing parked, the section doesn't appear.
+
+## Dispatch ledger
+
+- [x] Slice 1 — CloudSyncKit API in jon-platform [PR #290](https://github.com/jonphillips/jon-platform/pull/290), merged.
+- [x] Slice 2 — Yes Chef diagnosis in Yes Chef [PR #556](https://github.com/jonphillips/yes-chef/pull/556), ready for review.
