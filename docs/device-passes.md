@@ -27,6 +27,7 @@ Dev, on CloudKit Development.
 - **chat-export-on-change Dispatch 1 (jon-platform package PR, then the Yes Chef PR):** On iPhone, refresh Chat Access, save a new recipe and switch to ChatGPT immediately; confirm chat finds it and export age is about 0 minutes. Then switch away and back without edits; confirm Last export time is unchanged. ([brief](efforts/archive/chat-export-on-change.md))
 - **chat-recipe-claim-on-save Dispatch 1 (one Yes Chef PR):** On iPhone, stage a recipe from ChatGPT and Open it in From Chat. Confirm the row reads In Create Recipe. Swipe Yes Chef away in the app switcher and reopen: the row returns without the mark, and Open stages the recipe again. Save it: the row leaves From Chat, and From Chat on iPad no longer lists it. ([brief](efforts/archive/chat-recipe-claim-on-save.md))
 - **chat-grocery-add:** TestFlight, iPhone then iPad. With Yes Chef closed, ask ChatGPT to add 2 lemons and a wedge of parmesan to the grocery list → open Yes Chef on iPhone → toast says two items were added; both are on the default list; long-press shows From Chat → open iPad → no toast or From Chat item; each item appears once. ([brief](efforts/archive/chat-grocery-add.md))
+- **sync-not-applied-diagnosis (jon-platform #290, Yes Chef #556), on a TestFlight build after #556:** On the iPad (Settings → Sync): confirm the parked row names its recipe; tap Check iCloud and confirm the parent state appears; tap Copy Details and confirm the report copies. Paste the report to the architect: it's the readout for the fix. On the iPhone with no parked records: confirm the section is absent. ([brief](efforts/archive/sync-not-applied-diagnosis.md))
 
 ## Held
 
@@ -47,8 +48,9 @@ Dev, on CloudKit Development.
 
 ## Run sheet
 
-The 13 gates above, as four sittings and a later one, written 2026-12-09 against `main` at f2d5f68. TestFlight build
-1333 (352d2d3) carries every gate's code, and nothing since is app code, so sittings 1–4 need no new build. Each step
+The 14 gates above, as four sittings and a later one, written 2026-12-09 against `main` at f2d5f68. TestFlight build
+1333 (352d2d3) carries the code for every gate in sittings 1–4, so they need no new build. sync-not-applied-diagnosis
+(#556, merged after) needs a newer build, so it's in sitting 5. Each step
 ends with the gates it serves, and a gate clears once every step that names it passes. Report a sitting as "all
 pass", or give the step numbers that didn't, with a screenshot. The architect then deletes the cleared lines in a
 plan PR, with a DONE-LOG note. Steps are written as paragraphs, not a list, so `jon-todo` counts only the gates.
@@ -65,7 +67,7 @@ plan PR, with a DONE-LOG note. Steps are written as paragraphs, not a list, so `
   install a Debug build from before #526.
 
 **Leave Spanish Croquetas (Master Recipe) alone on both devices.** Its ingredient section is the iPad's one record
-that "couldn't be saved here", and [sync-not-applied-diagnosis](efforts/sync-not-applied-diagnosis.md) needs it as
+that "couldn't be saved here", and [sync-not-applied-diagnosis](efforts/archive/sync-not-applied-diagnosis.md) needs it as
 it is. That's why SQLiteData's "parked count settles to 0" is in sitting 5.
 
 ### 1 · iPhone and ChatGPT (about 30 minutes, iPad's Yes Chef closed)
@@ -206,5 +208,9 @@ recipes. *(lenses-tab, family-cookbooks S5)*
 **5.1** When the next TestFlight build installs (it carries 2.12's promotion): Groceries → **Name Fixes** → the mint
 fix is gone. Add "fresh mint leaves" and "mint" to a list → they merge into one item. *(kitchen-knowledge-promotion)*
 
-**5.2** When [sync-not-applied-diagnosis](efforts/sync-not-applied-diagnosis.md) ships and its parked record is
-fixed: Settings → Sync reads 0 couldn't be saved here on both devices. *(SQLiteData 1.13.0 rebase)*
+**5.2** When a TestFlight build after #556 installs, on the iPad: Settings → Sync shows **Couldn't save here** with one
+row, named Spanish Croquetas (Master Recipe). Tap **Check iCloud**: the row gains its parent's iCloud state. Tap **Copy
+Details** and paste the report to the architect. On the iPhone, the section isn't there. *(sync-not-applied-diagnosis)*
+
+**5.3** When the fix that 5.2's report specifies ships: Settings → Sync reads 0 couldn't be saved here on both
+devices. *(SQLiteData 1.13.0 rebase)*
