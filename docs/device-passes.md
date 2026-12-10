@@ -212,5 +212,5 @@ fix is gone. Add "fresh mint leaves" and "mint" to a list → they merge into on
 row, named Spanish Croquetas (Master Recipe). Tap **Check iCloud**: the row gains its parent's iCloud state. Tap **Copy
 Details** and paste the report to the architect. On the iPhone, the section isn't there. *(sync-not-applied-diagnosis)*
 
-**5.3** When the fix that 5.2's report specifies ships: Settings → Sync reads 0 couldn't be saved here on both
+**5.3** When [overwrite-sync-loss](efforts/overwrite-sync-loss.md) ships (5.2's report specified it): Settings → Sync reads 0 couldn't be saved here on both
 devices. *(SQLiteData 1.13.0 rebase)*
