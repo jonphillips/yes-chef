@@ -547,12 +547,15 @@ extension RecipeCoreTests {
         return (smoky, lime)
       }
 
-      let result = try database.write { db in
-        try RecipeRepository.promoteVariationToBase(
+      let (result, deletedIDs) = try database.write { db in
+        try installRecipeChildDeleteTracking(in: db)
+        let result = try RecipeRepository.promoteVariationToBase(
           variations.0.id, in: db, now: now.addingTimeInterval(60), uuid: { uuids.next() }
         )
+        return (result, try recipeChildDeleteIDs(in: db))
       }
       expectNoDifference(result, .promoted)
+      expectNoDifference(deletedIDs, [])
 
       try database.read { db in
         let detail = try #require(try RecipeRepository.fetchDetail(recipeID: recipeID, in: db))
