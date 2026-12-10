@@ -178,22 +178,37 @@ struct SyncStatusDetailView: View {
 
           // Driven by the stored finding, not the report, so Upload again is still offered
           // after the sheet closes and reopens while the status row stays yellow.
-          if !model.missingRows.isEmpty {
-            let countsByTable = Dictionary(model.missingRows.map { ($0.recordType, 1) }, uniquingKeysWith: +)
+          if !model.missingRows.isEmpty || !model.untrackedRows.isEmpty {
             VStack(alignment: .leading, spacing: 7) {
-              Text(model.missingCount == 1
-                ? "1 record on this device is missing from iCloud"
-                : "\(model.missingCount) records on this device are missing from iCloud")
-                .font(.headline)
-              ForEach(countsByTable.keys.sorted(), id: \.self) { type in
-                LabeledContent(type, value: countsByTable[type, default: 0].formatted())
-                  .font(.footnote)
+              if !model.missingRows.isEmpty {
+                let countsByTable = Dictionary(model.missingRows.map { ($0.recordType, 1) }, uniquingKeysWith: +)
+                Text(model.missingCount == 1
+                  ? "1 record on this device is missing from iCloud"
+                  : "\(model.missingCount) records on this device are missing from iCloud")
+                  .font(.headline)
+                ForEach(countsByTable.keys.sorted(), id: \.self) { type in
+                  LabeledContent(type, value: countsByTable[type, default: 0].formatted())
+                    .font(.footnote)
+                }
+              }
+              if !model.untrackedRows.isEmpty {
+                let countsByTable = Dictionary(model.untrackedRows.map { ($0.recordType, 1) }, uniquingKeysWith: +)
+                Text("On this device, never sent to iCloud")
+                  .font(.headline)
+                ForEach(countsByTable.keys.sorted(), id: \.self) { type in
+                  LabeledContent(type, value: countsByTable[type, default: 0].formatted())
+                    .font(.footnote)
+                }
+                Button("Copy Details", systemImage: "doc.on.doc") {
+                  guard let report = model.untrackedReportText else { return }
+                  UIPasteboard.general.string = report
+                }
               }
               Button {
                 Task { await model.reuploadMissingRows() }
               } label: {
                 HStack {
-                  Text("Upload again")
+                  Text("Re-upload")
                   if model.isReuploadingMissing {
                     Spacer()
                     ProgressView()
@@ -206,7 +221,7 @@ struct SyncStatusDetailView: View {
           }
 
           if let report = model.leftoverReport {
-            if report.leftovers.isEmpty && model.missingRows.isEmpty {
+            if report.leftovers.isEmpty && model.missingRows.isEmpty && model.untrackedRows.isEmpty {
               Text("No missing or leftover records found.")
                 .foregroundStyle(.secondary)
             }
@@ -261,7 +276,7 @@ struct SyncStatusDetailView: View {
         } header: {
           Text("iCloud check")
         } footer: {
-          Text("This on-demand check compares iCloud with this device after fetching changes. Upload again queues missing rows for retry. Review every leftover record before deleting; other devices will remove the copies after they sync.")
+          Text("This on-demand check compares iCloud with this device after fetching changes. Re-upload queues the listed rows for retry. Review every leftover record before deleting; other devices will remove the copies after they sync.")
         }
 
         Section {

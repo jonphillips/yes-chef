@@ -35,6 +35,7 @@ final class SyncHealthModel {
   private var latestSyncFailureReport: SyncFailureReport?
   private var lastLoggedNotAppliedKeys: Set<String>?
   private var lastLoggedNotAppliedParentStates: [String: ParentServerState] = [:]
+  private var lastLoggedUntrackedRows: Set<CloudSyncUntrackedRow>?
 
   private(set) var isCheckingLeftovers = false
   private(set) var isDeletingLeftovers = false
@@ -43,14 +44,18 @@ final class SyncHealthModel {
   private(set) var leftoverCheckError: String?
   private(set) var leftoverDeleteSummary: String?
   private(set) var missingRows: [CloudSyncMissingRow]
+  private(set) var untrackedRows: [CloudSyncUntrackedRow]
   private(set) var isReuploadingMissing = false
   private(set) var missingReuploadSummary: String?
   private let missingRowsStore: MissingICloudRowsStore
+  private let untrackedRowsStore: UntrackedICloudRowsStore
   private let missingRowsReuploader: (@MainActor ([CloudSyncMissingRow]) async throws -> Int)?
+  private let untrackedRowsReregistrar: (@MainActor ([CloudSyncUntrackedRow]) async throws -> Int)?
   private let accountStatusReader: @Sendable () async throws -> CKAccountStatus
 
   var leftoverCount: Int { leftoverReport?.leftovers.count ?? 0 }
   var missingCount: Int { missingRows.count }
+  var untrackedCount: Int { untrackedRows.count }
 
   #if DEBUG
   private(set) var isDiagnosingSyncFailure = false
@@ -70,21 +75,26 @@ final class SyncHealthModel {
   init(
     defaults: UserDefaults = .standard,
     missingRowsReuploader: (@MainActor ([CloudSyncMissingRow]) async throws -> Int)? = nil,
+    untrackedRowsReregistrar: (@MainActor ([CloudSyncUntrackedRow]) async throws -> Int)? = nil,
     accountStatusReader: @escaping @Sendable () async throws -> CKAccountStatus = {
       try await CKContainer(identifier: YesChefCloudSync.containerIdentifier).accountStatus()
     }
   ) {
     let store = MissingICloudRowsStore(defaults: defaults)
     missingRowsStore = store
+    let untrackedStore = UntrackedICloudRowsStore(defaults: defaults)
+    untrackedRowsStore = untrackedStore
     self.missingRowsReuploader = missingRowsReuploader
+    self.untrackedRowsReregistrar = untrackedRowsReregistrar
     self.accountStatusReader = accountStatusReader
     missingRows = store.rows
+    untrackedRows = untrackedStore.rows
     health = SyncHealth(
       isManuallyEnabled: YesChefCloudSync.isManuallyEnabled(),
       account: .couldNotDetermine,
       isEngineRunning: false,
       pendingChangeCount: 0,
-      missingFromICloudCount: store.rows.count
+      missingFromICloudCount: store.rows.count + untrackedStore.rows.count
     )
   }
 
@@ -116,8 +126,11 @@ final class SyncHealthModel {
     if !isManuallyEnabled {
       missingRowsStore.clear()
       missingRows = []
+      untrackedRowsStore.clear()
+      untrackedRows = []
     } else {
       missingRows = missingRowsStore.rows
+      untrackedRows = untrackedRowsStore.rows
     }
     let isEngineRunning = syncEngine.isRunning
     // The download counterpart to the pending (upload) count: true while the engine is
@@ -166,7 +179,7 @@ final class SyncHealthModel {
       isFetchingChanges: isFetchingChanges,
       notUploadedCount: failureReport?.notUploadedCount ?? 0,
       notAppliedCount: failureReport?.notAppliedCount ?? 0,
-      missingFromICloudCount: missingRows.count,
+      missingFromICloudCount: missingRows.count + untrackedRows.count,
       lastError: lastStartError ?? syncFailureReportError
     )
   }
@@ -656,6 +669,8 @@ extension SyncHealthModel {
         leftoverReport = report
         leftoverDisplayGroups = groups
         recordMissingRows(report.missing)
+        recordUntrackedRows(report.untracked)
+        logUntrackedRows(report.untracked)
         shouldRefreshAfterLeftoverCheck = true
       }
     } catch {
@@ -682,6 +697,19 @@ extension SyncHealthModel {
       appVersion: version,
       appBuild: build,
       parentServerStates: notAppliedParentServerStates
+    )
+  }
+
+  var untrackedReportText: String? {
+    guard !untrackedRows.isEmpty else { return nil }
+    let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
+    let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown"
+    return Self.makeUntrackedReportText(
+      rows: untrackedRows,
+      capturedAt: .now,
+      deviceModel: UIDevice.current.model,
+      appVersion: version,
+      appBuild: build
     )
   }
 
@@ -727,6 +755,26 @@ extension SyncHealthModel {
       let line = Self.notAppliedRecordLine(record, parentServerStates: states)
       AppLog.sync.notice("\(line, privacy: .public)")
     }
+  }
+
+  private func logUntrackedRows(_ rows: [CloudSyncUntrackedRow]) {
+    let rowSet = Set(rows)
+    guard rowSet != lastLoggedUntrackedRows else { return }
+    lastLoggedUntrackedRows = rowSet
+    for row in rows.sorted(by: Self.untrackedRowOrder) {
+      AppLog.sync.notice(
+        "Untracked local record table=\(row.recordType, privacy: .public); key=\(row.primaryKey, privacy: .public); reason=\(row.reason.rawValue, privacy: .public)"
+      )
+    }
+  }
+
+  nonisolated private static func untrackedRowOrder(
+    _ lhs: CloudSyncUntrackedRow,
+    _ rhs: CloudSyncUntrackedRow
+  ) -> Bool {
+    lhs.recordType == rhs.recordType
+      ? lhs.primaryKey < rhs.primaryKey
+      : lhs.recordType < rhs.recordType
   }
 
   nonisolated static func makeNotAppliedRows(
@@ -780,6 +828,30 @@ extension SyncHealthModel {
     ]
     lines += report.notApplied.map {
       notAppliedRecordLine($0, parentServerStates: parentServerStates, formatter: formatter)
+    }
+    return lines.joined(separator: "\n")
+  }
+
+  nonisolated static func makeUntrackedReportText(
+    rows: [CloudSyncUntrackedRow],
+    capturedAt: Date,
+    deviceModel: String,
+    appVersion: String,
+    appBuild: String
+  ) -> String {
+    let formatter = ISO8601DateFormatter()
+    var lines = [
+      "On this device, never sent to iCloud",
+      "Date: \(formatter.string(from: capturedAt))",
+      "Device model: \(deviceModel)",
+      "App version: \(appVersion) (build \(appBuild))",
+      "Untracked count: \(rows.count)",
+      "Records:",
+    ]
+    lines += rows.sorted { lhs, rhs in
+      lhs.recordType == rhs.recordType ? lhs.primaryKey < rhs.primaryKey : lhs.recordType < rhs.recordType
+    }.map { row in
+      "- table=\(row.recordType); key=\(row.primaryKey); reason=\(row.reason.rawValue)"
     }
     return lines.joined(separator: "\n")
   }
@@ -901,21 +973,35 @@ extension SyncHealthModel {
 extension SyncHealthModel {
   /// Queue the latest finding, then let the ordinary not-uploaded report own status.
   func reuploadMissingRows() async {
-    guard !isReuploadingMissing, !missingRows.isEmpty else { return }
+    guard !isReuploadingMissing, (!missingRows.isEmpty || !untrackedRows.isEmpty) else { return }
     isReuploadingMissing = true
     missingReuploadSummary = nil
     defer { isReuploadingMissing = false }
     do {
       let count: Int
-      if let missingRowsReuploader {
-        count = try await missingRowsReuploader(missingRows)
-      } else {
-        count = try await YesChefCloudSync.reuploadMissing(missingRows, in: database).changedCount
+      var queuedCount = 0
+      if !missingRows.isEmpty {
+        if let missingRowsReuploader {
+          queuedCount += try await missingRowsReuploader(missingRows)
+        } else {
+          queuedCount += try await YesChefCloudSync.reuploadMissing(missingRows, in: database).changedCount
+        }
       }
+      if !untrackedRows.isEmpty {
+        if let untrackedRowsReregistrar {
+          queuedCount += try await untrackedRowsReregistrar(untrackedRows)
+        } else {
+          queuedCount += try await YesChefCloudSync.reregisterUntracked(untrackedRows, in: database).changedCount
+        }
+      }
+      count = queuedCount
       recordMissingRows([])
+      recordUntrackedRows([])
       if var report = leftoverReport {
         report.missing = []
         report.missingCountsByTable = [:]
+        report.untracked = []
+        report.untrackedCountsByTable = [:]
         leftoverReport = report
       }
       missingReuploadSummary = "Queued \(count) \(count == 1 ? "record" : "records") to upload again."
@@ -925,12 +1011,21 @@ extension SyncHealthModel {
     }
   }
 
-  func clearMissingRowsAfterRestore() { recordMissingRows([]) }
+  func clearMissingRowsAfterRestore() {
+    recordMissingRows([])
+    recordUntrackedRows([])
+  }
 
   func recordMissingRows(_ rows: [CloudSyncMissingRow]) {
     missingRows = rows
     missingRowsStore.replace(with: rows)
-    health.missingFromICloudCount = rows.count
+    health.missingFromICloudCount = rows.count + untrackedRows.count
+  }
+
+  func recordUntrackedRows(_ rows: [CloudSyncUntrackedRow]) {
+    untrackedRows = rows
+    untrackedRowsStore.replace(with: rows)
+    health.missingFromICloudCount = missingRows.count + rows.count
   }
 }
 
@@ -995,6 +1090,30 @@ struct MissingICloudRowsStore {
   }
 
   func replace(with rows: [CloudSyncMissingRow]) {
+    guard !rows.isEmpty, let data = try? JSONEncoder().encode(rows) else {
+      clear()
+      return
+    }
+    defaults.set(data, forKey: key)
+  }
+
+  func clear() { defaults.removeObject(forKey: key) }
+}
+
+struct UntrackedICloudRowsStore {
+  private let defaults: UserDefaults
+  private let key = "YesChef.untrackedICloudRows.v1"
+
+  init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+  var rows: [CloudSyncUntrackedRow] {
+    guard let data = defaults.data(forKey: key),
+          let rows = try? JSONDecoder().decode([CloudSyncUntrackedRow].self, from: data)
+    else { return [] }
+    return rows
+  }
+
+  func replace(with rows: [CloudSyncUntrackedRow]) {
     guard !rows.isEmpty, let data = try? JSONEncoder().encode(rows) else {
       clear()
       return

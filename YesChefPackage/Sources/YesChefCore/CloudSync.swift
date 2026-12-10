@@ -321,6 +321,13 @@ public enum YesChefCloudSync {
     try await CloudSync.reuploadMissing(rows, tables: syncedTables, in: database)
   }
 
+  public static func reregisterUntracked(
+    _ rows: [CloudSyncUntrackedRow],
+    in database: any DatabaseWriter
+  ) async throws -> CloudSyncReregisterUntrackedResult {
+    try await CloudSync.reregisterUntracked(rows, tables: syncedTables, in: database)
+  }
+
   // MARK: Engine construction (domain-bound — stays here)
 
   /// Construct the sync engine over Yes Chef's synced tables. This is the one method

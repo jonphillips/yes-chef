@@ -227,6 +227,30 @@ struct SyncFailureDisplayRowsTests {
   }
 
   @Test
+  func untrackedReportTextIncludesEachReason() {
+    let capturedAt = Date(timeIntervalSince1970: 1_800_000_000)
+    let rows = [
+      CloudSyncUntrackedRow(recordType: "recipes", primaryKey: "recipe-1", reason: .noMetadata),
+      CloudSyncUntrackedRow(recordType: "ingredientLines", primaryKey: "line-2", reason: .markedDeleted),
+      CloudSyncUntrackedRow(recordType: "instructionSteps", primaryKey: "step-3", reason: .neverConfirmed),
+    ]
+
+    let text = SyncHealthModel.makeUntrackedReportText(
+      rows: rows,
+      capturedAt: capturedAt,
+      deviceModel: "iPad",
+      appVersion: "1.2.3",
+      appBuild: "45"
+    )
+
+    #expect(text.contains("On this device, never sent to iCloud"))
+    #expect(text.contains("Untracked count: 3"))
+    #expect(text.contains("table=recipes; key=recipe-1; reason=noMetadata"))
+    #expect(text.contains("table=ingredientLines; key=line-2; reason=markedDeleted"))
+    #expect(text.contains("table=instructionSteps; key=step-3; reason=neverConfirmed"))
+  }
+
+  @Test
   func notAppliedDetailSpellsIrregularTableNames() throws {
     let database = try makeDatabase()
     let parent = MissingParent(
