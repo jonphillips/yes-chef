@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-10 — Overwrite sync recovery · S2 — Yes Chef re-registers untracked rows (`effort/overwrite-sync-loss-s2`)
+
+- **Result:** Yes Chef surfaces untracked CloudKit rows with their reason and offers parent-first Re-upload through CloudSyncKit. Prerequisite jon-platform #292 merged at 49ac6c1; its API is additive.
+- **Verification:** Ran against 1690059 (pushed to origin/effort/overwrite-sync-loss-s2). Passed: xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation test. Failed: none. YesChefTests passed 192 tests across 36 suites; the generic iOS app build and check-drift passed, including 913 YesChefPackage tests, 21 YesChefMCP tests, lint, and the YesChefTests bundle build.
+- **Owed:** overwrite-sync-loss S2 device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-09 — Overwrite writes a recipe's rows in place (`effort/overwrite-sync-loss-s1`)
 
 - **Result:** Overwrite, its Undo, and Promote to Base reconcile ingredient sections and lines, instruction sections
