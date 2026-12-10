@@ -4,8 +4,8 @@ Status: Ready
 Summary: Overwriting Spanish Croquetas from a chat proposal left the iPad with the recipe row and no ingredients, steps
 or original note, while the iPhone keeps everything and reads "all good". Overwrite, its Undo, and Promote to Base
 delete a recipe's children and re-insert them under the same IDs in one transaction. S1 writes them in place instead
-and fixes the Copy Details text. S2, if the iPhone's Check iCloud can't see the lost rows, adds a repair that gets
-them uploaded again. Nothing goes upstream until it reproduces against the real CKSyncEngine.
+and fixes the Copy Details text. S2 adds the repair that gets them uploaded again: the iPhone's Check iCloud can't
+see them (S0). Nothing goes upstream until it reproduces against the real CKSyncEngine.
 
 Origin: Jon, 2026-12-09, the readout of [sync-not-applied-diagnosis](archive/sync-not-applied-diagnosis.md) (device
 pass 5.2). Related: jon-platform `docs/ios/persistence-and-sync.md` § Edits preserve row identity ·
@@ -57,6 +57,10 @@ a server change tag) that iCloud no longer has. Two outcomes:
 
 Tell the architect which happened.
 
+**Result (Jon, 2026-12-09): it listed nothing.** The iPhone reads "no missing or leftover records found". Its 58
+croquetas rows have no metadata row, or one with no server change tag, so nothing on the device knows they need
+uploading. S2 is needed.
+
 ## S1 — Yes Chef: write in place, and fix the report text
 
 1. **`replaceEditableChildren` reconciles by ID.** For each of ingredient sections, ingredient lines, instruction
@@ -84,18 +88,23 @@ Tell the architect which happened.
 - **Report text.** The existing two-parent test also asserts a field reads `item=…`, and the text contains no
   `SQL(`.
 
-## S2 — only if S0 finds nothing: re-register rows SQLiteData isn't tracking
+## S2 — re-register rows SQLiteData isn't tracking
 
-Status inside the effort: **Blocked** on S0. The architect sets it to Ready, with any changes S0's result calls for.
+Ready, after S1. S0 showed the iPhone can't see the lost rows.
 
-**jon-platform `CloudSyncKit` (additive).** `leftoverCheck`'s report gains `untracked: [CloudSyncMissingRow]`: rows in
-a registered synced table with no `sqlitedata_icloud_metadata` row at all. They're grouped and counted per table like
-`missing`. `reuploadMissing` (or a sibling, `reregisterUntracked`) takes them and gets SQLiteData to queue their
+**jon-platform `CloudSyncKit` (additive).** `leftoverCheck`'s report gains `untracked: [CloudSyncUntrackedRow]`: rows in
+a registered synced table that SQLiteData won't upload and that iCloud doesn't have. Each row carries its record type,
+primary key and **why**: `.noMetadata` (no `sqlitedata_icloud_metadata` row), `.markedDeleted` (a metadata row with
+`_isDeleted = 1` while the user row exists), or `.neverConfirmed` (a metadata row whose `lastKnownServerRecord` has no
+server change tag, and the record isn't in the zone's header listing). They're grouped and counted per table like
+`missing`. The reason is the evidence for upstream: it says which step lost the save. So Yes Chef's Copy Details
+includes it, and the console logs each untracked row with it, `privacy: .public`. `reuploadMissing` (or a sibling, `reregisterUntracked`) takes them and gets SQLiteData to queue their
 saves, parents first. The executor proposes the mechanism in the PR before building it. The candidates are inserting
 the metadata row the way SQLiteData's own `afterInsert` trigger does (default zone, and parent fields for a
 single-foreign-key table) so its metadata insert trigger queues the save, or SQLiteData's own re-upload entry point
 if one exists. Any mechanism that deletes the user's row is out, because it cascades. Tests run on the CloudKit mock:
-an untracked child and parent are listed, then both are uploaded parent-first, and a tracked row is never listed.
+each of the three reasons is listed for an untracked child and parent, then both are uploaded parent-first. A tracked
+row, and a row whose save is still pending, are never listed.
 
 **Yes Chef.** Check iCloud's results list untracked rows under their own heading ("On this device, never sent to
 iCloud"), named the way `missing` rows are, with the same **Re-upload** button.
@@ -121,7 +130,8 @@ the iPhone's history, and S2's repair still covers the data.
 ## Done when
 
 - S1 is merged, with the verification in [`verification.md`](../verification.md): the app build and `YesChefTests`.
-- S0's outcome is recorded here. Either S2 is dropped, or it's merged (jon-platform first) and closed out.
+- S2 is merged (jon-platform first) and closed out. On the iPhone, Check iCloud lists the croquetas rows as untracked,
+  Copy Details shows why, and **Re-upload** sends them. Paste that report to the architect.
 - The upstream step is reproduced and commented on, or noted as not reproducing.
 - **Jon's device gate:** after the fix ships, overwrite a recipe from a chat proposal on one device, keeping most of
   its rows. The other device shows the whole recipe, and Settings → Sync reads 0 couldn't be saved here on both
@@ -129,7 +139,7 @@ the iPhone's history, and S2's repair still covers the data.
 
 ## Dispatch ledger
 
-- [ ] S0 — Jon, iPhone Check iCloud
+- [x] S0 — Jon, iPhone Check iCloud: nothing listed, so S2 is needed
 - [ ] S1 — Yes Chef, write in place and fix the report text
-- [ ] S2 — CloudSyncKit + Yes Chef, re-register untracked rows (if S0 finds nothing)
+- [ ] S2 — CloudSyncKit + Yes Chef, re-register untracked rows
 - [ ] Upstream — reproduce on the real engine, comment on #418 if it does
