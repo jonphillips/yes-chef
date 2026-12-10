@@ -141,6 +141,6 @@ the iPhone's history, and S2's repair still covers the data.
 ## Dispatch ledger
 
 - [x] S0 — Jon, iPhone Check iCloud: nothing listed, so S2 is needed
-- [ ] S1 — Yes Chef, write in place and fix the report text
+- [x] S1 — Yes Chef, write in place and fix the report text (#558)
 - [ ] S2 — CloudSyncKit + Yes Chef, re-register untracked rows
 - [ ] Upstream — Jon reproduces on the real engine from `1efe8de`; the architect comments on #418 if it does
