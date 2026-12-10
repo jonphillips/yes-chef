@@ -176,8 +176,9 @@ struct SyncStatusDetailView: View {
               .foregroundStyle(.secondary)
           }
 
-          // Driven by the stored finding, not the report, so Upload again is still offered
+          // Driven by the stored finding, not the report, so Re-upload is still offered
           // after the sheet closes and reopens while the status row stays yellow.
+          // Each button is its own row: a Form row holding two buttons fires both on any tap.
           if !model.missingRows.isEmpty || !model.untrackedRows.isEmpty {
             VStack(alignment: .leading, spacing: 7) {
               if !model.missingRows.isEmpty {
@@ -199,25 +200,29 @@ struct SyncStatusDetailView: View {
                   LabeledContent(type, value: countsByTable[type, default: 0].formatted())
                     .font(.footnote)
                 }
-                Button("Copy Details", systemImage: "doc.on.doc") {
-                  guard let report = model.untrackedReportText else { return }
-                  UIPasteboard.general.string = report
-                }
               }
-              Button {
-                Task { await model.reuploadMissingRows() }
-              } label: {
-                HStack {
-                  Text("Re-upload")
-                  if model.isReuploadingMissing {
-                    Spacer()
-                    ProgressView()
-                  }
-                }
-              }
-              .disabled(model.isReuploadingMissing || model.isCheckingLeftovers)
             }
             .padding(.vertical, 4)
+
+            if !model.untrackedRows.isEmpty {
+              Button("Copy Details", systemImage: "doc.on.doc") {
+                guard let report = model.untrackedReportText else { return }
+                UIPasteboard.general.string = report
+              }
+            }
+
+            Button {
+              Task { await model.reuploadMissingRows() }
+            } label: {
+              HStack {
+                Text("Re-upload")
+                if model.isReuploadingMissing {
+                  Spacer()
+                  ProgressView()
+                }
+              }
+            }
+            .disabled(model.isReuploadingMissing || model.isCheckingLeftovers)
           }
 
           if let report = model.leftoverReport {

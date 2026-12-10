@@ -848,9 +848,7 @@ extension SyncHealthModel {
       "Untracked count: \(rows.count)",
       "Records:",
     ]
-    lines += rows.sorted { lhs, rhs in
-      lhs.recordType == rhs.recordType ? lhs.primaryKey < rhs.primaryKey : lhs.recordType < rhs.recordType
-    }.map { row in
+    lines += rows.sorted(by: untrackedRowOrder).map { row in
       "- table=\(row.recordType); key=\(row.primaryKey); reason=\(row.reason.rawValue)"
     }
     return lines.joined(separator: "\n")
@@ -973,28 +971,26 @@ extension SyncHealthModel {
 extension SyncHealthModel {
   /// Queue the latest finding, then let the ordinary not-uploaded report own status.
   func reuploadMissingRows() async {
-    guard !isReuploadingMissing, (!missingRows.isEmpty || !untrackedRows.isEmpty) else { return }
+    guard !isReuploadingMissing, !missingRows.isEmpty || !untrackedRows.isEmpty else { return }
     isReuploadingMissing = true
     missingReuploadSummary = nil
     defer { isReuploadingMissing = false }
     do {
-      let count: Int
-      var queuedCount = 0
+      var count = 0
       if !missingRows.isEmpty {
         if let missingRowsReuploader {
-          queuedCount += try await missingRowsReuploader(missingRows)
+          count += try await missingRowsReuploader(missingRows)
         } else {
-          queuedCount += try await YesChefCloudSync.reuploadMissing(missingRows, in: database).changedCount
+          count += try await YesChefCloudSync.reuploadMissing(missingRows, in: database).changedCount
         }
       }
       if !untrackedRows.isEmpty {
         if let untrackedRowsReregistrar {
-          queuedCount += try await untrackedRowsReregistrar(untrackedRows)
+          count += try await untrackedRowsReregistrar(untrackedRows)
         } else {
-          queuedCount += try await YesChefCloudSync.reregisterUntracked(untrackedRows, in: database).changedCount
+          count += try await YesChefCloudSync.reregisterUntracked(untrackedRows, in: database).changedCount
         }
       }
-      count = queuedCount
       recordMissingRows([])
       recordUntrackedRows([])
       if var report = leftoverReport {
