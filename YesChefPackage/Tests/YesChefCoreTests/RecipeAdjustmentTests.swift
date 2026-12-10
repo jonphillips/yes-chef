@@ -2,6 +2,7 @@ import CustomDump
 import Dependencies
 import Foundation
 import LLMClientKit
+import SQLiteData
 import Testing
 import YesChefCore
 
@@ -318,8 +319,9 @@ extension RecipeCoreTests {
         try RecipeCategory.insert { RecipeCategory(id: recipeCategoryID, recipeID: recipeID, categoryID: categoryID) }.execute(db)
       }
 
-      let restorePoint = try database.write { db in
-        try RecipeRepository.overwriteRecipeWithAdjustmentProposal(
+      let (restorePoint, overwriteDeletedIDs) = try database.write { db in
+        try installRecipeChildDeleteTracking(in: db)
+        let restorePoint = try RecipeRepository.overwriteRecipeWithAdjustmentProposal(
           RecipeAdjustmentProposal(
             ingredientOps: [
               .substitute(RecipeIngredientReference(id: lemonID), line: "2 tablespoons lime juice"),
@@ -337,10 +339,15 @@ extension RecipeCoreTests {
           now: later,
           uuid: { uuids.next() }
         )
+        return (restorePoint, try recipeChildDeleteIDs(in: db))
       }
 
       try database.read { db in
         let adjusted = try #require(try RecipeRepository.fetchDetail(recipeID: recipeID, in: db))
+        let addedLine = try #require(adjusted.ingredientLines.first { $0.originalText == "1 teaspoon grated ginger" })
+        #expect(addedLine.id != honeyID)
+        expectNoDifference(adjusted.ingredientLines.map(\.id), [chickenID, lemonID, addedLine.id])
+        expectNoDifference(adjusted.instructionSteps.map(\.id), [prepStepID, cookStepID])
         expectNoDifference(adjusted.ingredientSections.map(\.name), ["For the chicken", "For the sauce"])
         expectNoDifference(adjusted.ingredientLines.map(\.originalText), [
           "1 pound chicken thighs",
@@ -356,8 +363,18 @@ extension RecipeCoreTests {
         expectNoDifference(adjusted.recipe.originalSnapshot, originalSnapshot)
         expectNoDifference(adjusted.recipe.coverPhotoID, photoID)
       }
+      expectNoDifference(overwriteDeletedIDs, ["ingredientLines:\(honeyID.uuidString.lowercased())"])
 
-      try database.write { db in
+      let addedLineID = try database.read { db in
+        let detail = try #require(try RecipeRepository.fetchDetail(recipeID: recipeID, in: db))
+        return try #require(detail.ingredientLines.first { $0.originalText == "1 teaspoon grated ginger" }).id
+      }
+      let addedNoteID = try database.read { db in
+        let detail = try #require(try RecipeRepository.fetchDetail(recipeID: recipeID, in: db))
+        return try #require(detail.notes.first { $0.noteType == .general && $0.id != generalNoteID }).id
+      }
+      let restoreDeletedIDs = try database.write { db in
+        try installRecipeChildDeleteTracking(in: db)
         try RecipeRepository.restoreRecipeAdjustment(
           restorePoint,
           recipeID: recipeID,
@@ -365,10 +382,13 @@ extension RecipeCoreTests {
           now: restoredAt,
           uuid: { uuids.next() }
         )
+        return try recipeChildDeleteIDs(in: db)
       }
 
       try database.read { db in
         let restored = try #require(try RecipeRepository.fetchDetail(recipeID: recipeID, in: db))
+        expectNoDifference(restored.ingredientLines.map(\.id), [chickenID, lemonID, honeyID])
+        expectNoDifference(restored.instructionSteps.map(\.id), [prepStepID, cookStepID])
         expectNoDifference(restored.ingredientSections.map(\.name), ["For the chicken", "For the sauce"])
         expectNoDifference(restored.ingredientLines.map(\.originalText), [
           "1 pound chicken thighs",
@@ -385,6 +405,13 @@ extension RecipeCoreTests {
         expectNoDifference(restored.recipe.originalSnapshot, originalSnapshot)
         expectNoDifference(restored.recipe.coverPhotoID, photoID)
       }
+      expectNoDifference(
+        restoreDeletedIDs,
+        [
+          "ingredientLines:\(addedLineID.uuidString.lowercased())",
+          "recipeNotes:\(addedNoteID.uuidString.lowercased())",
+        ].sorted()
+      )
     }
 
     @Test
@@ -435,4 +462,28 @@ extension RecipeCoreTests {
       }
     }
   }
+}
+
+func installRecipeChildDeleteTracking(in db: Database) throws {
+  try db.execute(sql: "CREATE TEMP TABLE IF NOT EXISTS recipeChildDeleteLog (tableName TEXT NOT NULL, rowID TEXT NOT NULL)")
+  try db.execute(sql: "DELETE FROM temp.recipeChildDeleteLog")
+  for table in ["ingredientSections", "ingredientLines", "instructionSections", "instructionSteps", "recipeNotes"] {
+    try db.execute(sql: "DROP TRIGGER IF EXISTS temp.record_\(table)_delete")
+    try db.execute(
+      sql: """
+        CREATE TEMP TRIGGER record_\(table)_delete AFTER DELETE ON main."\(table)"
+        BEGIN
+          INSERT INTO recipeChildDeleteLog (tableName, rowID) VALUES ('\(table)', OLD.id);
+        END
+        """
+    )
+  }
+}
+
+func recipeChildDeleteIDs(in db: Database) throws -> [String] {
+  try #sql(
+    "SELECT \"tableName\" || ':' || lower(\"rowID\") FROM temp.\"recipeChildDeleteLog\" ORDER BY 1",
+    as: String.self
+  )
+  .fetchAll(db)
 }

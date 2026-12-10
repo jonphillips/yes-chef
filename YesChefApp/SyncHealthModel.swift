@@ -789,7 +789,7 @@ extension SyncHealthModel {
     parentServerStates: [MissingParent: ParentServerState],
     formatter: ISO8601DateFormatter = ISO8601DateFormatter()
   ) -> String {
-    let fields = record.fields.keys.sorted().compactMap { key in
+    let fields = record.fields.keys.sorted().compactMap { key -> String? in
       guard let value = record.fields[key] else { return nil }
       return "\(key)=\(notAppliedFieldText(value, formatter: formatter))"
     }.joined(separator: ", ")

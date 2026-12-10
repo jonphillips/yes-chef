@@ -1756,31 +1756,51 @@ extension RecipeRepository {
     generalNotes: [RecipeNote],
     in db: Database
   ) throws {
-    try #sql("DELETE FROM \"ingredientLines\" WHERE \"recipeID\" = \(bind: recipeID)").execute(db)
-    try #sql("DELETE FROM \"ingredientSections\" WHERE \"recipeID\" = \(bind: recipeID)").execute(db)
-    try #sql("DELETE FROM \"instructionSteps\" WHERE \"recipeID\" = \(bind: recipeID)").execute(db)
-    try #sql("DELETE FROM \"instructionSections\" WHERE \"recipeID\" = \(bind: recipeID)").execute(db)
-    try #sql("""
-      DELETE FROM "recipeNotes"
-      WHERE "recipeID" = \(bind: recipeID)
-        AND "noteType" = 'general'
-      """)
-      .execute(db)
+    let existingIngredientSections = try IngredientSection.where { $0.recipeID.eq(recipeID) }.fetchAll(db)
+    let existingIngredientLines = try IngredientLine.where { $0.recipeID.eq(recipeID) }.fetchAll(db)
+    let existingInstructionSections = try InstructionSection.where { $0.recipeID.eq(recipeID) }.fetchAll(db)
+    let existingInstructionSteps = try InstructionStep.where { $0.recipeID.eq(recipeID) }.fetchAll(db)
+    let existingGeneralNotes = try RecipeNote.where { $0.recipeID.eq(recipeID) }
+      .fetchAll(db)
+      .filter { $0.noteType == .general }
 
     for section in ingredientSections {
-      try IngredientSection.insert { section }.execute(db)
+      try IngredientSection.upsert { section }.execute(db)
     }
     for line in ingredientLines {
-      try IngredientLine.insert { line }.execute(db)
+      try IngredientLine.upsert { line }.execute(db)
     }
     for section in instructionSections {
-      try InstructionSection.insert { section }.execute(db)
+      try InstructionSection.upsert { section }.execute(db)
     }
     for step in instructionSteps {
-      try InstructionStep.insert { step }.execute(db)
+      try InstructionStep.upsert { step }.execute(db)
     }
     for note in generalNotes {
-      try RecipeNote.insert { note }.execute(db)
+      try RecipeNote.upsert { note }.execute(db)
+    }
+
+    // Remove children before their parent sections, after every proposed row has been upserted.
+    // This preserves a row's CloudKit identity when its ID appears in both snapshots.
+    let ingredientLineIDs = Set(ingredientLines.map(\.id))
+    for line in existingIngredientLines where !ingredientLineIDs.contains(line.id) {
+      try #sql("DELETE FROM \"ingredientLines\" WHERE \"id\" = \(bind: line.id)").execute(db)
+    }
+    let ingredientSectionIDs = Set(ingredientSections.map(\.id))
+    for section in existingIngredientSections where !ingredientSectionIDs.contains(section.id) {
+      try #sql("DELETE FROM \"ingredientSections\" WHERE \"id\" = \(bind: section.id)").execute(db)
+    }
+    let instructionStepIDs = Set(instructionSteps.map(\.id))
+    for step in existingInstructionSteps where !instructionStepIDs.contains(step.id) {
+      try #sql("DELETE FROM \"instructionSteps\" WHERE \"id\" = \(bind: step.id)").execute(db)
+    }
+    let instructionSectionIDs = Set(instructionSections.map(\.id))
+    for section in existingInstructionSections where !instructionSectionIDs.contains(section.id) {
+      try #sql("DELETE FROM \"instructionSections\" WHERE \"id\" = \(bind: section.id)").execute(db)
+    }
+    let generalNoteIDs = Set(generalNotes.map(\.id))
+    for note in existingGeneralNotes where !generalNoteIDs.contains(note.id) {
+      try #sql("DELETE FROM \"recipeNotes\" WHERE \"id\" = \(bind: note.id)").execute(db)
     }
   }
 }

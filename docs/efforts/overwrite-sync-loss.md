@@ -112,9 +112,10 @@ iCloud"), named the way `missing` rows are, with the same **Re-upload** button.
 ## Upstream
 
 **Nothing goes upstream until this reproduces against the real CKSyncEngine.** #418 is closed as fixed in the
-version we run, and a passing mock test gives us nothing to show. Reproduce it in Yes Chef Dev, before S1 merges, in
-two simulators signed in to one iCloud account (the executor is asked to drive the simulators for this one step,
-guardrail 8): overwrite a recipe, keeping some rows, on one simulator. Then check whether the other simulator and the
+version we run, and a passing mock test gives us nothing to show. Reproduce it in Yes Chef Dev built from `1efe8de`,
+the last `main` before S1, so S1 doesn't wait on it (architect, 2026-12-09, PR #558: an agent can't sign a simulator in
+to iCloud). Jon runs it, in two simulators signed in to his iCloud account: overwrite a recipe, keeping some rows, on
+one simulator. Then check whether the other simulator and the
 Development container's CloudKit Console still have those rows. If they don't, the architect comments on #418 with
 the steps and the one-transaction test. Jon has cleared the post; the comment is short, plain, in the issue's own
 register, and says what we saw. If it doesn't reproduce, note that in the PR. Then the cause is in our code or in
@@ -142,4 +143,4 @@ the iPhone's history, and S2's repair still covers the data.
 - [x] S0 — Jon, iPhone Check iCloud: nothing listed, so S2 is needed
 - [ ] S1 — Yes Chef, write in place and fix the report text
 - [ ] S2 — CloudSyncKit + Yes Chef, re-register untracked rows
-- [ ] Upstream — reproduce on the real engine, comment on #418 if it does
+- [ ] Upstream — Jon reproduces on the real engine from `1efe8de`; the architect comments on #418 if it does
