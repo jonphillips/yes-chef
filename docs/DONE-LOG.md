@@ -9,6 +9,17 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-09 — Overwrite writes a recipe's rows in place (`effort/overwrite-sync-loss-s1`)
+
+- **Result:** Overwrite, its Undo, and Promote to Base reconcile ingredient sections and lines, instruction sections
+  and steps, and general notes by ID: they upsert the proposed rows, then delete only the rows the proposal drops,
+  children first. No ID is deleted and re-inserted in one write. Copy Details prints `field=value` pairs instead of
+  GRDB's `SQL(…)` dump. A delete-log trigger in the tests proves each path deletes only the dropped rows. Closed by
+  the architect: S1 merged before its closeout ran, because the PR stopped on a question.
+- **Verification:** architect, at the PR head: `scripts/check-drift.sh` passed; `YesChefTests` passed, 189 tests;
+  the promote and overwrite tests passed after the architect's test commit; CI green.
+
+---
 ## 2026-12-09 — Device passes as a run sheet (`plan/device-pass-run-sheet`)
 
 - **Result:** `device-passes.md` gains a run sheet: the 13 gates as five sittings (iPhone and ChatGPT, the iPad, the
