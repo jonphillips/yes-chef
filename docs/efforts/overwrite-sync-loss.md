@@ -1,6 +1,6 @@
 # Effort — Overwriting a recipe from chat must not lose its rows on other devices
 
-Status: Ready
+Status: Blocked
 Summary: Overwriting Spanish Croquetas from a chat proposal left the iPad with the recipe row and no ingredients, steps
 or original note, while the iPhone keeps everything and reads "all good". Overwrite, its Undo, and Promote to Base
 delete a recipe's children and re-insert them under the same IDs in one transaction. S1 writes them in place instead
@@ -142,5 +142,5 @@ the iPhone's history, and S2's repair still covers the data.
 
 - [x] S0 — Jon, iPhone Check iCloud: nothing listed, so S2 is needed
 - [x] S1 — Yes Chef, write in place and fix the report text (#558)
-- [ ] S2 — CloudSyncKit + Yes Chef, re-register untracked rows
+- [x] S2 — CloudSyncKit + Yes Chef, re-register untracked rows
 - [ ] Upstream — Jon reproduces on the real engine from `1efe8de`; the architect comments on #418 if it does

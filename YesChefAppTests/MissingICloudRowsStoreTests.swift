@@ -43,6 +43,57 @@ struct MissingICloudRowsStoreTests {
   }
 
   @Test
+  func reuploadQueuesBothKindsOfFindingAndClearsThem() async {
+    let defaults = makeDefaults()
+    let missing = [CloudSyncMissingRow(recordType: "recipes", primaryKey: "recipe-1")]
+    let untracked = [CloudSyncUntrackedRow(recordType: "ingredientLines", primaryKey: "line-1", reason: .noMetadata)]
+    var queuedMissing: [CloudSyncMissingRow] = []
+    var queuedUntracked: [CloudSyncUntrackedRow] = []
+    let model = SyncHealthModel(
+      defaults: defaults,
+      missingRowsReuploader: { values in
+        queuedMissing = values
+        return values.count
+      },
+      untrackedRowsReregistrar: { values in
+        queuedUntracked = values
+        return values.count
+      },
+      accountStatusReader: { .available }
+    )
+    model.recordMissingRows(missing)
+    model.recordUntrackedRows(untracked)
+
+    await model.reuploadMissingRows()
+
+    #expect(queuedMissing == missing)
+    #expect(queuedUntracked == untracked)
+    #expect(model.missingRows.isEmpty)
+    #expect(model.untrackedRows.isEmpty)
+    #expect(model.health.missingFromICloudCount == 0)
+    #expect(model.missingReuploadSummary == "Queued 2 records to upload again.")
+    let reopened = SyncHealthModel(defaults: defaults)
+    #expect(reopened.missingRows.isEmpty)
+    #expect(reopened.untrackedRows.isEmpty)
+  }
+
+  @Test
+  func untrackedFindingsSurviveReopeningAndRestoreClearsThem() {
+    let defaults = makeDefaults()
+    let model = SyncHealthModel(defaults: defaults)
+    let rows = [CloudSyncUntrackedRow(recordType: "recipes", primaryKey: "recipe-1", reason: .markedDeleted)]
+    model.recordUntrackedRows(rows)
+
+    #expect(model.untrackedCount == 1)
+    #expect(model.health.missingFromICloudCount == 1)
+    #expect(SyncHealthModel(defaults: defaults).untrackedRows == rows)
+
+    model.clearMissingRowsAfterRestore()
+    #expect(model.untrackedRows.isEmpty)
+    #expect(SyncHealthModel(defaults: defaults).untrackedRows.isEmpty)
+  }
+
+  @Test
   func cleanCheckAndRestoreClearTheFinding() {
     let defaults = makeDefaults()
     let model = SyncHealthModel(defaults: defaults)
