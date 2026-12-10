@@ -520,6 +520,8 @@ extension RecipeCoreTests {
       let recipeID = SampleUUIDSequence.uuid(33_501)
       let sectionID = SampleUUIDSequence.uuid(33_502)
       let lineID = SampleUUIDSequence.uuid(33_503)
+      let saltID = SampleUUIDSequence.uuid(33_504)
+      let oilID = SampleUUIDSequence.uuid(33_505)
       var uuids = SampleUUIDSequence(start: 33_600)
 
       let variations = try database.write { db in
@@ -532,9 +534,19 @@ extension RecipeCoreTests {
           IngredientLine(id: lineID, recipeID: recipeID, sectionID: sectionID, originalText: "1 tablespoon lemon juice", sortOrder: 0)
         }
         .execute(db)
+        for line in [
+          IngredientLine(id: saltID, recipeID: recipeID, sectionID: sectionID, originalText: "1 teaspoon salt", sortOrder: 1),
+          IngredientLine(id: oilID, recipeID: recipeID, sectionID: sectionID, originalText: "2 tablespoons olive oil", sortOrder: 2),
+        ] {
+          try IngredientLine.insert { line }.execute(db)
+        }
         let smoky = try RecipeRepository.keepAdjustmentProposalAsVariation(
           RecipeAdjustmentProposal(
-            ingredientOps: [.substitute(RecipeIngredientReference(id: lineID), line: "1 tablespoon smoked lemon juice")]
+            ingredientOps: [
+              .substitute(RecipeIngredientReference(id: lineID), line: "1 tablespoon smoked lemon juice"),
+              .remove(RecipeIngredientReference(id: oilID)),
+              .add(line: "1 teaspoon smoked paprika", sectionName: "Sauce"),
+            ]
           ),
           recipeID: recipeID, name: "Smoky", deliberationBody: nil, in: db, now: now, uuid: { uuids.next() }
         )
@@ -555,16 +567,29 @@ extension RecipeCoreTests {
         return (result, try recipeChildDeleteIDs(in: db))
       }
       expectNoDifference(result, .promoted)
-      expectNoDifference(deletedIDs, [])
+      // Only the dropped line is deleted; kept and changed rows keep their IDs.
+      expectNoDifference(deletedIDs, ["ingredientLines:\(oilID.uuidString.lowercased())"])
 
       try database.read { db in
         let detail = try #require(try RecipeRepository.fetchDetail(recipeID: recipeID, in: db))
-        expectNoDifference(detail.ingredientLines.map(\.originalText), ["1 tablespoon smoked lemon juice"])
+        expectNoDifference(detail.ingredientLines.map(\.originalText), [
+          "1 tablespoon smoked lemon juice",
+          "1 teaspoon salt",
+          "1 teaspoon smoked paprika",
+        ])
+        let addedLine = try #require(detail.ingredientLines.last)
+        expectNoDifference(detail.ingredientLines.map(\.id), [lineID, saltID, addedLine.id])
+        #expect(addedLine.id != oilID)
+        expectNoDifference(detail.ingredientSections.map(\.id), [sectionID])
         expectNoDifference(detail.activeVariationID, nil)
         let previousBase = try #require(detail.variations.first { $0.name == "Pasta" })
         let lime = try #require(detail.variations.first { $0.name == "Lime" })
-        expectNoDifference(try detail.resolved(applying: previousBase).detail.ingredientLines.map(\.originalText), ["1 tablespoon lemon juice"])
-        expectNoDifference(try detail.resolved(applying: lime).detail.ingredientLines.map(\.originalText), ["2 tablespoons lime juice"])
+        expectNoDifference(try detail.resolved(applying: previousBase).detail.ingredientLines.map(\.originalText), [
+          "1 tablespoon lemon juice", "1 teaspoon salt", "2 tablespoons olive oil",
+        ])
+        expectNoDifference(try detail.resolved(applying: lime).detail.ingredientLines.map(\.originalText), [
+          "2 tablespoons lime juice", "1 teaspoon salt", "2 tablespoons olive oil",
+        ])
       }
     }
 
