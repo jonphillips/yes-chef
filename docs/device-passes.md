@@ -16,7 +16,7 @@ Dev, on CloudKit Development.
 ## Owed now
 - **create-recipe-calendar-review-fixes S1 + S2 + S3 (one PR):** On iPad Pro 13-inch (M5) (16GB) and iPhone 17 Pro, confirm From Chat Open, Copy, Discard, and whitespace isolation; save edited multi-paragraph Calendar complements with the keyboard up and reopen Edit; repeat the exact proposal-review edit and order from the original text-loss report, because that report is unconfirmed and isn't resolved until this passes (if the text disappears, note where you typed, how many proposals there were, and which button you tapped); edit Source in Create Recipe and an existing recipe, return using Back and swipe-back, and confirm the editor stays put with edits intact; tap the blank part of the Source row, between the text and the chevron, and confirm it opens Source. ([brief](efforts/archive/create-recipe-calendar-review-fixes.md))
 - **ChatAccessKit export adoption:** Reinstall the helper and restart the tunnel. In Settings, Refresh updates the export time and size. Backgrounding within 15 minutes doesn't write a new export. From ChatGPT, `search_recipes` and `get_recipe` return content with the export's age. An evicted export reads back inside the 60-second bound, and the helper log shows `chat-access export materialize=…`. After a forced Refresh on the other device, the tools use the newer export and refuse the older ref as stale.
-- **kitchen-knowledge-promotion:** On the iPad, run Export What I've Taught; on the Mac, run `scripts/promote-knowledge -n` and check the summary includes the mint fix, then run it for real and open its data diff as a PR; install a build with that promotion and confirm the fix is gone from Name Fixes while fresh mint leaves and mint still merge into one item. ([brief](efforts/archive/kitchen-knowledge-promotion.md))
+- **kitchen-knowledge-promotion:** The export and the first promotion are done (2026-12-12, version 2, PR on `knowledge/promotion-2026-12-12`). Your export had no mint fix, so the check uses a Greek yogurt fix instead. Install a build with that promotion and confirm the "plain greek yogurt" fix is gone from Name Fixes while "plain greek yogurt" and "plain whole milk greek yogurt" still merge into one item. ([brief](efforts/archive/kitchen-knowledge-promotion.md))
 - **dogfood-polish-2026-11-13:** On iPad and iPhone, check dated sorting and new menu selection; menu title scrolling; Fresh rapid-add visibility and focus; Same As labels; rounded grocery quantities; and recipe sharing to Messages and Notes. ([brief](efforts/archive/dogfood-polish-2026-11-13.md))
 - **family-cookbooks S5 visiting polish:** On iPad and iPhone, accept an invitation while the app is force-quit and running and confirm it opens the cookbook; check In My Recipes in the list, Power Browser, and Lens shelves; open a recipe from a Lens shelf and from its See all, and confirm it opens the cookbook's recipe; tap Open on the copy toast; verify a copied full-size photo; use Copy Them Too and follow related and serve-with links; and confirm Focus hides the list while keeping the screen awake. ([brief](efforts/archive/family-cookbooks.md))
 - **SQLiteData 1.13.0 rebase (patch 1 only; no app schema change):** Before installing, back up the iPad and note the Sync screen's "couldn't be saved here" count. On the first build with it, installed as an update on both devices: the library opens with counts unchanged, the parked count settles to 0, and an edit on each device (including a new recipe note and an instruction step, which are single-parent rows) arrives on the other. With the app force-quit, save a recipe from the share extension and confirm it uploads on next launch. Afterwards, don't install a Debug build from before this PR on either device: SQLiteData's metadatabase gains two migrations, and older Debug builds assert on launch (Release tolerates it). ([PATCH.md](https://github.com/jonphillips/jon-platform/blob/main/Vendor/sqlite-data/PATCH.md), now in jon-platform)
@@ -163,9 +163,7 @@ mode. *(lenses-tab)*
 
 **2.11** Repeat 1.6 (Source, new and existing recipe). *(create-recipe-calendar-review-fixes)*
 
-**2.12** Settings → Developer → **Export What I've Taught**. Tell the architect, who runs `scripts/promote-knowledge
--n` on the mini, checks the mint fix is in its summary, runs it for real, and opens the data diff as a PR. Merge that
-PR before the next TestFlight build. *(kitchen-knowledge-promotion)*
+**2.12** Done 2026-12-12: you exported, and the architect promoted it.
 
 ### 3 · iPhone again (about 25 minutes, after sitting 2)
 
@@ -206,8 +204,9 @@ recipes. *(lenses-tab, family-cookbooks S5)*
 
 ### 5 · Later
 
-**5.1** When the next TestFlight build installs (it carries 2.12's promotion): Groceries → **Name Fixes** → the mint
-fix is gone. Add "fresh mint leaves" and "mint" to a list → they merge into one item. *(kitchen-knowledge-promotion)*
+**5.1** When the next TestFlight build installs (it carries the 2026-12-12 promotion): Groceries → **Name Fixes** →
+the "plain greek yogurt" fix is gone. Add "plain greek yogurt" and "plain whole milk greek yogurt" to a list → they
+merge into one item. *(kitchen-knowledge-promotion)*
 
 **5.2** When a TestFlight build after #556 installs, on the iPad: Settings → Sync shows **Couldn't save here** with one
 row, named Spanish Croquetas (Master Recipe). Tap **Check iCloud**: the row gains its parent's iCloud state. Tap **Copy

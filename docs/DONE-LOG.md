@@ -9,6 +9,23 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-12 — First kitchen knowledge promotion (`knowledge/promotion-2026-12-12`)
+
+- **Result:** Jon's iPad export (production, 11 name fixes, 48 areas, 35 trips) is promoted into
+  `BuiltInKnowledge.json`, now version 2: 6 aliases, 33 new areas plus two changes (thyme moves to Produce, vanilla extract to Spices), and
+  25 Advance keepers. The architect dropped 28 entries keyed on misparsed lines rather than ingredients: quantities
+  ("1", "14 ounce", "6–8"), recipe clauses ("… for 4 cups strained stock", "eggs plus 2 large yolk"), "skinless", two
+  area keys that aren't canonical names, and the alias "cloves garlic" → "clove", which would merge garlic with the
+  spice. Jon's own rows for those stay on his devices. The export had no mint fix, so the gate checks the Greek
+  yogurt fix instead. Three tests pinned the file's version or used sumac and harissa as unseeded examples. They now
+  accept any version and use grains of paradise and gochujang.
+- **Verification:** `swift test --package-path YesChefPackage` (913 tests, 3 known issues), `scripts/check-drift.sh`, and
+  `YesChefTests` on the iPhone 18 Pro simulator (192 tests) passed.
+- **Gap, not fixed here:** `promote-knowledge` accepts any key. The 28 dropped entries were found by hand, and two only
+  because a test caught them. A later effort should have the export or the script refuse keys that aren't canonical
+  ingredient names.
+
+---
 ## 2026-12-10 — Overwrite sync recovery · S2 — Yes Chef re-registers untracked rows (`effort/overwrite-sync-loss-s2`)
 
 - **Result:** Yes Chef surfaces untracked CloudKit rows with their reason and offers parent-first Re-upload through CloudSyncKit. Prerequisite jon-platform #292 merged at 49ac6c1; its API is additive.
