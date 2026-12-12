@@ -16,17 +16,17 @@ extension RecipeCoreTests {
       try await withDependencies {
         $0.modelClient = StubModelClient { request in
           await recorder.append(request)
-          return ModelResponse(text: #"{"harissa":"condiment","miso":"canned dry"}"#)
+          return ModelResponse(text: #"{"gochujang":"condiment","miso":"canned dry"}"#)
         }
       } operation: {
         let classified = try await GroceryCategorizationClient.liveValue(
-          names: ["harissa", "miso"],
+          names: ["gochujang", "miso"],
           tier: .onDevice
         )
 
         expectNoDifference(
           classified,
-          ["harissa": .condimentsAndOils, "miso": .cannedAndDry]
+          ["gochujang": .condimentsAndOils, "miso": .cannedAndDry]
         )
       }
 
@@ -35,7 +35,7 @@ extension RecipeCoreTests {
       expectNoDifference(request?.reasoningEffort, .high)
       expectNoDifference(request?.maxTokens, GroceryCategorizationClient.maximumResponseTokens)
       expectNoDifference(request?.promptPreferenceKey, nil)
-      #expect(request?.messages.first?.text.contains("harissa\nmiso") == true)
+      #expect(request?.messages.first?.text.contains("gochujang\nmiso") == true)
     }
 
     @Test
@@ -70,19 +70,19 @@ extension RecipeCoreTests {
         $0.modelClient = StubModelClient { request in
           await recorder.append(request)
           return ModelResponse(
-            text: request.messages.first?.text.contains("harissa\nmiso") == true
-              ? #"{"harissa":"Condiments & Oils"}"#
+            text: request.messages.first?.text.contains("gochujang\nmiso") == true
+              ? #"{"gochujang":"Condiments & Oils"}"#
               : #"{"miso":"Canned & Dry"}"#
           )
         }
       } operation: {
         let classified = try await GroceryCategorizationClient.liveValue(
-          names: ["harissa", "miso"],
+          names: ["gochujang", "miso"],
           tier: .onDevice
         )
         expectNoDifference(
           classified,
-          ["harissa": .condimentsAndOils, "miso": .cannedAndDry]
+          ["gochujang": .condimentsAndOils, "miso": .cannedAndDry]
         )
       }
 
@@ -94,7 +94,7 @@ extension RecipeCoreTests {
     @Test
     func parserToleratesMalformedJson() {
       expectNoDifference(GroceryCategorizationClient.parse("not json"), [:])
-      expectNoDifference(GroceryCategorizationClient.parse(#"{"harissa":12}"#), [:])
+      expectNoDifference(GroceryCategorizationClient.parse(#"{"gochujang":12}"#), [:])
     }
 
     @Test
@@ -102,7 +102,7 @@ extension RecipeCoreTests {
       @Dependency(\.defaultDatabase) var database
       let now = Date(timeIntervalSinceReferenceDate: 881_000_000)
       let listID = SampleUUIDSequence.uuid(88_301)
-      let harissaID = SampleUUIDSequence.uuid(88_302)
+      let gochujangID = SampleUUIDSequence.uuid(88_302)
       let misoID = SampleUUIDSequence.uuid(88_303)
 
       try database.write { db in
@@ -119,10 +119,10 @@ extension RecipeCoreTests {
         .execute(db)
         try GroceryItem.insert {
           GroceryItem(
-            id: harissaID,
+            id: gochujangID,
             groceryListID: listID,
-            title: "Harissa",
-            canonicalName: "harissa",
+            title: "Gochujang",
+            canonicalName: "gochujang",
             sortOrder: 0,
             dateCreated: now,
             dateModified: now
@@ -145,25 +145,25 @@ extension RecipeCoreTests {
 
         expectNoDifference(
           try GroceryStoreAreaCache.uncategorizedCanonicalNames(in: db),
-          ["harissa"]
+          ["gochujang"]
         )
 
         try GroceryStoreAreaCache.applyClassified(
-          ["harissa": .condimentsAndOils, "miso": .cannedAndDry],
+          ["gochujang": .condimentsAndOils, "miso": .cannedAndDry],
           in: db,
           now: now,
           uuid: { SampleUUIDSequence.uuid(88_304) }
         )
         try GroceryStoreAreaCache.applyClassified(
-          ["harissa": .frozen, "miso": .frozen],
+          ["gochujang": .frozen, "miso": .frozen],
           in: db,
           now: now.addingTimeInterval(1),
           uuid: { SampleUUIDSequence.uuid(88_305) }
         )
 
-        let harissa = try #require(try GroceryItem.find(harissaID).fetchOne(db))
+        let gochujang = try #require(try GroceryItem.find(gochujangID).fetchOne(db))
         let miso = try #require(try GroceryItem.find(misoID).fetchOne(db))
-        expectNoDifference(harissa.aisle, "Condiments & Oils")
+        expectNoDifference(gochujang.aisle, "Condiments & Oils")
         expectNoDifference(miso.aisle, "My Japanese Market")
       }
     }
@@ -223,17 +223,17 @@ extension RecipeCoreTests {
       }
       var attemptCache = GroceryCategorizationAttemptCache()
 
-      let firstNames = attemptCache.namesToClassify(from: ["harissa"])
+      let firstNames = attemptCache.namesToClassify(from: ["gochujang"])
       _ = try await client(names: firstNames, tier: .onDevice)
 
-      let repeatedNames = attemptCache.namesToClassify(from: ["harissa"])
+      let repeatedNames = attemptCache.namesToClassify(from: ["gochujang"])
       #expect(repeatedNames.isEmpty)
 
-      let newNames = attemptCache.namesToClassify(from: ["harissa", "miso"])
+      let newNames = attemptCache.namesToClassify(from: ["gochujang", "miso"])
       _ = try await client(names: newNames, tier: .onDevice)
 
       let requests = await recorder.allNames()
-      expectNoDifference(requests, [["harissa"], ["miso"]])
+      expectNoDifference(requests, [["gochujang"], ["miso"]])
     }
   }
 }

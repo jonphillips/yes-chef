@@ -316,7 +316,7 @@ extension RecipeCoreTests {
       let listID = SampleUUIDSequence.uuid(88_301)
       let potatoID = SampleUUIDSequence.uuid(88_302)
       let misoID = SampleUUIDSequence.uuid(88_303)
-      let sumacID = SampleUUIDSequence.uuid(88_304)
+      let unseededID = SampleUUIDSequence.uuid(88_304)
 
       try database.write { db in
         try GroceryList.insert {
@@ -333,7 +333,7 @@ extension RecipeCoreTests {
         for (id, title, canonicalName, sortOrder) in [
           (potatoID, "Potatoes", "potato", 0),
           (misoID, "Miso", "miso", 1),
-          (sumacID, "Sumac", "sumac", 2),
+          (unseededID, "Grains of Paradise", "grains of paradise", 2),
         ] {
           try GroceryItem.insert {
             GroceryItem(
@@ -386,10 +386,10 @@ extension RecipeCoreTests {
         let items = try GroceryItem.fetchAll(db)
         expectNoDifference(items.first(where: { $0.id == potatoID })?.aisle, "My Produce Room")
         expectNoDifference(items.first(where: { $0.id == misoID })?.aisle, "Canned & Dry")
-        expectNoDifference(items.first(where: { $0.id == sumacID })?.aisle, nil)
+        expectNoDifference(items.first(where: { $0.id == unseededID })?.aisle, nil)
         expectNoDifference(
           try GroceryStoreAreaCache.uncategorizedCanonicalNames(in: db),
-          ["sumac"]
+          ["grains of paradise"]
         )
       }
     }

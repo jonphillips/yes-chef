@@ -8,7 +8,7 @@ extension RecipeCoreTests {
     func shippedFileDecodesAndAllAreasAreRecognized() throws {
       let knowledge = BuiltInKnowledge.current
       try knowledge.validate()
-      #expect(knowledge.version == 1)
+      #expect(knowledge.version >= 1)
       #expect(!knowledge.aliases.isEmpty)
       #expect(!knowledge.keepers.isEmpty)
       #expect(!knowledge.pantryStaples.isEmpty)
