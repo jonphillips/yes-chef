@@ -9,7 +9,7 @@
 > in jon-platform alongside this ADR.
 
 Status: **Accepted** — 2026-10-22, after S0's device pass confirmed D2 (OQ1 answered below). Proposed 2026-10-21.
-**Amendment 6 (2026-11-30, proposed):** a chat reads the label vocabulary with `get_labels`, stages labels in it, and may
+**Amendment 6 (2026-11-30, accepted by #543):** a chat reads the label vocabulary with `get_labels`, stages labels in it, and may
 send the recipe page's own photo. See Amendment 6.
 **Amendment 7 (2026-12-06, accepted, built by #552):** an item that opens into Create Recipe stays in From Chat until a recipe from it is
 saved, so a relaunch doesn't lose the chat's output. See Amendment 7.
@@ -1005,7 +1005,7 @@ The opening names `stage_prep_plan`. It must stay within 512 characters, so the 
 
 ## Amendment 6 — A chat reads the label vocabulary, stages labels in it, and may send a real photo (2026-11-30)
 
-Status: **Proposed** — 2026-11-30, accepted on the merge of its plan PR. Adds one read tool, an optional label list
+Status: **Accepted** — 2026-11-30, by the merge of its plan PR (#543). Adds one read tool, an optional label list
 and image to the recipe contract, a label check in `stage_recipe`'s result, and the vocabulary to the export
 (additive, no export version bump). Schema-free. Built by effort [`chat-labels-and-images`](../efforts/chat-labels-and-images.md).
 The house rule it follows is jon-platform ADR-0007 Amendment 2, proposed alongside.

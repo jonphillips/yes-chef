@@ -27,6 +27,6 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [chat-labels-and-images.md](chat-labels-and-images.md) | ADR-0060 Amd 6 | Designed |
+| [chat-labels-and-images.md](chat-labels-and-images.md) | ADR-0060 Amd 6 | Ready |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
 
