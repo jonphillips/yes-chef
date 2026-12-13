@@ -37,8 +37,8 @@ extension RecipeCoreTests {
       }
     }
 
-    @Test
-    func duplicateNamesReadWithoutMutationAndConvergeWithAttendanceAndNotes() throws {
+    @Test(arguments: [false, true])
+    func duplicateNamesReadWithoutMutationAndConvergeWithAttendanceAndNotes(reversed: Bool) throws {
       @Dependency(\.defaultDatabase) var database
       let today = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 13)))
       let earlierDay = Calendar.current.date(byAdding: .day, value: -1, to: today)!
@@ -51,7 +51,8 @@ extension RecipeCoreTests {
       ]
 
       try database.write { db in
-        try Guest.insert { guests }.execute(db)
+        let inserted = reversed ? Array(guests.reversed()) : guests
+        try Guest.insert { inserted }.execute(db)
         try MealGuest.insert {
           MealGuest(
             id: SampleUUIDSequence.uuid(91_012), guestID: earlier, day: earlierDay, mealSlot: .dinner,
@@ -70,6 +71,10 @@ extension RecipeCoreTests {
         #expect(readRows[0].guest.id == earlier)
         #expect(readRows[0].mealCount == 2)
         #expect(try Guest.fetchAll(db).count == 2)
+        let readHistory = try GuestHistoryRequest(guestID: earlier, today: today).fetch(db)
+        #expect(readHistory.upcoming.map(\.day) == [today])
+        #expect(readHistory.past.map(\.day) == [earlierDay])
+        #expect(readHistory.upcoming.first?.otherGuestNames == [])
 
         try GuestRepository.rename(earlier, to: "Beth", in: db, now: now)
         let converged = try Guest.fetchAll(db)

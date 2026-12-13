@@ -283,14 +283,20 @@ public struct GuestHistoryRequest: FetchKeyRequest {
     let rowsByMeal = Dictionary(grouping: try MealCalendarProjection.rows(in: db)) {
       MealKey(day: Calendar.current.startOfDay(for: $0.item.scheduledDate), mealSlot: $0.item.mealSlot)
     }
+    // Group unconverged duplicates by normalized name, as GuestListRequest does, so the page and
+    // the list agree before the next write converges them.
+    let sameGuestIDs: Set<Guest.ID> = guestsByID[guestID].map { guest in
+      let name = GuestRepository.normalizedName(guest.name)
+      return Set(guestsByID.values.filter { GuestRepository.normalizedName($0.name) == name }.map(\.id))
+    } ?? [guestID]
     var guestMealKeys: Set<MealKey> = []
-    for row in attendance where row.guestID == guestID {
+    for row in attendance where sameGuestIDs.contains(row.guestID) {
       guestMealKeys.insert(MealKey(day: row.day, mealSlot: row.mealSlot))
     }
     var meals: [GuestHistoryMeal] = []
     for key in guestMealKeys {
       var otherGuestsByID: [Guest.ID: Guest] = [:]
-      for row in attendance where row.day == key.day && row.mealSlot == key.mealSlot && row.guestID != guestID {
+      for row in attendance where row.day == key.day && row.mealSlot == key.mealSlot && !sameGuestIDs.contains(row.guestID) {
         if let guest = guestsByID[row.guestID] { otherGuestsByID[guest.id] = guest }
       }
       let othersByName = Dictionary(grouping: otherGuestsByID.values) { GuestRepository.normalizedName($0.name) }
