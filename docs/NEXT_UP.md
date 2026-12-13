@@ -1,6 +1,5 @@
-# Next Up — A chat reads the label vocabulary, stages labels in it, and may send a real photo
+# Next Up — nothing dispatched
 
-**Slices:** effort `chat-labels-and-images`: S2 (a real photo).
-**Briefs:** [docs/efforts/chat-labels-and-images.md](efforts/chat-labels-and-images.md)
-**Done when:** per the brief
+Nothing dispatched.
+
 **Owed:** see [device-passes.md](device-passes.md)

@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-13 — A chat reads the label vocabulary, stages labels in it, and may send a real photo (`effort/chat-labels-and-images-s2`)
+
+- **Result:** The staged recipe contract now carries a published page photo into Create Recipe, which fetches and previews it with a removable source; failure remains reviewable and nonblocking. Updated the canonical Project contract and added parsing, save, removal, and failure coverage.
+- **Verification:** Ran against c896ccf (pushed to origin/effort/chat-labels-and-images-s2). Passed: xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation test. Failed: none. 917 Core tests and 194 app tests passed; generic iOS build passed; lint passed with 0 violations.
+- **Owed:** chat-labels-and-images: S2 (a real photo).'s device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-13 — Chat label vocabulary (`effort/chat-labels-and-images-s1`)
 
 - **Result:** Added the label vocabulary export and read tool, carried chat labels through the recipe contract, reported label matches, and surfaced labels as Create Recipe suggestions.
