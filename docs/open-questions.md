@@ -5,6 +5,11 @@
 
 ## Candidates
 
+**Guests beyond the calendar (architect, 2026-12-13, from [ADR-0072](decisions/ADR-0072-guests-on-the-calendar.md)
+§ Not built).** Each is a read of `guests` and `mealGuests`, worth adding once Jon misses it: "Served to Beth, Dec 12"
+on a recipe's page; a guest's notes and past dishes in the menu and meal-planner chat ("don't repeat what Beth had");
+guests over MCP chat access; and finding meals with *all* of several guests.
+
 **Siri AI tool intents — wait for the release, not the beta (Jon and the architect, 2026-11-16).** Apple's Siri AI
 developer preview ([news](https://developer.apple.com/news/?id=gdk2umrf),
 [docs](https://developer.apple.com/documentation/appintents/bringing-custom-actions-and-content-to-siri)) lets Siri
