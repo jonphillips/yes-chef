@@ -100,13 +100,27 @@ struct GuestSheet: View {
       }
       if !model.selectedGuestIDs.isEmpty {
         Section("Going") {
-          ForEach(model.selectedGuests) { row in
-            HStack { Text(row.guest.name); Spacer(); Button("Remove") { model.toggle(row.id) }.labelStyle(.iconOnly) }
+          ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+              ForEach(model.selectedGuests) { row in
+                HStack(spacing: 6) {
+                  Text(row.guest.name)
+                  Button { model.toggle(row.id) } label: {
+                    Image(systemName: "xmark.circle.fill")
+                      .accessibilityLabel("Remove \(row.guest.name)")
+                  }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(.quaternary, in: Capsule())
+              }
+            }
           }
+          .listRowSeparator(.hidden)
         }
       }
       Section("Guests") {
-        TextField("Search guests", text: $model.search)
+        StackedTextField(title: "Search guests", text: $model.search, prompt: "Name")
           .textInputAutocapitalization(.words)
         if !model.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !model.exactGuestExists {
           Button { model.addTypedGuest() } label: { Label("Add \(model.search.trimmingCharacters(in: .whitespacesAndNewlines)) as a guest", systemImage: "plus") }
@@ -225,9 +239,9 @@ private struct GuestDetailView: View {
   var body: some View {
     Form {
       Section("Guest") {
-        TextField("Name", text: $model.name).onSubmit(model.saveName)
+        StackedTextField(title: "Name", text: $model.name, onSubmit: model.saveName)
         if let error = model.errorMessage { Text(error).foregroundStyle(.red) }
-        TextField("Notes", text: $model.notes, axis: .vertical).lineLimit(3...8)
+        StackedTextEditor(title: "Notes", text: $model.notes, minHeight: 90)
       }
       Section("Upcoming") { ForEach(model.upcoming) { GuestHistoryRow(meal: $0, calendarModel: calendarModel) } }
       Section("Past") { ForEach(model.past) { GuestHistoryRow(meal: $0, calendarModel: calendarModel) } }
