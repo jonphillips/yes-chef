@@ -29,4 +29,7 @@ discoverable"):
 | --- | --- | --- |
 | [chat-labels-and-images.md](chat-labels-and-images.md) | ADR-0060 Amd 6 | Ready |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
+| [ingredient-parser-misses.md](ingredient-parser-misses.md) | kitchen-knowledge promotion readout | Designed |
+| [atk-gather-your-ingredients.md](atk-gather-your-ingredients.md) | import-text-normalization P1 | Designed |
+| [make-ahead-advance-trip.md](make-ahead-advance-trip.md) | ADR-0068 Amd 2 | Designed |
 
