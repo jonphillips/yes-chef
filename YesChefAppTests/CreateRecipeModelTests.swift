@@ -9,6 +9,71 @@ import YesChefCore
 @MainActor
 struct CreateRecipeModelTests {
   @Test
+  func chatLabelsFallbackLabelsAndModelSuggestionsKeepTheirDistinctAcceptanceRules() async throws {
+    let proposerCalls = CreateRecipeLabelProposerRecorder()
+    let cuisineFacet = Facet(id: UUID(uuidString: "00000000-0000-0000-0000-000000000101")!, name: "Cuisine", sortOrder: 0, dateCreated: .distantPast)
+    let courseFacet = Facet(id: UUID(uuidString: "00000000-0000-0000-0000-000000000102")!, name: "Course", sortOrder: 1, dateCreated: .distantPast)
+    let italian = Category(id: UUID(uuidString: "00000000-0000-0000-0000-000000000103")!, name: "Italian", facetID: cuisineFacet.id, sortOrder: 0, dateCreated: .distantPast)
+    let dinner = Category(id: UUID(uuidString: "00000000-0000-0000-0000-000000000104")!, name: "Dinner", facetID: courseFacet.id, sortOrder: 0, dateCreated: .distantPast)
+
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.uuid = .incrementing
+      $0.recipeExtractionClient = RecipeExtractionClient(
+        extract: { _ in RecipeExtraction(title: "Unused") },
+        extractMany: { text in
+          switch text {
+          case "chat labels":
+            [RecipeExtraction(title: "Chat", labels: [.facet(name: "Cuisine", path: ["Italian"]), .facet(name: "Cuisine", path: ["Thai"])])]
+          case "standard fields":
+            [RecipeExtraction(title: "Fallback", cuisine: "Italian", course: "Dinner")]
+          default:
+            [RecipeExtraction(title: "Model")]
+          }
+        }
+      )
+      $0.labelProposer = LabelProposer { _, _, _, _ in
+        await proposerCalls.record()
+        return LabelProposal(accepted: [.existingCategory(dinner)])
+      }
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      try await database.write { db in
+        try Facet.insert { [cuisineFacet, courseFacet] }.execute(db)
+        try Category.insert { [italian, dinner] }.execute(db)
+      }
+
+      let chatModel = CreateRecipeModel()
+      chatModel.composeText = "chat labels"
+      await chatModel.extractButtonTapped()
+      for _ in 0..<1_000 where chatModel.isSuggestingLabels { await Task.yield() }
+      let existing = try #require(chatModel.suggestedLabels.first { $0.categoryName == "Italian" })
+      let new = try #require(chatModel.suggestedLabels.first { $0.categoryName == "Cuisine: Thai" })
+      #expect(chatModel.isSuggestedLabelAccepted(existing))
+      #expect(!chatModel.isSuggestedLabelAccepted(new))
+      #expect(await proposerCalls.count == 0)
+
+      let fallbackModel = CreateRecipeModel()
+      fallbackModel.composeText = "standard fields"
+      await fallbackModel.extractButtonTapped()
+      for _ in 0..<1_000 where fallbackModel.isSuggestingLabels { await Task.yield() }
+      #expect(fallbackModel.editorModel.draft.cuisine == "Italian")
+      #expect(fallbackModel.editorModel.draft.course == "Dinner")
+      #expect(fallbackModel.suggestedLabels.contains(.existingCategory(italian)))
+      #expect(fallbackModel.suggestedLabels.contains(.existingCategory(dinner)))
+      #expect(await proposerCalls.count == 0)
+
+      let modelModel = CreateRecipeModel()
+      modelModel.composeText = "model labels"
+      await modelModel.extractButtonTapped()
+      for _ in 0..<1_000 where modelModel.isSuggestingLabels { await Task.yield() }
+      #expect(await proposerCalls.count == 1)
+      #expect(modelModel.suggestedLabels == [.existingCategory(dinner)])
+      #expect(!modelModel.isSuggestedLabelAccepted(.existingCategory(dinner)))
+    }
+  }
+
+  @Test
   func chatItemLinkFollowsAcceptedSourceAndClearsWhenSourceIsReplacedOrReset() throws {
     try withDependencies {
       try $0.bootstrapDatabase()
@@ -780,6 +845,14 @@ private actor AppFindReturnRecorder {
 
   func record(_ verdict: FindVerdict) {
     verdicts.append(verdict)
+  }
+}
+
+private actor CreateRecipeLabelProposerRecorder {
+  private(set) var count = 0
+
+  func record() {
+    count += 1
   }
 }
 

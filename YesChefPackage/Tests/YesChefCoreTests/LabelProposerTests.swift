@@ -9,6 +9,24 @@ extension RecipeCoreTests {
   @Suite
   struct LabelProposerTests {
     @Test
+    func mapsChatLabelsDeterministicallyWithoutCallingTheModel() throws {
+      let cuisine = Facet(id: SampleUUIDSequence.uuid(70_101), name: "Cuisine", sortOrder: 0, dateCreated: .distantPast)
+      let mexican = Category(id: SampleUUIDSequence.uuid(70_102), name: "Mexican", facetID: cuisine.id, sortOrder: 0, dateCreated: .distantPast)
+      let weeknight = Category(id: SampleUUIDSequence.uuid(70_103), name: "Weeknight", sortOrder: 1, dateCreated: .distantPast)
+      let vocabulary = LabelVocabulary(facets: [cuisine], categories: [mexican, weeknight])
+      let proposal = LabelProposer.mapChatLabels([
+        .facet(name: "cuisíne", path: ["mexicán"]),
+        .facet(name: "Cuisine", path: ["Italian"]),
+        .loose("weeknight"),
+        .facet(name: "Technique", path: ["Grilling"]),
+      ], vocabulary: vocabulary)
+
+      #expect(proposal.accepted == [.existingCategory(mexican), .newChild(.init(facet: cuisine, parentCategory: nil, name: "Italian")), .existingCategory(weeknight)])
+      #expect(proposal.accepted.allSatisfy { proposal.sources[$0.id] == .chat })
+      #expect(proposal.rejected.map(\.raw) == ["Technique > Grilling"])
+    }
+
+    @Test
     func proposesAgainstVisibleTypedVocabularyOnDevice() async throws {
       let cuisine = Facet(id: SampleUUIDSequence.uuid(70_001), name: "Cuisine", sortOrder: 0, dateCreated: .distantPast)
       let italian = Category(id: SampleUUIDSequence.uuid(70_002), name: "Italian", facetID: cuisine.id, sortOrder: 0, dateCreated: .distantPast)

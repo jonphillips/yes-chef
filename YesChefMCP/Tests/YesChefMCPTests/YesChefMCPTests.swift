@@ -27,6 +27,58 @@ struct YesChefMCPTests {
     let secondRef = try #require(object(toolText(second))["recipes"]?.arrayValue?.first?.objectValue?["ref"]?.stringValue)
     #expect(firstRef == secondRef)
     #expect(await materializer.count == 1)
+    let labels = try #require(await server.handle(line: genericToolCall("get_labels", args: [:])))
+    #expect(try toolText(labels).contains("predates the label vocabulary"))
+  }
+
+  @Test func stageRecipeReportsMatchedAndNewLabelsAndRejectsUnknownFacet() async throws {
+    let temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    let container = ChatAccessHelperFolder.containerURL(for: "iCloud.com.jonphillips.yeschef", home: temporary)
+    let folder = ChatAccessFolder(containerURL: container, isDevelopment: false)
+    try FileManager.default.createDirectory(at: folder.exportsURL, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: temporary) }
+    let date = Date(timeIntervalSince1970: 1_800_000_000)
+    let export = ChatAccessExport(generatedAt: date, device: "iPhone", recipes: [], menus: [], mealPlan: [], labels: .init(
+      facets: [.init(name: "Cuisine", labels: [.init(path: ["Mexican", "Oaxacan"], recipeCount: 2), .init(path: ["Italian"], recipeCount: 3)])],
+      loose: [.init(path: ["Weeknight"], recipeCount: 1)]
+    ))
+    try ChatAccessExportCoding.encode(export).write(to: folder.exportsURL.appending(path: "install.json"))
+    let server = YesChefMCPServer.make(home: temporary, now: { date })
+    let labels = try #require(await server.handle(line: genericToolCall("get_labels", args: [:])))
+    #expect(try toolText(labels).contains("Oaxacan"))
+
+    let recipe = MCPValue.object(["@type": .string("Recipe"), "name": .string("Beans"), "recipeIngredient": .array([.string("beans")]), "recipeInstructions": .array([.object(["@type": .string("HowToStep"), "text": .string("Cook.")])]), "yesChef:labels": .array([.object(["facet": .string("Cuisine"), "path": .array([.string("Mexicán"), .string("Oaxacan")])]), .object(["facet": .string("Cuisine"), "path": .string("Italian")]), .object(["facet": .string("Cuisine"), "path": .array([.string("Italiann")])]), .object(["label": .string("Weeknight")]), .object(["label": .string("Weeknight")]), .object(["label": .string("Weeknigth")]), .object(["label": .string("Weekday")]), .object(["facet": .string("Cuisine"), "path": .array([.string("Thai"), .string("Isan")])])])])
+    let staged = try #require(await server.handle(line: toolCall("stage_recipe", recipe: recipe)))
+    let report = try #require(object(toolText(staged))["labels"]?.objectValue)
+    let matched = report["matched"]?.arrayValue ?? []
+    let new = report["new"]?.arrayValue ?? []
+    #expect(matched.count == 3)
+    #expect(matched.first?.objectValue?["label"]?.stringValue == "Mexican > Oaxacan")
+    #expect(new.first?.objectValue?["label"]?.stringValue == "Italiann")
+    #expect(new.first?.objectValue?["did_you_mean"]?.stringValue == "Italian")
+    let newWeeknight = new.first { $0.objectValue?["label"]?.stringValue == "Weeknigth" }
+    #expect(newWeeknight?.objectValue?["did_you_mean"]?.stringValue == "Weeknight")
+    let distantNew = new.first { $0.objectValue?["label"]?.stringValue == "Weekday" }
+    #expect(distantNew?.objectValue?["did_you_mean"]?.stringValue == nil)
+    let missingParent = new.first { $0.objectValue?["label"]?.stringValue == "Thai > Isan" }
+    #expect(missingParent?.objectValue?["warning"]?.stringValue?.contains("Missing parent label: Thai") == true)
+    let unknown = MCPValue.object(["@type": .string("Recipe"), "name": .string("Beans"), "recipeIngredient": .array([.string("beans")]), "recipeInstructions": .array([.object(["@type": .string("HowToStep"), "text": .string("Cook.")])]), "yesChef:labels": .array([.object(["facet": .string("Technique"), "path": .array([.string("Grill")])])])])
+    let rejected = try #require(await server.handle(line: toolCall("stage_recipe", recipe: unknown)))
+    #expect(try object(rejected)["result"]?.objectValue?["isError"] == .bool(true))
+    #expect(try toolText(rejected).contains("Cuisine"))
+
+    let malformed = MCPValue.object(["@type": .string("Recipe"), "name": .string("Beans"), "recipeIngredient": .array([.string("beans")]), "recipeInstructions": .array([.object(["@type": .string("HowToStep"), "text": .string("Cook.")])]), "yesChef:labels": .array([.object(["facet": .string("Cuisine")])])])
+    let malformedResult = try #require(await server.handle(line: toolCall("stage_recipe", recipe: malformed)))
+    #expect(try object(malformedResult)["result"]?.objectValue?["isError"] == .bool(true))
+    #expect(try toolText(malformedResult).contains("string or string-array `path`"))
+
+    let emptyExport = ChatAccessExport(generatedAt: date, device: "iPhone", recipes: [], menus: [], mealPlan: [], labels: .init(facets: [], loose: []))
+    try ChatAccessExportCoding.encode(emptyExport).write(to: folder.exportsURL.appending(path: "install.json"))
+    let emptyVocabularyServer = YesChefMCPServer.make(home: temporary, now: { date })
+    let emptyVocabularyResult = try #require(await emptyVocabularyServer.handle(line: toolCall("stage_recipe", recipe: unknown)))
+    #expect(try object(emptyVocabularyResult)["result"]?.objectValue?["isError"] != .bool(true))
+    let emptyReport = try #require(object(toolText(emptyVocabularyResult))["labels"]?.objectValue)
+    #expect(emptyReport["new"]?.arrayValue?.first?.objectValue?["facet"]?.stringValue == "Technique")
   }
 
   @Test func listsToolsAndStagesAValidatedColonFreeRecipe() async throws {
@@ -39,7 +91,7 @@ struct YesChefMCPTests {
     let server = YesChefMCPServer.make(home: temporary) { fixedDate }
     let list = try #require(await server.handle(line: request("tools/list")))
     let tools = try object(list)["result"]?.objectValue?["tools"]?.arrayValue ?? []
-    #expect(Set(tools.compactMap { $0.objectValue?["name"]?.stringValue }) == Set(["stage_recipe", "stage_handoff_return", "stage_recipe_return", "stage_menu", "stage_menu_day", "stage_prep_plan", "add_to_grocery_list", "search_recipes", "get_recipe", "list_menus", "get_menu", "get_meal_plan"]))
+    #expect(Set(tools.compactMap { $0.objectValue?["name"]?.stringValue }) == Set(["stage_recipe", "stage_handoff_return", "stage_recipe_return", "stage_menu", "stage_menu_day", "stage_prep_plan", "add_to_grocery_list", "search_recipes", "get_recipe", "get_labels", "list_menus", "get_menu", "get_meal_plan"]))
 
     let response = try #require(await server.handle(line: toolCall("stage_recipe", recipe: validRecipe)))
     let responseObject = try object(response)["result"]?.objectValue ?? [:]

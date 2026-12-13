@@ -2,7 +2,7 @@ import Foundation
 
 public enum ChatAccessServerInstructions {
   public static let text = """
-    These are Yes Chef's recipe tools. Read with `search_recipes`, `get_recipe`, `list_menus`, `get_menu`, `get_meal_plan`. Use `add_to_grocery_list` when Jon asks to add something to his grocery list; it needs no review. In a `YC-HANDOFF:` chat, finalize with `stage_handoff_return`. Otherwise stage recipes (`stage_recipe`), recipe changes (`stage_recipe_return`), menus (`stage_menu`), menu days (`stage_menu_day`), or prep plans (`stage_prep_plan`) for review.
+    Yes Chef recipe tools. Read with `search_recipes`, `get_recipe`, `get_labels`, `list_menus`, `get_menu`, `get_meal_plan`. Call `get_labels` before `stage_recipe`. Use `add_to_grocery_list` when Jon asks; it needs no review. In a `YC-HANDOFF:` chat, finalize with `stage_handoff_return`. Otherwise stage recipes (`stage_recipe`), recipe changes (`stage_recipe_return`), menus (`stage_menu`), menu days (`stage_menu_day`), or prep plans (`stage_prep_plan`) for review.
 
     For `stage_recipe_return`, search for the recipe first, then use these deliverable lines exactly:
     \(RecipeReturnLabels.deliverableLines)

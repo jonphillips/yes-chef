@@ -196,6 +196,33 @@ extension DependencyValues {
 }
 
 public struct RecipeExtraction: Codable, Equatable, Sendable {
+  public enum Label: Codable, Equatable, Sendable {
+    case facet(name: String, path: [String])
+    case loose(String)
+
+    private enum CodingKeys: String, CodingKey { case facet, path, label }
+
+    public init(from decoder: Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      if let facet = try container.decodeIfPresent(String.self, forKey: .facet) {
+        self = .facet(name: facet, path: try container.decode([String].self, forKey: .path))
+      } else {
+        self = .loose(try container.decode(String.self, forKey: .label))
+      }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      switch self {
+      case let .facet(name, path):
+        try container.encode(name, forKey: .facet)
+        try container.encode(path, forKey: .path)
+      case let .loose(label):
+        try container.encode(label, forKey: .label)
+      }
+    }
+  }
+
   public struct IngredientSection: Codable, Equatable, Sendable {
     public var name: String?
     public var lines: [String]
@@ -226,6 +253,7 @@ public struct RecipeExtraction: Codable, Equatable, Sendable {
   public var totalTime: String?
   public var cuisine: String?
   public var course: String?
+  public var labels: [Label]?
   public var ingredientSections: [IngredientSection]
   public var instructionSections: [InstructionSection]
   /// Deterministic capture evidence that the Create Recipe review surface must preserve. Optional keeps
@@ -243,6 +271,7 @@ public struct RecipeExtraction: Codable, Equatable, Sendable {
     totalTime: String? = nil,
     cuisine: String? = nil,
     course: String? = nil,
+    labels: [Label]? = nil,
     ingredientSections: [IngredientSection] = [],
     instructionSections: [InstructionSection] = [],
     warnings: [WebRecipeCaptureWarning]? = nil
@@ -257,6 +286,7 @@ public struct RecipeExtraction: Codable, Equatable, Sendable {
     self.totalTime = totalTime
     self.cuisine = cuisine
     self.course = course
+    self.labels = labels
     self.ingredientSections = ingredientSections
     self.instructionSections = instructionSections
     self.warnings = warnings
@@ -278,6 +308,18 @@ public struct RecipeExtraction: Codable, Equatable, Sendable {
     copy.totalTime = copy.totalTime?.nonEmpty
     copy.cuisine = copy.cuisine?.nonEmpty
     copy.course = copy.course?.nonEmpty
+    copy.labels = copy.labels?.compactMap { label in
+      switch label {
+      case let .facet(name, path):
+        let cleanName = name.nonEmpty
+        let cleanPath = path.compactMap(\.nonEmpty)
+        guard let cleanName, !cleanPath.isEmpty else { return nil }
+        return .facet(name: cleanName, path: cleanPath)
+      case let .loose(name):
+        guard let name = name.nonEmpty else { return nil }
+        return .loose(name)
+      }
+    }
     copy.ingredientSections = copy.ingredientSections.compactMap { section in
       let lines = section.lines.compactMap(\.nonEmpty)
       guard !lines.isEmpty else { return nil }
@@ -328,6 +370,7 @@ public struct RecipeExtraction: Codable, Equatable, Sendable {
     builder.votes.add(.totalTime, totalTime, priority: RecipeAttributeVotes.modelPriority)
     builder.addCuisine(cuisine)
     builder.addCategory(course)
+    if let labels { builder.setChatLabels(labels) }
     for section in ingredientSections {
       builder.addIngredientSection(name: section.name, lines: section.lines)
     }

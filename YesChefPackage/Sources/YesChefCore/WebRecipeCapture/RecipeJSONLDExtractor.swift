@@ -167,6 +167,17 @@ enum RecipeJSONLDExtractor {
     }
     for category in flatStrings(node["recipeCategory"]) { builder.addCategory(category) }
     for cuisine in flatStrings(node["recipeCuisine"]) { builder.addCuisine(cuisine) }
+    if let labelValues = node["yesChef:labels"] as? [[String: Any]] {
+      builder.setChatLabels(labelValues.compactMap { value in
+        if let facet = value["facet"] as? String {
+          if let path = value["path"] as? [String] { return .facet(name: facet, path: path) }
+          if let path = value["path"] as? String { return .facet(name: facet, path: [path]) }
+          return .facet(name: facet, path: [])
+        }
+        if let label = value["label"] as? String { return .loose(label) }
+        return nil
+      })
+    }
     for keyword in flatStrings(node["keywords"]) { builder.addTag(keyword) }
     for image in imageStrings(node["image"]) { builder.addImage(image) }
     // v2's namespaced sections are authoritative. Also recover the early dogfood shape that put

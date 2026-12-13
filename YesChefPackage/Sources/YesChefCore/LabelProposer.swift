@@ -164,6 +164,7 @@ public struct RejectedLabelSuggestion: Codable, Equatable, Identifiable, Sendabl
 public enum SuggestionSource: Equatable, Sendable {
   case deterministic
   case model
+  case chat
 }
 
 /// The outcome of a label proposal: the mappable suggestions plus the ones that couldn't be mapped.
@@ -215,6 +216,66 @@ public struct LabelProposer: Sendable {
     propose: @escaping @Sendable (_ recipe: LabelProposalRecipe, _ vocabulary: LabelVocabulary, _ tier: ModelTier, _ effort: ReasoningEffort) async throws -> LabelProposal
   ) {
     self.propose = propose
+  }
+
+  public static func mapChatLabels(_ labels: [RecipeExtraction.Label], vocabulary: LabelVocabulary) -> LabelProposal {
+    var proposal = LabelProposal()
+    for label in labels {
+      let suggestion: SuggestedLabel?
+      let raw: String
+      switch label {
+      case let .loose(name):
+        raw = name
+        suggestion = vocabulary.categories.first(where: { $0.facetID == nil && namesMatch($0.name, name) })
+          .map(SuggestedLabel.existingCategory) ?? .loose(name)
+      case let .facet(facetName, path):
+        raw = ([facetName] + path).joined(separator: " > ")
+        guard let facet = vocabulary.facets.first(where: { namesMatch($0.name, facetName) }) else {
+          proposal.rejected.append(.init(raw: raw, reason: "unknown category group"))
+          continue
+        }
+        guard !path.isEmpty else {
+          proposal.rejected.append(.init(raw: raw, reason: "category path was empty"))
+          continue
+        }
+        var parentID: Category.ID?
+        var matched: Category?
+        var allMatched = true
+        for component in path {
+          guard let category = vocabulary.categories.first(where: {
+            $0.facetID == facet.id && $0.parentCategoryID == parentID && namesMatch($0.name, component)
+          }) else { allMatched = false; break }
+          matched = category
+          parentID = category.id
+        }
+        if allMatched, let matched {
+          suggestion = .existingCategory(matched)
+        } else {
+          let parentComponents = Array(path.dropLast())
+          var candidateParentID: Category.ID?
+          var parent: Category?
+          var validParent = true
+          for component in parentComponents {
+            guard let category = vocabulary.categories.first(where: {
+              $0.facetID == facet.id && $0.parentCategoryID == candidateParentID && namesMatch($0.name, component)
+            }) else { validParent = false; break }
+            parent = category
+            candidateParentID = category.id
+          }
+          guard validParent else {
+            proposal.rejected.append(.init(raw: raw, reason: "parent category path was not found"))
+            continue
+          }
+          let name = path[path.count - 1]
+          suggestion = .newChild(.init(facet: facet, parentCategory: parent, name: name))
+        }
+      }
+      if let suggestion {
+        proposal.accepted.append(suggestion)
+        proposal.sources[suggestion.id] = .chat
+      }
+    }
+    return proposal
   }
 
   /// The labeling surfaces tolerate a little extra latency in exchange for a useful proposal.

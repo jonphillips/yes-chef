@@ -17,6 +17,8 @@ If ingredients have meaningful named groups, also include `yesChef:ingredientSec
   {"name":"For the sauce","recipeIngredient":["one ingredient line"]}
 ]
 
+Before staging, call `get_labels` and use its vocabulary. Prefer an existing label wherever it fits; send a new label only when none fits. Never invent a facet. For a known facet, use `{"facet":"Cuisine","path":["Mexican","Oaxacan"]}`; for a loose label, use `{"label":"Weeknight"}`. Put these in the optional `yesChef:labels` array. Keep `recipeCuisine` and `recipeCategory` for ordinary schema.org consumers. If `yesChef:labels` is absent, Yes Chef uses those standard fields as labels.
+
 Use `HowToSection` only for named instruction groups, with its ordered `HowToStep` entries. For an unsectioned recipe, put ordered `HowToStep` entries directly in `recipeInstructions`; do not make one section per step.
 
 Omit a field you cannot fill confidently rather than inventing it. Do not include IDs, prices, rationale, commentary, or other application metadata.

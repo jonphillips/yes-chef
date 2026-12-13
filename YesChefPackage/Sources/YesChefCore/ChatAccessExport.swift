@@ -12,13 +12,15 @@ public struct ChatAccessExport: Codable, Equatable, Sendable {
   public var recipes: [RecipeBundleCoding.RecipeBundle]
   public var menus: [MenuRecord]
   public var mealPlan: [MealPlanRecord]
+  public var labels: Labels?
 
   public init(
     generatedAt: Date,
     device: String,
     recipes: [RecipeBundleCoding.RecipeBundle],
     menus: [MenuRecord],
-    mealPlan: [MealPlanRecord]
+    mealPlan: [MealPlanRecord],
+    labels: Labels? = nil
   ) {
     self.format = "yc-library-export"
     self.version = 1
@@ -32,6 +34,37 @@ public struct ChatAccessExport: Codable, Equatable, Sendable {
     }
     self.menus = menus
     self.mealPlan = mealPlan
+    self.labels = labels
+  }
+
+  public struct Labels: Codable, Equatable, Sendable {
+    public var facets: [FacetRecord]
+    public var loose: [LabelRecord]
+
+    public init(facets: [FacetRecord], loose: [LabelRecord]) {
+      self.facets = facets
+      self.loose = loose
+    }
+  }
+
+  public struct FacetRecord: Codable, Equatable, Sendable {
+    public var name: String
+    public var labels: [LabelRecord]
+
+    public init(name: String, labels: [LabelRecord]) {
+      self.name = name
+      self.labels = labels
+    }
+  }
+
+  public struct LabelRecord: Codable, Equatable, Sendable {
+    public var path: [String]
+    public var recipeCount: Int
+
+    public init(path: [String], recipeCount: Int) {
+      self.path = path
+      self.recipeCount = recipeCount
+    }
   }
 
   public struct MenuRecord: Codable, Equatable, Sendable {
@@ -171,7 +204,9 @@ public enum ChatAccessExportBuilder {
     let instructionSteps = try InstructionStep.fetchAll(db)
     let recipeNotes = try RecipeNote.fetchAll(db)
     let recipeCategories = try RecipeCategory.fetchAll(db)
-    let categoriesByID = try Dictionary(uniqueKeysWithValues: Category.fetchAll(db).map { ($0.id, $0.name) })
+    let allFacets = try Facet.fetchAll(db)
+    let allCategories = try Category.fetchAll(db)
+    let categoriesByID = Dictionary(uniqueKeysWithValues: allCategories.map { ($0.id, $0.name) })
     let photos = try RecipePhoto.fetchAll(db)
     let sourcesByRecipeID = Dictionary(uniqueKeysWithValues: sources.map { ($0.recipeID, $0) })
     let ingredientSectionsByRecipeID = Dictionary(grouping: ingredientSections, by: \.recipeID)
@@ -180,6 +215,30 @@ public enum ChatAccessExportBuilder {
     let instructionStepsByRecipeID = Dictionary(grouping: instructionSteps, by: \.recipeID)
     let notesByRecipeID = Dictionary(grouping: recipeNotes, by: \.recipeID)
     let categoriesByRecipeID = Dictionary(grouping: recipeCategories, by: \.recipeID)
+    let vocabulary = LabelVocabulary(facets: allFacets, categories: allCategories)
+    let facets = vocabulary.facets
+    let visibleCategories = vocabulary.categories
+    let categoryRowsByID = Dictionary(uniqueKeysWithValues: allCategories.map { ($0.id, $0) })
+    let assignmentsByCategoryID = Dictionary(grouping: recipeCategories, by: \.categoryID)
+    let exportedLabels = ChatAccessExport.Labels(
+      facets: facets.map { facet in
+        ChatAccessExport.FacetRecord(
+          name: facet.name,
+          labels: visibleCategories.filter { $0.facetID == facet.id }.map { category in
+            ChatAccessExport.LabelRecord(
+              path: CategoryHierarchy.pathComponents(for: category, categoriesByID: categoryRowsByID),
+              recipeCount: Set(assignmentsByCategoryID[category.id, default: []].map(\.recipeID)).count
+            )
+          }
+        )
+      },
+      loose: visibleCategories.filter { $0.facetID == nil }.map { category in
+        ChatAccessExport.LabelRecord(
+          path: CategoryHierarchy.pathComponents(for: category, categoriesByID: categoryRowsByID),
+          recipeCount: Set(assignmentsByCategoryID[category.id, default: []].map(\.recipeID)).count
+        )
+      }
+    )
     let photosByRecipeID = Dictionary(grouping: photos, by: \.recipeID)
 
     let bundles = recipes.map { recipe in
@@ -220,6 +279,6 @@ public enum ChatAccessExportBuilder {
       .filter { $0.scheduledDate >= lower && $0.scheduledDate < upperExclusive }
       .sorted { ($0.scheduledDate, $0.mealSlot.sortOrder, $0.sortOrder) < ($1.scheduledDate, $1.mealSlot.sortOrder, $1.sortOrder) }
       .map { ChatAccessExport.MealPlanRecord(kind: $0.kind, title: $0.title, recipeID: $0.recipeID, scheduledDate: $0.scheduledDate, slot: $0.mealSlot, note: $0.notes, scale: $0.scale) }
-    return ChatAccessExport(generatedAt: generatedAt, device: device, recipes: bundles, menus: menus, mealPlan: mealPlan)
+    return ChatAccessExport(generatedAt: generatedAt, device: device, recipes: bundles, menus: menus, mealPlan: mealPlan, labels: exportedLabels)
   }
 }
