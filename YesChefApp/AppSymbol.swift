@@ -79,6 +79,7 @@ struct AppSymbol: Sendable, Hashable {
   static let editRow = Self("pencil")
   static let delete = Self("trash")
   static let calendar = Self("calendar")
+  static let guest = Self("person.2")
   static let plan = Self("calendar.badge.plus", rendering: .multicolor)
   static let groceries = Self("cart")
   static let addToGroceries = Self("cart.badge.plus", rendering: .multicolor)

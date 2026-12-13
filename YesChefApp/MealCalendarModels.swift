@@ -13,6 +13,8 @@ final class MealCalendarModel {
   enum Destination {
     case itemEditor(MealPlanItemDraftContext)
     case deleteItem(MealPlanItem.ID)
+    case guestAttendance(GuestSheetModel)
+    case guests
   }
 
   @ObservationIgnored
@@ -25,6 +27,8 @@ final class MealCalendarModel {
   @Fetch(MealCalendarRequest(), animation: .default) private var fetchedItemRows: [MealPlanItemRowData] = []
   @ObservationIgnored
   @Fetch(RecipeListRequest(), animation: .default) var recipeRows: [RecipeListRowData] = []
+  @ObservationIgnored
+  @Fetch(MealGuestsRequest(), animation: .default) var guestRows: [MealGuestsRow] = []
 
   private var optimisticItemRowsByID: [MealPlanItem.ID: MealPlanItemRowData] = [:]
   private var optimisticDeletedItemIDs: Set<MealPlanItem.ID> = []
@@ -41,6 +45,7 @@ final class MealCalendarModel {
   /// (the grocery model already reaches the other way, pulling meal rows into its review sheet).
   @ObservationIgnored
   var onAddDayToGroceries: (@MainActor ([MealPlanItemRowData]) -> Void)?
+  @ObservationIgnored var onRecipeSelected: ((RecipeDetailPresentation) -> Void)?
 
   init(selectedDate: Date = Date(), toastCenter: AppToastCenter? = nil) {
     self.selectedDate = Calendar.autoupdatingCurrent.startOfDay(for: selectedDate)
@@ -86,7 +91,8 @@ final class MealCalendarModel {
       MealCalendarDaySummary(
         date: date,
         isInDisplayedMonth: isDateInDisplayedMonth(date),
-        rows: rows(on: date)
+        rows: rows(on: date),
+        guestMealSlots: guestRows.filter { Calendar.current.isDate($0.day, inSameDayAs: date) }.map(\.mealSlot)
       )
     }
   }
@@ -96,7 +102,8 @@ final class MealCalendarModel {
       MealCalendarDaySummary(
         date: date,
         isInDisplayedMonth: true,
-        rows: rows(on: date)
+        rows: rows(on: date),
+        guestMealSlots: guestRows.filter { Calendar.current.isDate($0.day, inSameDayAs: date) }.map(\.mealSlot)
       )
     }
   }
@@ -167,6 +174,28 @@ final class MealCalendarModel {
 
   func todayButtonTapped() {
     selectedDate = startOfDay(now)
+  }
+
+  func editGuests(day: Date, mealSlot: MealPlanItemSlot? = nil) {
+    destination = .guestAttendance(GuestSheetModel(day: startOfDay(day), mealSlot: mealSlot))
+  }
+
+  func guestsButtonTapped() { destination = .guests }
+
+  func openGuestHistoryRecipe(_ row: MealPlanItemRowData) {
+    guard let recipeID = row.recipe?.id else { return }
+    let scaleContext: ScaleContext = row.menuItem.map { .menuItem($0.id) } ?? .mealPlanItem(row.item.id)
+    onRecipeSelected?(RecipeDetailPresentation(recipeID: recipeID, scaleContext: scaleContext))
+  }
+
+  func guests(on day: Date, mealSlot: MealPlanItemSlot) -> [Guest] {
+    guestRows.first { Calendar.current.isDate($0.day, inSameDayAs: day) && $0.mealSlot == mealSlot }?.guests ?? []
+  }
+
+  func occupiedMealSlots(on day: Date) -> [MealPlanItemSlot] {
+    MealPlanItemSlot.allCases.filter { slot in
+      !rows(on: day, mealSlot: slot).isEmpty || !guests(on: day, mealSlot: slot).isEmpty
+    }
   }
 
   func addItemButtonTapped(
@@ -666,14 +695,17 @@ struct MealCalendarDaySummary: Identifiable, Equatable {
   var date: Date
   var isInDisplayedMonth: Bool
   var rows: [MealPlanItemRowData]
+  var guestMealSlots: [MealPlanItemSlot] = []
 
   var id: Date { date }
 
   var mealSlots: [MealPlanItemSlot] {
     MealPlanItemSlot.allCases.filter { slot in
-      rows.contains { $0.item.mealSlot == slot }
+      rows.contains { $0.item.mealSlot == slot } || guestMealSlots.contains(slot)
     }
   }
+
+  var hasGuests: Bool { !guestMealSlots.isEmpty }
 }
 
 private func areMealPlanRowsInIncreasingOrderForCalendarModel(
