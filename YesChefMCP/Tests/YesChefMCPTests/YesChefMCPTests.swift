@@ -27,6 +27,35 @@ struct YesChefMCPTests {
     let secondRef = try #require(object(toolText(second))["recipes"]?.arrayValue?.first?.objectValue?["ref"]?.stringValue)
     #expect(firstRef == secondRef)
     #expect(await materializer.count == 1)
+    let labels = try #require(await server.handle(line: genericToolCall("get_labels", args: [:])))
+    #expect(try toolText(labels).contains("predates the label vocabulary"))
+  }
+
+  @Test func stageRecipeReportsMatchedAndNewLabelsAndRejectsUnknownFacet() async throws {
+    let temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    let container = ChatAccessHelperFolder.containerURL(for: "iCloud.com.jonphillips.yeschef", home: temporary)
+    let folder = ChatAccessFolder(containerURL: container, isDevelopment: false)
+    try FileManager.default.createDirectory(at: folder.exportsURL, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: temporary) }
+    let date = Date(timeIntervalSince1970: 1_800_000_000)
+    let export = ChatAccessExport(generatedAt: date, device: "iPhone", recipes: [], menus: [], mealPlan: [], labels: .init(
+      facets: [.init(name: "Cuisine", labels: [.init(path: ["Mexican", "Oaxacan"], recipeCount: 2), .init(path: ["Italian"], recipeCount: 3)])],
+      loose: [.init(path: ["Weeknight"], recipeCount: 1)]
+    ))
+    try ChatAccessExportCoding.encode(export).write(to: folder.exportsURL.appending(path: "install.json"))
+    let server = YesChefMCPServer.make(home: temporary, now: { date })
+    let labels = try #require(await server.handle(line: genericToolCall("get_labels", args: [:])))
+    #expect(try toolText(labels).contains("Oaxacan"))
+
+    let recipe = MCPValue.object(["@type": .string("Recipe"), "name": .string("Beans"), "recipeIngredient": .array([.string("beans")]), "recipeInstructions": .array([.object(["@type": .string("HowToStep"), "text": .string("Cook.")])]), "yesChef:labels": .array([.object(["facet": .string("Cuisine"), "path": .array([.string("Mexicán"), .string("Oaxacan")])]), .object(["label": .string("Weeknight")]), .object(["label": .string("Weekday")])])])
+    let staged = try #require(await server.handle(line: toolCall("stage_recipe", recipe: recipe)))
+    #expect(try toolText(staged).contains("matched: Cuisine > Mexicán > Oaxacan"))
+    #expect(try toolText(staged).contains("matched: Weeknight"))
+    #expect(try toolText(staged).contains("new: Weekday; closest existing: Weeknight"))
+    let unknown = MCPValue.object(["@type": .string("Recipe"), "name": .string("Beans"), "recipeIngredient": .array([.string("beans")]), "recipeInstructions": .array([.object(["@type": .string("HowToStep"), "text": .string("Cook.")])]), "yesChef:labels": .array([.object(["facet": .string("Technique"), "path": .array([.string("Grill")])])])])
+    let rejected = try #require(await server.handle(line: toolCall("stage_recipe", recipe: unknown)))
+    #expect(try object(rejected)["result"]?.objectValue?["isError"] == .bool(true))
+    #expect(try toolText(rejected).contains("Cuisine"))
   }
 
   @Test func listsToolsAndStagesAValidatedColonFreeRecipe() async throws {
@@ -39,7 +68,7 @@ struct YesChefMCPTests {
     let server = YesChefMCPServer.make(home: temporary) { fixedDate }
     let list = try #require(await server.handle(line: request("tools/list")))
     let tools = try object(list)["result"]?.objectValue?["tools"]?.arrayValue ?? []
-    #expect(Set(tools.compactMap { $0.objectValue?["name"]?.stringValue }) == Set(["stage_recipe", "stage_handoff_return", "stage_recipe_return", "stage_menu", "stage_menu_day", "stage_prep_plan", "add_to_grocery_list", "search_recipes", "get_recipe", "list_menus", "get_menu", "get_meal_plan"]))
+    #expect(Set(tools.compactMap { $0.objectValue?["name"]?.stringValue }) == Set(["stage_recipe", "stage_handoff_return", "stage_recipe_return", "stage_menu", "stage_menu_day", "stage_prep_plan", "add_to_grocery_list", "search_recipes", "get_recipe", "get_labels", "list_menus", "get_menu", "get_meal_plan"]))
 
     let response = try #require(await server.handle(line: toolCall("stage_recipe", recipe: validRecipe)))
     let responseObject = try object(response)["result"]?.objectValue ?? [:]

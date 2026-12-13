@@ -33,6 +33,21 @@ struct ChatAccessExportTests {
     }
   }
 
+  @Test func labelsRoundTripAndOlderVersionOneExportWithoutLabelsStillDecodes() throws {
+    let labels = ChatAccessExport.Labels(
+      facets: [.init(name: "Cuisine", labels: [.init(path: ["Mexican", "Oaxacan"], recipeCount: 2)])],
+      loose: [.init(path: ["Weeknight"], recipeCount: 1)]
+    )
+    let export = ChatAccessExport(generatedAt: .now, device: "iPhone", recipes: [], menus: [], mealPlan: [], labels: labels)
+    #expect(try ChatAccessExportCoding.decode(ChatAccessExportCoding.encode(export)).labels == labels)
+
+    let older = ChatAccessExport(generatedAt: .now, device: "iPhone", recipes: [], menus: [], mealPlan: [])
+    var object = try #require(JSONSerialization.jsonObject(with: ChatAccessExportCoding.encode(older)) as? [String: Any])
+    object.removeValue(forKey: "labels")
+    let data = try JSONSerialization.data(withJSONObject: object)
+    #expect(try ChatAccessExportCoding.decode(data).labels == nil)
+  }
+
   @Test func builderStripsMediaOrdersMenuItemsAndIncludesLocalMealPlanWindow() throws {
     @Dependency(\.defaultDatabase) var database
     var calendar = Calendar(identifier: .gregorian)

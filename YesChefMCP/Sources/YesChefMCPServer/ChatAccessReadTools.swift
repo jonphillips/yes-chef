@@ -132,6 +132,17 @@ enum ChatAccessReadTools {
 
   static func make(store: ChatAccessExportStore) -> [MCPTool] {
     return [
+      tool("get_labels", "Read the visible label vocabulary and recipe counts.", schema: objectSchema([:], required: [])) { _ in
+        let snapshot = try await store.load()
+        guard let labels = snapshot.value.labels else {
+          return .json(["export": exportMeta(snapshot), "message": .string("This export predates the label vocabulary. Refresh it by opening Yes Chef on an iPhone or iPad."), "facets": .array([]), "loose": .array([])])
+        }
+        let facets = labels.facets.map { facet in
+          MCPValue.object(["name": .string(facet.name), "labels": .array(facet.labels.map { label in MCPValue.object(["path": .array(label.path.map(MCPValue.string)), "recipeCount": .integer(label.recipeCount)]) })])
+        }
+        let loose: [MCPValue] = labels.loose.map { label in MCPValue.object(["path": .array(label.path.map(MCPValue.string)), "recipeCount": .integer(label.recipeCount)]) }
+        return .json(["export": exportMeta(snapshot), "facets": .array(facets), "loose": .array(loose)])
+      },
       tool("search_recipes", "Search recipes by name, ingredients, categories, and notes.", schema: objectSchema(["query": stringSchema, "limit": integerSchema], required: ["query"])) { input in
         let args = arguments(input)
         let query = args["query"]?.stringValue ?? ""

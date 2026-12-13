@@ -6,6 +6,7 @@ struct RecipeParseBuilder {
   private(set) var schemaTypes: [String] = []
   private(set) var tagNames: [String] = []
   private(set) var categoryNames: [String] = []
+  private(set) var chatLabels: [RecipeExtraction.Label]?
   private(set) var ingredients: [String] = []
   private(set) var explicitIngredientSections: [ParsedRecipeIngredientSection] = []
   private(set) var instructionSections: [ParsedRecipeInstructionSection] = []
@@ -51,6 +52,10 @@ struct RecipeParseBuilder {
     for name in Self.listNames(rawValue) where !tagNames.contains(name) {
       tagNames.append(name)
     }
+  }
+
+  mutating func setChatLabels(_ labels: [RecipeExtraction.Label]) {
+    chatLabels = labels
   }
 
   mutating func addIngredient(_ rawValue: String?) {
@@ -143,6 +148,7 @@ struct RecipeParseBuilder {
       rating: votes.winner(.rating).flatMap(Self.ratingValue),
       tagNames: tagNames,
       categoryNames: categoryNames,
+      chatLabels: chatLabels,
       ingredientSections: ingredientSections,
       instructionSections: instructionSections,
       editorialBlocks: editorialBlocks,

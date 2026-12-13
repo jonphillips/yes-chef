@@ -66,6 +66,7 @@ public struct ParsedRecipePage: Equatable, Sendable {
   public var rating: Int?
   public var tagNames: [String]
   public var categoryNames: [String]
+  public var chatLabels: [RecipeExtraction.Label]?
   public var ingredientSections: [ParsedRecipeIngredientSection]
   public var instructionSections: [ParsedRecipeInstructionSection]
   public var editorialBlocks: [ParsedRecipeEditorialBlock]
@@ -97,6 +98,7 @@ public struct ParsedRecipePage: Equatable, Sendable {
     rating: Int? = nil,
     tagNames: [String] = [],
     categoryNames: [String] = [],
+    chatLabels: [RecipeExtraction.Label]? = nil,
     ingredientSections: [ParsedRecipeIngredientSection] = [],
     instructionSections: [ParsedRecipeInstructionSection] = [],
     editorialBlocks: [ParsedRecipeEditorialBlock] = [],
@@ -125,6 +127,7 @@ public struct ParsedRecipePage: Equatable, Sendable {
     self.rating = rating
     self.tagNames = tagNames
     self.categoryNames = categoryNames
+    self.chatLabels = chatLabels
     self.ingredientSections = ingredientSections
     self.instructionSections = instructionSections
     self.editorialBlocks = editorialBlocks

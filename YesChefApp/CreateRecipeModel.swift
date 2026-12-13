@@ -349,9 +349,21 @@ final class CreateRecipeModel {
             categories: try Category.fetchAll(db)
           )
         }
-        let proposal = try await labelProposer(recipe: proposalRecipe, vocabulary: vocabulary)
+        let proposal: LabelProposal
+        if let labels = extraction.labels, !labels.isEmpty {
+          proposal = LabelProposer.mapChatLabels(labels, vocabulary: vocabulary)
+        } else {
+          proposal = try await labelProposer(recipe: proposalRecipe, vocabulary: vocabulary)
+        }
         guard labelGeneration == generation else { return }
         suggestedLabels = proposal.accepted
+        acceptedSuggestedLabelIDs = Set(proposal.accepted.compactMap { suggestion in
+          if case .existingCategory = suggestion { return suggestion.id }
+          return nil
+        })
+        if !proposal.rejected.isEmpty {
+          labelProposalError = proposal.rejected.map { "\($0.raw): \($0.reason)" }.joined(separator: "; ")
+        }
       } catch is CancellationError {
       } catch {
         guard labelGeneration == generation else { return }

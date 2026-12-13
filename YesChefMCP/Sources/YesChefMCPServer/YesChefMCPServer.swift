@@ -25,6 +25,7 @@ private struct StageReturnResult: Encodable, Sendable {
 private struct StageRecipeResult: Encodable, Sendable {
   var staged: String
   var next: String
+  var labels: [String]?
 }
 
 private struct StageRecipeReturnResult: Encodable, Sendable {
@@ -57,19 +58,60 @@ private struct StageContext: Sendable {
   let now: @Sendable () -> Date
   let isDevelopment: Bool
 
-  func stage(_ recipe: MCPValue) throws -> StageRecipeResult {
+  func stage(_ recipe: MCPValue, vocabulary: ChatAccessExport.Labels?) throws -> StageRecipeResult {
     let data = try JSONEncoder().encode(recipe)
     let text = String(decoding: data, as: UTF8.self)
     let extraction = try RecipeContractStaging.validate(text)
     let folder = try stagingFolder()
     let name = extraction.title?.trimmingCharacters(in: .whitespacesAndNewlines)
     let recipeName = name.flatMap { $0.isEmpty ? nil : $0 } ?? "Recipe"
+    let report = try Self.labelReport(for: extraction.labels, vocabulary: vocabulary)
     let inbox = HandoffInbox(root: folder.inboxURL, fileExtension: "json")
     _ = try inbox.stage(text, slug: recipeName, now: now())
     return StageRecipeResult(
       staged: recipeName,
-      next: "Jon reviews and saves it in Yes Chef → Create Recipe."
+      next: "Jon reviews and saves it in Yes Chef → Create Recipe.",
+      labels: report
     )
+  }
+
+  private static func labelReport(for labels: [RecipeExtraction.Label]?, vocabulary: ChatAccessExport.Labels?) throws -> [String]? {
+    guard let labels, let vocabulary else { return nil }
+    let facetNames = vocabulary.facets.map(\.name)
+    return try labels.map { label in
+      switch label {
+      case let .facet(name, path):
+        guard let facet = vocabulary.facets.first(where: { normalized($0.name) == normalized(name) }) else {
+          throw StageRecipeLabelError.unknownFacet(name: name, available: facetNames)
+        }
+        let pathText = path.joined(separator: " > ")
+        if facet.labels.contains(where: { normalized($0.path.joined(separator: " > ")) == normalized(pathText) }) {
+          return "matched: \(facet.name) > \(pathText)"
+        }
+        let closest = facet.labels.min { editDistance($0.path.last ?? "", path.last ?? "") < editDistance($1.path.last ?? "", path.last ?? "") }
+        return "new: \(facet.name) > \(pathText)" + (closest.map { "; closest existing: \($0.path.joined(separator: " > "))" } ?? "")
+      case let .loose(name):
+        if vocabulary.loose.contains(where: { normalized($0.path.joined(separator: " > ")) == normalized(name) }) { return "matched: \(name)" }
+        let closest = vocabulary.loose.min { editDistance($0.path.last ?? "", name) < editDistance($1.path.last ?? "", name) }
+        return "new: \(name)" + (closest.map { "; closest existing: \($0.path.joined(separator: " > "))" } ?? "")
+      }
+    }
+  }
+
+  private static func normalized(_ value: String) -> String {
+    value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+  }
+
+  private static func editDistance(_ lhs: String, _ rhs: String) -> Int {
+    let left = Array(normalized(lhs))
+    let right = Array(normalized(rhs))
+    var row = Array(0...right.count)
+    for (i, a) in left.enumerated() {
+      var next = [i + 1] + Array(repeating: 0, count: right.count)
+      for (j, b) in right.enumerated() { next[j + 1] = min(next[j] + 1, row[j + 1] + 1, row[j] + (a == b ? 0 : 1)) }
+      row = next
+    }
+    return row[right.count]
   }
 
   func stageReturn(_ text: String) throws -> StageReturnResult {
@@ -146,6 +188,16 @@ private struct StageContext: Sendable {
   }
 }
 
+private enum StageRecipeLabelError: LocalizedError {
+  case unknownFacet(name: String, available: [String])
+  var errorDescription: String? {
+    switch self {
+    case let .unknownFacet(name, available):
+      "The label uses unknown category group \(name). Existing groups: \(available.joined(separator: ", "))."
+    }
+  }
+}
+
 private enum StageReturnError: LocalizedError {
   case missingToken
   case emptyBody
@@ -200,7 +252,8 @@ public enum YesChefMCPServer {
             return .error("Provide one schema.org Recipe object in `recipe`.")
           }
           do {
-            return .json(try context.stage(payload.recipe))
+            let snapshot = try? await exportStore.load()
+            return .json(try context.stage(payload.recipe, vocabulary: snapshot?.value.labels))
           } catch {
             return .error(error.localizedDescription)
           }
