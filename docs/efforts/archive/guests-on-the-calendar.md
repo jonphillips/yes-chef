@@ -6,7 +6,7 @@ name. A Guests screen, reached from the calendar toolbar, lists each guest's mea
 including placed menus. Two new synced tables, `guests` and `mealGuests`, which need a Production deploy before the
 build.
 
-Implements: [ADR-0072](../decisions/ADR-0072-guests-on-the-calendar.md) (D1–D6). Read it first. Origin: Jon,
+Implements: [ADR-0072](../../decisions/ADR-0072-guests-on-the-calendar.md) (D1–D6). Read it first. Origin: Jon,
 2026-12-13, after having Beth and Tony over for dinner on Sat Dec 12. **Persistent model change, authorized by
 ADR-0072 once this plan merges.** Two slices: S1 (Core) and S2 (UI), in one PR or two.
 
@@ -108,7 +108,7 @@ ADR-0072 once this plan merges.** Two slices: S1 (Core) and S2 (UI), in one PR o
 ## Verify
 
 `scripts/check-drift.sh`, the generic iOS build, `swift test` for the package, and `YesChefTests` on a simulator
-([`verification.md`](../verification.md)): S2 adds model code in `YesChefApp/`.
+([`verification.md`](../../verification.md)): S2 adds model code in `YesChefApp/`.
 
 ## Done when
 

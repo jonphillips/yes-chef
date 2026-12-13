@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-13 — Guests on the calendar S2 UI (`effort/guests-on-the-calendar-s2`)
+
+- **Result:** Added the guest picker with removable guest chips, the guest history screen, and calendar entry points, agenda lines, and glyphs. Added app model tests for attendance saves, guest-only meals, and deletion preservation.
+- **Verification:** Ran against 96c8df0 (pushed to origin/effort/guests-on-the-calendar-s2). Passed: ./scripts/xcodebuild-summary.sh -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation test; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation test; ./scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; ./scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. 920 Core tests, 197 YesChefTests in 37 suites; lint clean.
+- **Owed:** guests-on-the-calendar: S2 (UI: the guest sheet, the agenda line, the Guests screen).'s device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-13 — Guests on the calendar S1 Core (`effort/guests-on-the-calendar-s1`)
 
 - **Result:** Added the synced guest and meal attendance schema, deterministic repository writes and duplicate convergence, plus grouped guest and meal history reads sharing calendar menu projection.
