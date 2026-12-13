@@ -124,10 +124,20 @@ extension RecipeCoreTests {
         }
         try MealPlanItem.insert {
           MealPlanItem(
-            id: dishID, kind: .note, title: "Roast chicken", scheduledDate: past, mealSlot: .dinner,
+            id: dishID, kind: .note, title: "Bring wine", scheduledDate: past, mealSlot: .dinner,
             sortOrder: 0, dateCreated: now, dateModified: now
           )
         }.execute(db)
+        let recipeIDs = [SampleUUIDSequence.uuid(91_031), SampleUUIDSequence.uuid(91_032)]
+        for (recipeID, title) in zip(recipeIDs, ["Roast chicken", "Green salad"]) {
+          try Recipe.insert {
+            Recipe(id: recipeID, title: title, dateCreated: now, dateModified: now)
+          }.execute(db)
+        }
+        var uuids = SampleUUIDSequence(start: 91_100)
+        let recipeItemIDs = try MealCalendarRepository.addRecipeItems(
+          recipeIDs: recipeIDs, on: past, mealSlot: .dinner, notes: nil, in: db, now: now, uuid: { uuids.next() }
+        )
         try Menu.insert {
           Menu(id: menuID, title: "Two Day Dinner", dayCount: 2, dateCreated: now, dateModified: now)
         }.execute(db)
@@ -154,7 +164,8 @@ extension RecipeCoreTests {
         #expect(history.upcoming[0].rows.isEmpty)
         #expect(history.past.count == 2)
         #expect(history.past[0].otherGuestNames == ["Tony"])
-        #expect(history.past[0].rows.map(\.item.id) == [dishID])
+        #expect(Set(history.past[0].rows.map(\.item.id)) == Set([dishID] + recipeItemIDs))
+        #expect(history.past[0].rows.count == 3)
         #expect(history.past[1].day == menuDinner)
         #expect(history.past[1].rows.map(\.item.id) == [menuDinnerItemID])
 
