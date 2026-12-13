@@ -75,16 +75,14 @@ private struct MealCalendarItemEditorDestinationModifier: ViewModifier {
       .sheet(item: gatedBinding($mealCalendarModel.destination.guestAttendance, enabled: isPresentationEnabled)) { guestModel in
         NavigationStack { GuestSheet(model: guestModel) }
       }
-      .sheet(isPresented: Binding(
+      .navigationDestination(isPresented: Binding(
         get: {
           guard isPresentationEnabled else { return false }
           if case .guests? = mealCalendarModel.destination { return true }
           return false
         },
         set: { if !$0 { mealCalendarModel.destination = nil } }
-      )) {
-        NavigationStack { GuestsView(calendarModel: mealCalendarModel) }
-      }
+      )) { GuestsView(calendarModel: mealCalendarModel) }
   }
 }
 
