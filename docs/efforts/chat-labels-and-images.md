@@ -1,13 +1,45 @@
 # Effort — A chat reads the label vocabulary, stages labels in it, and may send a real photo
 
-Status: Designed
+Status: Ready
 Summary: `get_labels` gives a chat the facets and labels in use; the recipe contract carries `yesChef:labels`, which
 `stage_recipe` checks against the vocabulary; Create Recipe shows them as suggestion chips and runs the label proposer
 only when a recipe has none. Then an optional `image`, only the published recipe page's own photo. No schema change.
 
 Implements: [ADR-0060 Amendment 6](../decisions/ADR-0060-chat-access-over-mcp.md#amendment-6--a-chat-reads-the-label-vocabulary-stages-labels-in-it-and-may-send-a-real-photo-2026-11-30),
-under jon-platform ADR-0007 Amendment 2. It starts after `chat-access-export-refresh`, which changes the same export
-code. The architect sets it to Ready and dispatches it in `NEXT_UP.md` once that effort closes.
+under jon-platform ADR-0007 Amendment 2. `chat-access-export-refresh`, which changed the same export code, closed on
+2026-11-30, so this is Ready.
+
+## Where things are (architect, 2026-12-12, `origin/main` 5f74701)
+
+**Core (`YesChefPackage/Sources/YesChefCore/`)**
+- `LabelProposer.swift`: `LabelVocabulary` (line 32) is built from `Facet` and `Category` rows and has no recipe
+  counts yet. `SuggestedLabel` (line 48: `existingCategory`, `newChild`, `loose`, `namespace`) and
+  `SuggestionSource` (line 164).
+- `ChatAccessExport.swift`: the export struct (line 7) and its builder, which ends at line 223. The export is
+  fingerprinted since chat-export-on-change (`ChatAccessExportCoding.fingerprint`, called from
+  `YesChefApp/ChatAccessExportModel.swift` line 36). The new `labels` key is part of the fingerprint, so a label edit
+  writes a fresh export. That's intended.
+- `RecipeJSONLDContract.swift`: `marker` (line 10) and the output template (line 69), with `recipeCuisine` and
+  `recipeCategory` as free text.
+- `WebRecipeCapture/RecipeJSONLDExtractor.swift`: reads `recipeCuisine` (line 169) and `image` (line 171) already.
+- `WebRecipeCapture/WebRecipeCaptureClient.swift`: `fetchImageData` (line 60), injected in `YesChefApp.swift` line 38.
+
+**Helper (`YesChefMCP/Sources/YesChefMCPServer/`)**
+- `ChatAccessReadTools.swift`: the read tools (`search_recipes` line 135 … `get_meal_plan` line 188). `get_labels`
+  joins them.
+- `YesChefMCPServer.swift`: `stage_recipe` (line 187). `ChatAccessServerInstructions.swift`: the instructions. The
+  512-character head is enforced by jon-platform `MCPServerKit` (`MCPServer.swift` line 16), which logs when the head
+  doesn't fit.
+
+**App**
+- `CreateRecipeModel.swift`: `proposeLabels(for:)` (line 329) is called unconditionally at line 283. D4 makes that
+  call conditional on the extraction carrying no labels.
+
+**Prior art, read only.** Bright Lights built the same check for places in its M7 S2:
+`bright-lights/BrightLightsLibrary/Sources/BrightLightsPlaces/BLPlacesLabelCheck.swift` (origin/main a80983e) and its
+`get_vocabulary` tool. Match its result's shape (matched, new with the closest existing, unknown facet) so the two
+chats read alike. Don't import or extract it: the shape is a `SEAM-LEDGER.md` row ("Facets as rows, loose labels…")
+whose trigger hasn't fired.
 
 ## S1 — Labels
 
