@@ -98,6 +98,12 @@ public struct MealCalendarRequest: FetchKeyRequest {
   public init() {}
 
   public func fetch(_ db: Database) throws -> [MealPlanItemRowData] {
+    try MealCalendarProjection.rows(in: db)
+  }
+}
+
+enum MealCalendarProjection {
+  static func rows(in db: Database) throws -> [MealPlanItemRowData] {
     let recipesByID = Dictionary(
       uniqueKeysWithValues: try Recipe.fetchAll(db)
         .filter { !$0.archived }
@@ -166,7 +172,7 @@ public struct MealCalendarRequest: FetchKeyRequest {
       .sorted(by: areMealPlanRowsInIncreasingOrder)
   }
 
-  private func projectedMenuRows(
+  private static func projectedMenuRows(
     _ db: Database,
     recipesByID: [Recipe.ID: Recipe],
     ingredientLinesByRecipeID: [Recipe.ID: [IngredientLine]],
@@ -578,7 +584,7 @@ private struct MealCalendarPhotoSortKey: Comparable {
   }
 }
 
-private func areMealPlanRowsInIncreasingOrder(
+func areMealPlanRowsInIncreasingOrder(
   _ lhs: MealPlanItemRowData,
   _ rhs: MealPlanItemRowData
 ) -> Bool {

@@ -9,6 +9,12 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-13 — Guests on the calendar S1 Core (`effort/guests-on-the-calendar-s1`)
+
+- **Result:** Added the synced guest and meal attendance schema, deterministic repository writes and duplicate convergence, plus grouped guest and meal history reads sharing calendar menu projection.
+- **Verification:** Ran against 7749c11 (pushed to origin/effort/guests-on-the-calendar-s1). Passed: xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. 920 package tests passed; drift checks passed with the app test target compiled and linked, not run.
+
+---
 ## 2026-12-13 — Queue set; the ATK cleanup brief retired (plan PR)
 
 - **Result:** Jon set the queue: guests-on-the-calendar (dispatched), then ingredient-parser-misses, then

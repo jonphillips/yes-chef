@@ -68,6 +68,7 @@ struct CookbookFoundationTests {
       "Create grocery trip assignments",
       "Add prep plan completion",
       "Add ingredient name fixes",
+      "Create guests",
     ])
   }
 

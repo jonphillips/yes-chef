@@ -281,6 +281,40 @@ public struct MealPlanItem: Codable, Identifiable, Equatable, Sendable {
   }
 }
 
+@Table("guests")
+public struct Guest: Codable, Identifiable, Equatable, Sendable {
+  public let id: UUID
+  public var name: String
+  public var notes: String?
+  public var dateCreated: Date
+  public var dateModified: Date
+
+  public init(id: UUID, name: String, notes: String? = nil, dateCreated: Date, dateModified: Date) {
+    self.id = id
+    self.name = name
+    self.notes = notes
+    self.dateCreated = dateCreated
+    self.dateModified = dateModified
+  }
+}
+
+@Table("mealGuests")
+public struct MealGuest: Codable, Identifiable, Equatable, Sendable {
+  public let id: UUID
+  public var guestID: Guest.ID
+  public var day: Date
+  public var mealSlot: MealPlanItemSlot
+  public var dateCreated: Date
+
+  public init(id: UUID, guestID: Guest.ID, day: Date, mealSlot: MealPlanItemSlot, dateCreated: Date) {
+    self.id = id
+    self.guestID = guestID
+    self.day = day
+    self.mealSlot = mealSlot
+    self.dateCreated = dateCreated
+  }
+}
+
 public enum MealPlanItemKind: String, CaseIterable, Codable, QueryBindable, QueryDecodable, Sendable {
   case recipe
   case note
@@ -295,7 +329,7 @@ public enum MealPlanItemKind: String, CaseIterable, Codable, QueryBindable, Quer
   }
 }
 
-public enum MealPlanItemSlot: String, CaseIterable, Codable, QueryBindable, QueryDecodable, Sendable {
+public enum MealPlanItemSlot: String, CaseIterable, Codable, Hashable, QueryBindable, QueryDecodable, Sendable {
   case breakfast
   case lunch
   case dinner

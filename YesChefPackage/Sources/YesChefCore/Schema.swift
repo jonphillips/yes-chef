@@ -1321,6 +1321,30 @@ public enum YesChefSchema {
         """).execute(db)
     }
 
+    migrator.registerMigration("Create guests") { db in
+      try #sql("""
+        CREATE TABLE "guests" (
+          "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
+          "name" TEXT NOT NULL,
+          "notes" TEXT,
+          "dateCreated" TEXT NOT NULL,
+          "dateModified" TEXT NOT NULL
+        ) STRICT
+        """).execute(db)
+
+      try #sql("""
+        CREATE TABLE "mealGuests" (
+          "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
+          "guestID" TEXT NOT NULL REFERENCES "guests"("id") ON DELETE CASCADE,
+          "day" TEXT NOT NULL,
+          "mealSlot" TEXT NOT NULL,
+          "dateCreated" TEXT NOT NULL
+        ) STRICT
+        """).execute(db)
+
+      try #sql(#"CREATE INDEX "mealGuests_guestID" ON "mealGuests" ("guestID")"#).execute(db)
+    }
+
     return migrator
   }
 }
