@@ -37,18 +37,8 @@ and everything downstream move forward without waiting on it.
   `client.fetchProfile()` before clearing it. Failed 2 of 3 isolated runs on #530's branch, which doesn't touch
   publishing. Wait for the model's own completion instead of the fake's save count.
 - **Top `safeAreaInset` bars may hide large titles (2026-11-13)** on Workbenches, Recipes, Browsers. Check on device.
-- **Ingredient parser splits inside a parenthetical (2026-11-12).** The Pumpkin Pie butter
-  item's notes read "3/4 stick) cold unsalted butter, cut into 1/4-inch slices", so a line like "6 tablespoons
-  (3/4 stick) cold unsalted butter, cut into…" was split inside the parentheses. Reproduce from the stored line first;
-  a fix re-parses nothing by itself. Fold into the next import slice.
 - **Prepared components** ([brief](efforts/archive/prepared-components.md), [ADR-0057](decisions/ADR-0057-prepared-components.md)) —
   a `Recipe.kind` and a directional dish → component edge. Additive schema, so it's safe after the cut. Nothing forces it sooner.
-- **ATK "Gather Your Ingredients" repair** ([brief](efforts/archive/import-text-normalization.md), parked by Jon
-  2026-11-15) — 101 ingredient lines and 70 section names across 171 recipes are page chrome, so any of them on a
-  menu puts "Gather your ingredient" on the grocery list. Delete the lines; clear the section names but keep the
-  sections (`ON DELETE CASCADE`). It must be a backup-first, post-engine pass: a repair in the migrator uploads
-  nothing ([[migration-writes-bypass-sync-triggers]]). P2 (Milk Street all-caps) is declined. Revisit after
-  Thanksgiving; until then, delete a stray grocery line by hand.
 - **Tandoor idea harvest** ([notes](efforts/archive/tandoor-idea-harvest.md)) — the alias rows graduated to
   [ADR-0069](decisions/ADR-0069-ingredient-name-fixes.md). Still parked: the `{base, form, prep}` ingredient model and
   the never-unit / transpose-words / site-scoped rules. Read before the next ADR they touch.
@@ -66,8 +56,6 @@ and everything downstream move forward without waiting on it.
 So a new caller that forgets the argument compiles and silently skips your fixes. Every caller in #502 was checked and
 is correct; the `seed(for:)` callers pass names that are already fixed. Fix: drop the defaults and have tests pass
 `.empty` explicitly. Do it the next time a dispatch touches these files.
-
-**Make-ahead dishes pull their groceries onto the Advance trip (ADR-0068, Later).** A dish whose prep starts before the Fresh trip needs its perishables bought on the Advance trip (pie, stock). The prep plan knows each dish's work days. It needs a Fresh-trip date: take it from the menu's calendar placement plus a "Fresh trip: N days before" setting on the split (ADR-0039 Amd 1, date over toggle), not calendar entries for trips. Pick up after Jon's Thanksgiving 2026 shop shows whether it's needed.
 
 **Add Menu and Bring In don't place copied steps by time (found 2026-11-11, reviewing #490).** `MenuBringIn` appends
 copied prep steps after the target's existing steps instead of placing them with `PrepPlanPlacement`. So when a target

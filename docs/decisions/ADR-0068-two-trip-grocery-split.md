@@ -6,7 +6,7 @@
 > small synced table. Separately, the add sheet now skips only pantry items set to **Always have it**, and the
 > Groceries screen gets a **How Groceries Work** page.
 
-Status: **Accepted** — 2026-11-11. Effort: [`efforts/archive/grocery-two-trips.md`](../efforts/archive/grocery-two-trips.md).
+Status: **Accepted** — 2026-11-11. Effort: [`efforts/archive/grocery-two-trips.md`](../efforts/archive/grocery-two-trips.md). **[Amendment 2](#amendment-2--a-make-ahead-dishs-groceries-come-on-the-advance-trip-2026-12-12) — Proposed 2026-12-12:** a make-ahead dish's groceries come on the Advance trip.
 Origin: Jon, 2026-11-11: *"Stores get crowded at Thanksgiving, so I like to do two waves of shopping. The first is a
 week before for staples, canned/jarred goods, and long keeping produce like onions/garlic."* He also said he
 *"barely understand[s] how the corrective nature of grocery list items/pantry/etc. work."* The same day he decided
@@ -162,3 +162,49 @@ opens, instead of adding straight to the list. It costs one more tap, and the da
 the pantry skip. The immediate add has no other caller, so it's deleted.
 
 No schema change.
+
+## Amendment 2 — A make-ahead dish's groceries come on the Advance trip (2026-12-12)
+
+Status: **Proposed** — 2026-12-12, accepted on the merge of its plan PR. Brief:
+[`make-ahead-advance-trip`](../efforts/make-ahead-advance-trip.md). Settles the first two items under "Later, not
+decided here". Decided by Jon on 2026-12-12, after the Thanksgiving 2026 shop showed it's needed.
+
+**What Thanksgiving Week 2026 showed.** The menu ran eight days from Sunday Nov 22, with dinner on Day 5, and its prep
+plan put work on menu days (`workDayOffset`): cranberry sauce and the relish on Day 1, the gravy on Day 2, the pie
+and the turkey on Day 3, the salad and vegetables on Day 4. Earlier dinners (bulgogi on Day 2, the souvlaki spread on
+Day 3) were dishes too. So the Fresh trip falls on a day inside the menu, and anything a dish needs before that day
+has to be bought on the Advance trip. "N days before the menu", the sketch under Later, can't say that.
+
+### G1 — A dish is needed by its first work day
+
+Each recipe dish on a menu is **needed by** the earliest `workDayOffset` among its prep steps (`sourceDish`), or its
+own `dayOffset` if it has no dated step. A one-day menu has no dated steps (its sessions are labels), so every dish is
+needed on Day 1 and this amendment changes nothing for it. Nor for a single recipe or a Calendar day.
+
+### G2 — The sheet asks when the Fresh trip is, and doesn't save it
+
+When **Split into two trips** is on for a menu with more than one day, the sheet shows **Fresh trip on**, a picker of
+the menu's days. If the menu is on the calendar, each day reads with its weekday and date ("Day 4 · Wed Nov 25").
+It defaults to the day before the last day that has a recipe dish, and to Day 1 when that's the first day. The
+choice isn't saved: Jon picked that over a synced column on menus (2026-12-12). Adding a forgotten dish later starts
+from the default again. No schema change.
+
+### G3 — Lines needed before the Fresh trip go on Advance, even when the rest of the ingredient goes Fresh
+
+A line whose dish is needed **before** the Fresh trip day goes on the Advance list. This takes precedence over D2's
+rule and over D3's remembered switch, because the ingredient can't be bought after it's needed. Every other line
+follows D1–D3 as now.
+
+This changes D1's "each ingredient lands on exactly one list" for these lines only (Jon, 2026-12-12). The pie's
+cream goes on Advance and the potatoes' cream on Fresh, so nothing perishable sits for a week. Merging still
+happens within each list, and pantry thresholds are still checked against the ingredient's full amount before
+the split. On the sheet, such a line reads "Needed Day 3" beside its trip tag. Tapping the tag still moves it for
+this add, but that tap doesn't write a D3 switch, because the trip came from the day, not from the ingredient.
+
+### Rejected
+
+- **A "Fresh trip: N days before" setting from the calendar placement** (the Later sketch). The fresh trip falls
+  inside a multi-day menu, not before it.
+- **Moving the whole ingredient to Advance** when any dish needs it early. It keeps D1's rule, but herbs and cream
+  bought for a later dish would sit for days, which is the mistake D2 was built to avoid.
+- **Saving the Fresh day on the menu.** A synced column and a Production deploy for a choice made a few times a year.
