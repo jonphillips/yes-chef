@@ -288,6 +288,8 @@ private let persistedTableModels = [
   persistedTableModel(Facet.self),
   persistedTableModel(GroceryAreaAssignment.self),
   persistedTableModel(GroceryTripAssignment.self),
+  persistedTableModel(Guest.self),
+  persistedTableModel(MealGuest.self),
   persistedTableModel(IngredientNameFix.self),
   persistedTableModel(PrepPlanStepRecord.self),
   persistedTableModel(ChatThreadRecord.self),

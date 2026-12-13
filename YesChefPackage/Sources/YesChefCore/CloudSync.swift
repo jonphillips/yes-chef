@@ -37,7 +37,7 @@ public enum YesChefCloudSync {
     preRestoreFilenamePrefix: "YesChef-PreRestore-",
     restoreStagingFilenamePrefix: "YesChef-Restore-",
     identifyingTableNames: ["recipes"],
-    declaredSchemaVersion: 63,
+    declaredSchemaVersion: 64,
     lastPreRestoreDefaultsKey: "YesChefDatabaseBackupLastPreRestorePath",
     cloudSync: configuration,
     sharedBackupLocation: .platform(folderName: "Yes Chef"),
@@ -75,7 +75,8 @@ public enum YesChefCloudSync {
     WorkbenchCandidate.self, WorkbenchLogEntry.self, WorkbenchReference.self,
     RecipeVariation.self, RecipeRelatedRecipe.self, RecipeDeliberationLogEntry.self,
     GroceryList.self, GroceryAreaAssignment.self, GroceryTripAssignment.self, IngredientNameFix.self, GroceryItem.self, GroceryItemSource.self,
-    PantryItem.self, AISettingsRecord.self, Learning.self, RecipeLens.self, RecipeLensShelf.self
+    PantryItem.self, AISettingsRecord.self, Learning.self, RecipeLens.self, RecipeLensShelf.self,
+    Guest.self, MealGuest.self
   )
 
   /// These types were removed from the engine. Purge their CloudKit records and
@@ -377,6 +378,8 @@ public enum YesChefCloudSync {
         Learning.self,
         RecipeLens.self,
         RecipeLensShelf.self,
+        Guest.self,
+        MealGuest.self,
       containerIdentifier: configuration.containerIdentifier,
       startImmediately: startImmediately
     )

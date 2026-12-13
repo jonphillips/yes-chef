@@ -21,6 +21,20 @@ public enum DeterministicID {
     uuidV5(namespace: oidNamespace, name: "groceryTrip:\(canonicalName)")
   }
 
+  public static func mealGuest(guestID: Guest.ID, day: Date, mealSlot: MealPlanItemSlot) -> UUID {
+    let components = Calendar.current.dateComponents([.year, .month, .day], from: day)
+    let dayKey = String(
+      format: "%04d-%02d-%02d",
+      components.year ?? 0,
+      components.month ?? 0,
+      components.day ?? 0
+    )
+    return uuidV5(
+      namespace: oidNamespace,
+      name: "mealGuest:\(guestID.uuidString):\(dayKey):\(mealSlot.rawValue)"
+    )
+  }
+
   public static func chatGroceryItem(file: String, line: Int) -> UUID {
     uuidV5(namespace: oidNamespace, name: "chatGroceryItem:\(file):\(line)")
   }
