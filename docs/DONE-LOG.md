@@ -9,6 +9,14 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-13 — Queue set; the ATK cleanup brief retired (plan PR)
+
+- **Result:** Jon set the queue: guests-on-the-calendar (dispatched), then ingredient-parser-misses, then
+  make-ahead-advance-trip. [atk-gather-your-ingredients](efforts/archive/atk-gather-your-ingredients.md) is retired
+  unbuilt: Jon will delete the "Gather Your Ingredients" lines by hand as he meets them. Its capture-side fix is
+  retired with it, so new ATK, Cook's Illustrated and Cook's Country captures still keep the line.
+
+---
 ## 2026-12-13 — A chat reads the label vocabulary, stages labels in it, and may send a real photo (`effort/chat-labels-and-images-s2`)
 
 - **Result:** The staged recipe contract now carries a published page photo into Create Recipe, which fetches and previews it with a removable source; failure remains reviewable and nonblocking. Updated the canonical Project contract and added parsing, save, removal, and failure coverage.

@@ -1,6 +1,6 @@
 # Effort — A make-ahead dish's groceries come on the Advance trip
 
-Status: Designed
+Status: Ready
 Summary: When a multi-day menu is split into two trips, the add sheet asks which menu day the Fresh trip is on
 (default: the day before the last day with dishes; not saved). A line whose dish is needed before that day, by its
 first prep work day or its own day, goes on the Advance list, even when the rest of that ingredient goes Fresh, and
