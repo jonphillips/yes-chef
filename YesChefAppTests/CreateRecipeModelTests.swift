@@ -43,6 +43,7 @@ struct CreateRecipeModelTests {
       let fetched = CreateRecipeModel()
       fetched.composeText = "Fetched"
       await fetched.extractButtonTapped()
+      await fetched.imageFetchTask?.value
       #expect(!fetched.isFetchingImage)
       #expect(fetched.editorModel.heroPhotoPreviewData != nil)
       #expect(fetched.imageSourceURL?.absoluteString == "https://example.com/recipe.jpg")
@@ -56,6 +57,7 @@ struct CreateRecipeModelTests {
       let removed = CreateRecipeModel()
       removed.composeText = "Removed"
       await removed.extractButtonTapped()
+      await removed.imageFetchTask?.value
       removed.removeFetchedImage()
       let removedID = try #require(await removed.saveButtonTapped())
       let removedPhotos = try await database.read { db in
@@ -66,12 +68,56 @@ struct CreateRecipeModelTests {
       let failed = CreateRecipeModel()
       failed.composeText = "Failure"
       await failed.extractButtonTapped()
+      await failed.imageFetchTask?.value
       #expect(failed.imageFetchError != nil)
       let failedID = try #require(await failed.saveButtonTapped())
       let failedPhotos = try await database.read { db in
         try RecipePhoto.where { $0.recipeID.eq(failedID) }.fetchAll(db)
       }
       #expect(failedPhotos.isEmpty)
+    }
+  }
+
+  @Test
+  func slowPhotoFetchHoldsSaveButNotExtract() async throws {
+    let imageData = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="))
+    let (release, releaseContinuation) = AsyncStream.makeStream(of: Void.self)
+
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.uuid = .incrementing
+      $0.recipeExtractionClient = RecipeExtractionClient(
+        extract: { _ in RecipeExtraction(title: "unused") },
+        extractMany: { text in
+          [RecipeExtraction(
+            title: text,
+            imageURL: "https://example.com/slow.jpg",
+            ingredientSections: [.init(lines: ["1 cup water"])],
+            instructionSections: [.init(steps: ["Heat the water."])])]
+        }
+      )
+      $0.webRecipeCaptureClient = WebRecipeCaptureClient(
+        fetchHTML: { _ in "" },
+        renderHTML: { _ in nil },
+        fetchImageData: { _ in
+          for await _ in release { break }
+          return imageData
+        }
+      )
+      $0.labelProposer = LabelProposer { _, _, _, _ in LabelProposal(accepted: []) }
+    } operation: {
+      let model = CreateRecipeModel()
+      model.composeText = "Slow"
+      await model.extractButtonTapped()
+      #expect(!model.isExtracting)
+      #expect(model.editorModel.draft.title == "Slow")
+      #expect(model.isFetchingImage)
+      #expect(model.isSavingDisabled)
+
+      releaseContinuation.yield()
+      await model.imageFetchTask?.value
+      #expect(!model.isFetchingImage)
+      #expect(model.editorModel.heroPhotoPreviewData != nil)
     }
   }
 
@@ -361,7 +407,7 @@ struct CreateRecipeModelTests {
       await coordinator.stage(referral: referral)
       await coordinator.applyStagedText(to: model)
       let first = try #require(model.extractionCandidates.first)
-      await model.selectExtraction(id: first.id)
+      model.selectExtraction(id: first.id)
 
       guard case let .saved(firstID, firstComplete) = await coordinator.saveButtonTapped(for: model) else {
         Issue.record("Expected first candidate to save")
@@ -402,12 +448,12 @@ struct CreateRecipeModelTests {
       model.pastedTextReceived(["two recipes"])
       await model.extractButtonTapped()
       let first = try #require(model.extractionCandidates.first)
-      await model.selectExtraction(id: first.id)
+      model.selectExtraction(id: first.id)
       _ = try #require(await model.saveButtonTapped())
 
       #expect(model.isSavingDisabled == false)
       let currentTitle = model.editorModel.draft.title
-      await model.selectExtraction(id: first.id)
+      model.selectExtraction(id: first.id)
       #expect(model.editorModel.draft.title == currentTitle)
       #expect(model.selectedExtractionID == model.extractionCandidates.last?.id)
       #expect(model.savedExtractionIDs.contains(first.id))
@@ -437,7 +483,7 @@ struct CreateRecipeModelTests {
       await coordinator.stage(referral: referral)
       await coordinator.applyStagedText(to: model)
       let first = try #require(model.extractionCandidates.first)
-      await model.selectExtraction(id: first.id)
+      model.selectExtraction(id: first.id)
       guard case let .saved(recipeID, _) = await coordinator.saveButtonTapped(for: model) else {
         Issue.record("Expected the first candidate to save")
         return
@@ -484,7 +530,7 @@ struct CreateRecipeModelTests {
         ))
         await coordinator.applyStagedText(to: model)
         let first = try #require(model.extractionCandidates.first)
-        await model.selectExtraction(id: first.id)
+        model.selectExtraction(id: first.id)
         guard case .saved(_, false) = await coordinator.saveButtonTapped(for: model) else {
           Issue.record("Expected the first candidate to save")
           return

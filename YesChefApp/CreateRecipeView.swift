@@ -291,7 +291,7 @@ private struct CreateRecipeCandidateSection: View {
       ForEach(model.extractionCandidates) { candidate in
         let isSaved = model.savedExtractionIDs.contains(candidate.id)
         Button {
-          Task { await model.selectExtraction(id: candidate.id) }
+          model.selectExtraction(id: candidate.id)
         } label: {
           HStack {
             VStack(alignment: .leading) {

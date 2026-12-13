@@ -87,6 +87,8 @@ final class CreateRecipeModel {
   private(set) var imageFetchError: String?
   private(set) var isFetchingImage = false
   private var imageGeneration = 0
+  /// The in-flight photo fetch, held so a test can await it rather than spin.
+  @ObservationIgnored private(set) var imageFetchTask: Task<Void, Never>?
 
   var canExtract: Bool {
     !composeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isExtracting && !isSaving
@@ -249,11 +251,11 @@ final class CreateRecipeModel {
     referralProvenance = referral?.provenance
   }
 
-  func selectExtraction(id: UUID) async {
+  func selectExtraction(id: UUID) {
     guard !savedExtractionIDs.contains(id) else { return }
     guard let candidate = extractionCandidates.first(where: { $0.id == id }) else { return }
     selectedExtractionID = id
-    await applyExtraction(candidate.extraction)
+    applyExtraction(candidate.extraction)
   }
 
   /// Runs the two-tier front-end over the compose box (ADR-0051 D4): deterministic schema.org first,
@@ -283,20 +285,20 @@ final class CreateRecipeModel {
         isSuggestingLabels = false
       } else if let candidate = extractionCandidates.first, extractionCandidates.count == 1 {
         selectedExtractionID = candidate.id
-        await applyExtraction(candidate.extraction)
+        applyExtraction(candidate.extraction)
       }
     } catch {
       extractionError = RecipeChatErrorText.describe(error)
     }
   }
 
-  private func applyExtraction(_ extraction: RecipeExtraction) async {
+  private func applyExtraction(_ extraction: RecipeExtraction) {
     let makeUUID = uuid
     let extractedDraft = extraction.editorDraft(uuid: { makeUUID() })
     editorModel.applyExtractedDraft(extractedDraft)
     extractionIssues = RecipeExtractionIssueDetector.issues(in: extraction)
     proposeLabels(for: extraction)
-    await fetchImage(for: extraction)
+    fetchImage(for: extraction)
   }
 
   func removeFetchedImage() {
@@ -307,7 +309,9 @@ final class CreateRecipeModel {
     editorModel.heroPhotoRemoved()
   }
 
-  private func fetchImage(for extraction: RecipeExtraction) async {
+  /// Fetches the staged page photo off the extraction path, as `proposeLabels` runs: Extract and Save
+  /// never wait on an image host. `isFetchingImage` holds Save until the photo lands or fails.
+  private func fetchImage(for extraction: RecipeExtraction) {
     imageGeneration += 1
     let generation = imageGeneration
     imageSourceURL = nil
@@ -321,27 +325,30 @@ final class CreateRecipeModel {
 
     imageSourceURL = url
     isFetchingImage = true
-    do {
-      let data = try await captureClient.fetchImageData(url)
-      guard imageGeneration == generation else { return }
-      await editorModel.heroPhotoSelected(
-        sourceData: data,
-        sourcePath: url.absoluteString,
-        source: .extracted
-      )
-      guard imageGeneration == generation else {
-        if editorModel.pendingHeroPhoto?.originalSourcePath == url.absoluteString {
-          editorModel.heroPhotoRemoved()
+    imageFetchTask = Task { [weak self] in
+      guard let self else { return }
+      do {
+        let data = try await captureClient.fetchImageData(url)
+        guard imageGeneration == generation else { return }
+        await editorModel.heroPhotoSelected(
+          sourceData: data,
+          sourcePath: url.absoluteString,
+          source: .extracted
+        )
+        guard imageGeneration == generation else {
+          if editorModel.pendingHeroPhoto?.originalSourcePath == url.absoluteString {
+            editorModel.heroPhotoRemoved()
+          }
+          return
         }
-        return
+      } catch is CancellationError {
+      } catch {
+        guard imageGeneration == generation else { return }
+        imageFetchError = RecipeChatErrorText.describe(error)
       }
-    } catch is CancellationError {
-    } catch {
-      guard imageGeneration == generation else { return }
-      imageFetchError = RecipeChatErrorText.describe(error)
-    }
-    if imageGeneration == generation {
-      isFetchingImage = false
+      if imageGeneration == generation {
+        isFetchingImage = false
+      }
     }
   }
 
@@ -372,7 +379,7 @@ final class CreateRecipeModel {
       if let selectedExtractionID {
         savedExtractionIDs.insert(selectedExtractionID)
         if let nextCandidate = extractionCandidates.first(where: { !savedExtractionIDs.contains($0.id) }) {
-          await selectExtraction(id: nextCandidate.id)
+          selectExtraction(id: nextCandidate.id)
         }
       }
       mostRecentlySavedRecipeID = recipeID
