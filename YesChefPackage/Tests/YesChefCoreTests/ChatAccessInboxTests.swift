@@ -144,6 +144,12 @@ struct ChatAccessInboxTests {
     #expect(fallback.course == "Dinner")
   }
 
+  @Test func stagingReadsTheRecipePageImageURL() throws {
+    let json = #"{"@type":"Recipe","name":"Soup","url":"https://example.com/soup","image":"https://example.com/soup.jpg","recipeIngredient":["1 cup water"],"recipeInstructions":[{"@type":"HowToStep","text":"Heat."}]}"#
+    let extraction = try RecipeContractStaging.validate(json)
+    #expect(extraction.imageURL == "https://example.com/soup.jpg")
+  }
+
   @Test func serverInstructionsCarryTheProjectContractAndPasteFallback() throws {
     #expect(ChatAccessServerInstructions.text.hasPrefix("Yes Chef recipe tools."))
     #expect(ChatAccessServerInstructions.text.contains(RecipeJSONLDContract.projectSource))

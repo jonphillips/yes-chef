@@ -240,7 +240,7 @@ final class RecipeEditorModel {
     sections.swapAt(index, destination)
   }
 
-  func heroPhotoSelected(sourceData: Data, sourcePath: String) async {
+  func heroPhotoSelected(sourceData: Data, sourcePath: String, source: PhotoSource = .user) async {
     let photoID = uuid()
     let processedPhoto = await Task.detached {
       RecipePhotoProcessor.process(
@@ -257,7 +257,7 @@ final class RecipeEditorModel {
         processedPhoto: processedPhoto,
         originalSourcePath: sourcePath,
         kind: .hero,
-        source: .user
+        source: source
       )
     )
     draft.removesHeroPhoto = false

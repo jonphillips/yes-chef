@@ -1,5 +1,6 @@
 import Dependencies
 import SwiftUI
+import UIKit
 import YesChefCore
 
 /// The Create Recipe destination (ADR-0053). One screen holding the **compose** material and the
@@ -68,6 +69,10 @@ struct CreateRecipeView: View {
 
         if model.extractionCandidates.count > 1 {
           CreateRecipeCandidateSection(model: model)
+        }
+
+        if model.hasImageActivity {
+          CreateRecipePhotoSection(model: model)
         }
 
         if model.hasLabelActivity {
@@ -238,6 +243,46 @@ struct CreateRecipeView: View {
   }
 }
 
+private struct CreateRecipePhotoSection: View {
+  let model: CreateRecipeModel
+
+  var body: some View {
+    Section("Recipe Photo") {
+      if let data = model.editorModel.heroPhotoPreviewData, let image = UIImage(data: data) {
+        Image(uiImage: image)
+          .resizable()
+          .scaledToFit()
+          .frame(maxHeight: 240)
+          .frame(maxWidth: .infinity)
+          .clipShape(RoundedRectangle(cornerRadius: 12))
+      }
+
+      if model.isFetchingImage {
+        Label("Fetching photo", systemImage: "arrow.down.circle")
+          .foregroundStyle(.secondary)
+      }
+
+      if let imageSourceURL = model.imageSourceURL {
+        Text(imageSourceURL.absoluteString)
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+          .textSelection(.enabled)
+      }
+
+      if let imageFetchError = model.imageFetchError {
+        Label(imageFetchError, systemImage: "exclamationmark.triangle")
+          .foregroundStyle(.orange)
+      }
+
+      if model.editorModel.heroPhotoPreviewData != nil || model.isFetchingImage {
+        Button("Remove", role: .destructive) {
+          model.removeFetchedImage()
+        }
+      }
+    }
+  }
+}
+
 private struct CreateRecipeCandidateSection: View {
   let model: CreateRecipeModel
 
@@ -246,7 +291,7 @@ private struct CreateRecipeCandidateSection: View {
       ForEach(model.extractionCandidates) { candidate in
         let isSaved = model.savedExtractionIDs.contains(candidate.id)
         Button {
-          model.selectExtraction(id: candidate.id)
+          Task { await model.selectExtraction(id: candidate.id) }
         } label: {
           HStack {
             VStack(alignment: .leading) {
