@@ -254,6 +254,7 @@ public struct RecipeExtraction: Codable, Equatable, Sendable {
   public var cuisine: String?
   public var course: String?
   public var labels: [Label]?
+  public var imageURL: String?
   public var ingredientSections: [IngredientSection]
   public var instructionSections: [InstructionSection]
   /// Deterministic capture evidence that the Create Recipe review surface must preserve. Optional keeps
@@ -272,6 +273,7 @@ public struct RecipeExtraction: Codable, Equatable, Sendable {
     cuisine: String? = nil,
     course: String? = nil,
     labels: [Label]? = nil,
+    imageURL: String? = nil,
     ingredientSections: [IngredientSection] = [],
     instructionSections: [InstructionSection] = [],
     warnings: [WebRecipeCaptureWarning]? = nil
@@ -287,6 +289,7 @@ public struct RecipeExtraction: Codable, Equatable, Sendable {
     self.cuisine = cuisine
     self.course = course
     self.labels = labels
+    self.imageURL = imageURL
     self.ingredientSections = ingredientSections
     self.instructionSections = instructionSections
     self.warnings = warnings
@@ -308,6 +311,7 @@ public struct RecipeExtraction: Codable, Equatable, Sendable {
     copy.totalTime = copy.totalTime?.nonEmpty
     copy.cuisine = copy.cuisine?.nonEmpty
     copy.course = copy.course?.nonEmpty
+    copy.imageURL = copy.imageURL?.nonEmpty
     copy.labels = copy.labels?.compactMap { label in
       switch label {
       case let .facet(name, path):

@@ -1007,7 +1007,7 @@ The opening names `stage_prep_plan`. It must stay within 512 characters, so the 
 
 Status: **Accepted** — 2026-11-30, by the merge of its plan PR (#543). Adds one read tool, an optional label list
 and image to the recipe contract, a label check in `stage_recipe`'s result, and the vocabulary to the export
-(additive, no export version bump). Schema-free. Built by effort [`chat-labels-and-images`](../efforts/chat-labels-and-images.md).
+(additive, no export version bump). Schema-free. Built by effort [`chat-labels-and-images`](../efforts/archive/chat-labels-and-images.md).
 The house rule it follows is jon-platform ADR-0007 Amendment 2, proposed alongside.
 
 ### Context

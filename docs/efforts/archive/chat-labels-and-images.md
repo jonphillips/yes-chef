@@ -5,7 +5,7 @@ Summary: `get_labels` gives a chat the facets and labels in use; the recipe cont
 `stage_recipe` checks against the vocabulary; Create Recipe shows them as suggestion chips and runs the label proposer
 only when a recipe has none. Then an optional `image`, only the published recipe page's own photo. No schema change.
 
-Implements: [ADR-0060 Amendment 6](../decisions/ADR-0060-chat-access-over-mcp.md#amendment-6--a-chat-reads-the-label-vocabulary-stages-labels-in-it-and-may-send-a-real-photo-2026-11-30),
+Implements: [ADR-0060 Amendment 6](../../decisions/ADR-0060-chat-access-over-mcp.md#amendment-6--a-chat-reads-the-label-vocabulary-stages-labels-in-it-and-may-send-a-real-photo-2026-11-30),
 under jon-platform ADR-0007 Amendment 2. `chat-access-export-refresh`, which changed the same export code, closed on
 2026-11-30, so this is Ready.
 
@@ -86,7 +86,7 @@ whose trigger hasn't fired.
 ## Done when
 
 - Both slices as above, in one PR or two (the executor's call). Verification per
-  [`verification.md`](../verification.md), including the generic app build and `YesChefTests`. Then closeout
+  [`verification.md`](../../verification.md), including the generic app build and `YesChefTests`. Then closeout
   (ADR-0005 D16).
 - The PR body gives Jon the install order: the app on both devices first (it writes the new export key), then the
   helper. And it reminds him to re-upload the Project source to the ChatGPT Project.

@@ -47,6 +47,8 @@ final class CreateRecipeModel {
   @Dependency(\.uuid) private var uuid
   @ObservationIgnored
   @Dependency(\.labelProposer) private var labelProposer
+  @ObservationIgnored
+  @Dependency(\.webRecipeCaptureClient) private var captureClient
 
   /// The structured half. A Create Recipe session opens with this immediately usable, so a cook typing
   /// a recipe from memory just starts typing (ADR-0053 D2 / OQ1).
@@ -81,6 +83,12 @@ final class CreateRecipeModel {
   private(set) var isSuggestingLabels = false
   private(set) var labelProposalError: String?
   private var labelGeneration = 0
+  private(set) var imageSourceURL: URL?
+  private(set) var imageFetchError: String?
+  private(set) var isFetchingImage = false
+  private var imageGeneration = 0
+  /// The in-flight photo fetch, held so a test can await it rather than spin.
+  @ObservationIgnored private(set) var imageFetchTask: Task<Void, Never>?
 
   var canExtract: Bool {
     !composeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isExtracting && !isSaving
@@ -120,12 +128,17 @@ final class CreateRecipeModel {
     labelProposalError = nil
     isSuggestingLabels = false
     labelGeneration += 1
+    imageGeneration += 1
+    imageSourceURL = nil
+    imageFetchError = nil
+    isFetchingImage = false
   }
 
   /// Save requires a title, matching the plain editor. The structured half is what gets saved, so its
   /// gate is authoritative.
   var isSavingDisabled: Bool {
     isSaving
+      || isFetchingImage
       || editorModel.isSavingDisabled
       || (extractionCandidates.count > 1 && selectedExtractionID == nil)
       || selectedExtractionID.map(savedExtractionIDs.contains) == true
@@ -141,6 +154,10 @@ final class CreateRecipeModel {
 
   var hasLabelActivity: Bool {
     isSuggestingLabels || !suggestedLabels.isEmpty || labelProposalError != nil
+  }
+
+  var hasImageActivity: Bool {
+    imageSourceURL != nil || imageFetchError != nil || isFetchingImage
   }
 
   func isSuggestedLabelAccepted(_ suggestion: SuggestedLabel) -> Bool {
@@ -281,6 +298,58 @@ final class CreateRecipeModel {
     editorModel.applyExtractedDraft(extractedDraft)
     extractionIssues = RecipeExtractionIssueDetector.issues(in: extraction)
     proposeLabels(for: extraction)
+    fetchImage(for: extraction)
+  }
+
+  func removeFetchedImage() {
+    imageGeneration += 1
+    imageSourceURL = nil
+    imageFetchError = nil
+    isFetchingImage = false
+    editorModel.heroPhotoRemoved()
+  }
+
+  /// Fetches the staged page photo off the extraction path, as `proposeLabels` runs: Extract and Save
+  /// never wait on an image host. `isFetchingImage` holds Save until the photo lands or fails.
+  private func fetchImage(for extraction: RecipeExtraction) {
+    imageGeneration += 1
+    let generation = imageGeneration
+    imageSourceURL = nil
+    imageFetchError = nil
+    isFetchingImage = false
+    guard let rawURL = extraction.imageURL,
+      let url = URL(string: rawURL),
+      let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+      url.host != nil
+    else { return }
+
+    imageSourceURL = url
+    isFetchingImage = true
+    imageFetchTask = Task { [weak self] in
+      guard let self else { return }
+      do {
+        let data = try await captureClient.fetchImageData(url)
+        guard imageGeneration == generation else { return }
+        await editorModel.heroPhotoSelected(
+          sourceData: data,
+          sourcePath: url.absoluteString,
+          source: .extracted
+        )
+        guard imageGeneration == generation else {
+          if editorModel.pendingHeroPhoto?.originalSourcePath == url.absoluteString {
+            editorModel.heroPhotoRemoved()
+          }
+          return
+        }
+      } catch is CancellationError {
+      } catch {
+        guard imageGeneration == generation else { return }
+        imageFetchError = RecipeChatErrorText.describe(error)
+      }
+      if imageGeneration == generation {
+        isFetchingImage = false
+      }
+    }
   }
 
   /// Commits the reviewed draft (`save(draft:)` — the app-authored identity class, ADR-0051 Amd 1) and
