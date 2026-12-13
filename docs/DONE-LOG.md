@@ -9,6 +9,12 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-13 — Chat label vocabulary (`effort/chat-labels-and-images-s1`)
+
+- **Result:** Added the label vocabulary export and read tool, carried chat labels through the recipe contract, reported label matches, and surfaced labels as Create Recipe suggestions.
+- **Verification:** Ran against 8e5d5f3 (pushed to origin/effort/chat-labels-and-images-s1). Passed: scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none.
+
+---
 ## 2026-12-12 — First kitchen knowledge promotion (`knowledge/promotion-2026-12-12`)
 
 - **Result:** Jon's iPad export (production, 11 name fixes, 48 areas, 35 trips) is promoted into
