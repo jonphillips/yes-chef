@@ -1,6 +1,6 @@
 # Effort — Guests on the calendar
 
-Status: Designed
+Status: Dispatched
 Summary: You can record who came to a calendar meal (a day plus a slot) by picking guests from a list or typing a new
 name. A Guests screen, reached from the calendar toolbar, lists each guest's meals newest first, with the dishes served,
 including placed menus. Two new synced tables, `guests` and `mealGuests`, which need a Production deploy before the

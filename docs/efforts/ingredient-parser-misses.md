@@ -1,6 +1,6 @@
 # Effort — The ingredient parser stops splitting at the first comma or parenthesis, and taught knowledge keys must be ingredient names
 
-Status: Designed
+Status: Ready
 Summary: 2,174 of the library's 28,057 ingredient lines have a number as their canonical name ("1", "2", "14 ounce"),
 because the parser cuts a line at its first `,`, `;` or `(`. S1 fixes that split and a few related misses (glued
 units, "cloves garlic", "leaves" → "leave"), then re-parses the stored lines in a post-engine data pass. S2 makes
@@ -81,7 +81,7 @@ chicken both key as `1`, so they can merge, share a store area, and share a trip
    aren't part of the name. Keep the words in the quantity text where they fit, or in the comment.
 7. **Out of scope:** lines whose name depends on a clause (`… for 4 cups strained stock, or about …`, `5 large eggs
    plus 2 large yolks`, `1 cup drained candied yams from 15-ounce can`), lines that are only a parenthetical note,
-   and the ATK "Gather Your Ingredients" lines (their own effort). They stay as they are: stored as text (Rule 6).
+   and the ATK "Gather Your Ingredients" lines (Jon removes those by hand). They stay as they are: stored as text (Rule 6).
 8. **The data pass.** A new pass, "ingredient re-parse", placed right after "ingredient ranges": for every
    non-header line, re-parse `originalText` and write the line only if a parsed field or its canonical name changes,
    the way `reparseIngredientRanges` does. `originalText` is never written. Raise `codeVersion`. Log the count, and
