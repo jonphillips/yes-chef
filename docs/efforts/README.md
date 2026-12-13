@@ -27,6 +27,7 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
+| [guests-on-the-calendar.md](guests-on-the-calendar.md) | ADR-0072 | Dispatched |
 | [ingredient-parser-misses.md](ingredient-parser-misses.md) | kitchen-knowledge promotion readout | Ready |
 | [make-ahead-advance-trip.md](make-ahead-advance-trip.md) | ADR-0068 Amd 2 | Ready |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
