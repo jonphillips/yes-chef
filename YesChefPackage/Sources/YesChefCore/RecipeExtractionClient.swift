@@ -368,12 +368,9 @@ public struct RecipeExtraction: Codable, Equatable, Sendable {
     builder.votes.add(.prepTime, prepTime, priority: RecipeAttributeVotes.modelPriority)
     builder.votes.add(.cookTime, cookTime, priority: RecipeAttributeVotes.modelPriority)
     builder.votes.add(.totalTime, totalTime, priority: RecipeAttributeVotes.modelPriority)
-    if let labels {
-      builder.setChatLabels(labels)
-    } else {
-      builder.addCuisine(cuisine)
-      builder.addCategory(course)
-    }
+    builder.addCuisine(cuisine)
+    builder.addCategory(course)
+    if let labels { builder.setChatLabels(labels) }
     for section in ingredientSections {
       builder.addIngredientSection(name: section.name, lines: section.lines)
     }

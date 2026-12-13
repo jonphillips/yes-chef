@@ -25,7 +25,24 @@ private struct StageReturnResult: Encodable, Sendable {
 private struct StageRecipeResult: Encodable, Sendable {
   var staged: String
   var next: String
-  var labels: [String]?
+  var labels: StageRecipeLabelReport?
+}
+
+private struct StageRecipeLabelReport: Encodable, Sendable {
+  struct Matched: Encodable, Sendable {
+    var facet: String?
+    var label: String
+  }
+
+  struct New: Encodable, Sendable {
+    var facet: String?
+    var label: String
+    var did_you_mean: String?
+    var warning: String?
+  }
+
+  var matched: [Matched]
+  var new: [New]
 }
 
 private struct StageRecipeReturnResult: Encodable, Sendable {
@@ -59,6 +76,7 @@ private struct StageContext: Sendable {
   let isDevelopment: Bool
 
   func stage(_ recipe: MCPValue, vocabulary: ChatAccessExport.Labels?) throws -> StageRecipeResult {
+    if let error = Self.labelFormatError(in: recipe) { throw StageRecipeLabelFormatError(error) }
     let data = try JSONEncoder().encode(recipe)
     let text = String(decoding: data, as: UTF8.self)
     let extraction = try RecipeContractStaging.validate(text)
@@ -75,31 +93,109 @@ private struct StageContext: Sendable {
     )
   }
 
-  private static func labelReport(for labels: [RecipeExtraction.Label]?, vocabulary: ChatAccessExport.Labels?) throws -> [String]? {
+  private static func labelFormatError(in recipe: MCPValue) -> String? {
+    guard let fields = recipe.objectValue, let rawLabels = fields["yesChef:labels"] else { return nil }
+    guard let labels = rawLabels.arrayValue else { return "`yesChef:labels` must be an array of facet/path or loose-label objects." }
+    for (index, value) in labels.enumerated() {
+      guard let label = value.objectValue else { return "`yesChef:labels` entry \(index + 1) must be an object." }
+      if let looseLabel = label["label"] {
+        guard looseLabel.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false,
+          label["facet"] == nil, label["path"] == nil
+        else { return "`yesChef:labels` entry \(index + 1) must be either a loose `label` or a facet with a `path`." }
+        continue
+      }
+      guard let facet = label["facet"]?.stringValue,
+        !facet.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      else { return "`yesChef:labels` entry \(index + 1) needs a non-empty `label` or `facet`." }
+      let path = label["path"]
+      let pathIsValid = path?.stringValue.map { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        ?? path?.arrayValue.map { !$0.isEmpty && $0.allSatisfy { $0.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false } }
+        ?? false
+      guard pathIsValid else { return "`yesChef:labels` entry \(index + 1) needs a non-empty string or string-array `path`." }
+    }
+    return nil
+  }
+
+  private static func labelReport(for labels: [RecipeExtraction.Label]?, vocabulary: ChatAccessExport.Labels?) throws -> StageRecipeLabelReport? {
     guard let labels, let vocabulary else { return nil }
     let facetNames = vocabulary.facets.map(\.name)
-    return try labels.map { label in
-      switch label {
+    var report = StageRecipeLabelReport(matched: [], new: [])
+    var seenMatched = Set<String>()
+    var seenNew = Set<String>()
+    for requested in labels {
+      let keyFacet: String?
+      let requestedFacet: String?
+      let requestedLabel: String
+      let facet: ChatAccessExport.FacetRecord?
+      let candidates: [ChatAccessExport.LabelRecord]
+      switch requested {
       case let .facet(name, path):
-        guard let facet = vocabulary.facets.first(where: { normalized($0.name) == normalized(name) }) else {
+        requestedFacet = name
+        requestedLabel = path.joined(separator: " > ")
+        facet = vocabulary.facets.first(where: { normalized($0.name) == normalized(name) })
+        if let facet {
+          keyFacet = normalized(facet.name)
+          candidates = facet.labels
+        } else if vocabulary.facets.isEmpty && vocabulary.loose.isEmpty {
+          keyFacet = normalized(name)
+          candidates = []
+        } else {
           throw StageRecipeLabelError.unknownFacet(name: name, available: facetNames)
         }
-        let pathText = path.joined(separator: " > ")
-        if facet.labels.contains(where: { normalized($0.path.joined(separator: " > ")) == normalized(pathText) }) {
-          return "matched: \(facet.name) > \(pathText)"
-        }
-        let closest = facet.labels.min { editDistance($0.path.last ?? "", path.last ?? "") < editDistance($1.path.last ?? "", path.last ?? "") }
-        return "new: \(facet.name) > \(pathText)" + (closest.map { "; closest existing: \($0.path.joined(separator: " > "))" } ?? "")
       case let .loose(name):
-        if vocabulary.loose.contains(where: { normalized($0.path.joined(separator: " > ")) == normalized(name) }) { return "matched: \(name)" }
-        let closest = vocabulary.loose.min { editDistance($0.path.last ?? "", name) < editDistance($1.path.last ?? "", name) }
-        return "new: \(name)" + (closest.map { "; closest existing: \($0.path.joined(separator: " > "))" } ?? "")
+        requestedFacet = nil
+        requestedLabel = name
+        facet = nil
+        keyFacet = "loose"
+        candidates = vocabulary.loose
       }
+
+      let normalizedLabel = normalized(requestedLabel)
+      let exact = candidates.first(where: { normalized($0.path.joined(separator: " > ")) == normalizedLabel })
+      if let exact {
+        let key = "\(keyFacet ?? "loose")|\(normalized(exact.path.joined(separator: " > ")))"
+        if seenMatched.insert(key).inserted {
+          report.matched.append(.init(facet: facet?.name, label: exact.path.joined(separator: " > ")))
+        }
+        continue
+      }
+
+      let key = "\(keyFacet ?? "loose")|\(normalizedLabel)"
+      guard seenNew.insert(key).inserted else { continue }
+      let closest = candidates.min {
+        editDistance($0.path.last ?? "", requestedLabel.components(separatedBy: " > ").last ?? "")
+          < editDistance($1.path.last ?? "", requestedLabel.components(separatedBy: " > ").last ?? "")
+      }
+      let closestName = closest.flatMap { label -> String? in
+        let target = requestedLabel.components(separatedBy: " > ").last ?? ""
+        return isNear(label.path.last ?? "", target) ? label.path.joined(separator: " > ") : nil
+      }
+      let missingParent = missingParentPath(for: requested, in: facet)
+      report.new.append(.init(
+        facet: facet?.name ?? requestedFacet,
+        label: requestedLabel,
+        did_you_mean: closestName,
+        warning: missingParent.map { "Missing parent label: \($0). Use an existing parent path or make this a root label." }
+      ))
     }
+    return report
+  }
+
+  private static func missingParentPath(for requested: RecipeExtraction.Label, in facet: ChatAccessExport.FacetRecord?) -> String? {
+    guard case let .facet(_, path) = requested, path.count > 1, let facet else { return nil }
+    let parent = Array(path.dropLast())
+    let parentName = parent.joined(separator: " > ")
+    return facet.labels.contains(where: { normalized($0.path.joined(separator: " > ")) == normalized(parentName) }) ? nil : parentName
   }
 
   private static func normalized(_ value: String) -> String {
     value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+  }
+
+  private static func isNear(_ lhs: String, _ rhs: String) -> Bool {
+    let length = min(normalized(lhs).count, normalized(rhs).count)
+    // A near match allows a likely single typo in short labels and about one edit per three characters in longer ones.
+    return editDistance(lhs, rhs) <= max(1, length / 3)
   }
 
   private static func editDistance(_ lhs: String, _ rhs: String) -> Int {
@@ -196,6 +292,11 @@ private enum StageRecipeLabelError: LocalizedError {
       "The label uses unknown category group \(name). Existing groups: \(available.joined(separator: ", "))."
     }
   }
+}
+
+private struct StageRecipeLabelFormatError: LocalizedError {
+  var errorDescription: String?
+  init(_ message: String) { errorDescription = message }
 }
 
 private enum StageReturnError: LocalizedError {

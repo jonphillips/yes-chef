@@ -349,16 +349,30 @@ final class CreateRecipeModel {
             categories: try Category.fetchAll(db)
           )
         }
+        var chatLabels = extraction.labels
+        if chatLabels == nil {
+          var standardLabels: [RecipeExtraction.Label] = []
+          if let cuisine = extraction.cuisine,
+            let facet = vocabulary.facets.first(where: { $0.name.compare("Cuisine", options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) {
+            standardLabels.append(.facet(name: facet.name, path: [cuisine]))
+          }
+          if let course = extraction.course,
+            let facet = vocabulary.facets.first(where: { $0.name.compare("Course", options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) {
+            standardLabels.append(.facet(name: facet.name, path: [course]))
+          }
+          chatLabels = standardLabels
+        }
+
         let proposal: LabelProposal
-        if let labels = extraction.labels, !labels.isEmpty {
-          proposal = LabelProposer.mapChatLabels(labels, vocabulary: vocabulary)
+        if let chatLabels, !chatLabels.isEmpty {
+          proposal = LabelProposer.mapChatLabels(chatLabels, vocabulary: vocabulary)
         } else {
           proposal = try await labelProposer(recipe: proposalRecipe, vocabulary: vocabulary)
         }
         guard labelGeneration == generation else { return }
         suggestedLabels = proposal.accepted
         acceptedSuggestedLabelIDs = Set(proposal.accepted.compactMap { suggestion in
-          if case .existingCategory = suggestion { return suggestion.id }
+          if proposal.sources[suggestion.id] == .chat, case .existingCategory = suggestion { return suggestion.id }
           return nil
         })
         if !proposal.rejected.isEmpty {

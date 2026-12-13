@@ -134,8 +134,8 @@ struct ChatAccessInboxTests {
     let namespaced = #"{"@type":"Recipe","name":"Soup","recipeIngredient":["1 cup water"],"recipeInstructions":[{"@type":"HowToStep","text":"Heat."}],"recipeCuisine":"Italian","recipeCategory":"Dinner","yesChef:labels":[{"facet":"Cuisine","path":["Mexican","Oaxacan"]},{"label":"Weeknight"}],"future:key":"ignored"}"#
     let extraction = try RecipeContractStaging.validate(namespaced)
     #expect(extraction.labels == [.facet(name: "Cuisine", path: ["Mexican", "Oaxacan"]), .loose("Weeknight")])
-    #expect(extraction.cuisine == nil)
-    #expect(extraction.course == nil)
+    #expect(extraction.cuisine == "Italian")
+    #expect(extraction.course == "Dinner")
 
     let legacy = #"{"@type":"Recipe","name":"Soup","recipeIngredient":["1 cup water"],"recipeInstructions":[{"@type":"HowToStep","text":"Heat."}],"recipeCuisine":"Italian","recipeCategory":"Dinner"}"#
     let fallback = try RecipeContractStaging.validate(legacy)

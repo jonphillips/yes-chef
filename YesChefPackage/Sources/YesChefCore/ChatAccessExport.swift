@@ -204,7 +204,9 @@ public enum ChatAccessExportBuilder {
     let instructionSteps = try InstructionStep.fetchAll(db)
     let recipeNotes = try RecipeNote.fetchAll(db)
     let recipeCategories = try RecipeCategory.fetchAll(db)
-    let categoriesByID = try Dictionary(uniqueKeysWithValues: Category.fetchAll(db).map { ($0.id, $0.name) })
+    let allFacets = try Facet.fetchAll(db)
+    let allCategories = try Category.fetchAll(db)
+    let categoriesByID = Dictionary(uniqueKeysWithValues: allCategories.map { ($0.id, $0.name) })
     let photos = try RecipePhoto.fetchAll(db)
     let sourcesByRecipeID = Dictionary(uniqueKeysWithValues: sources.map { ($0.recipeID, $0) })
     let ingredientSectionsByRecipeID = Dictionary(grouping: ingredientSections, by: \.recipeID)
@@ -213,12 +215,10 @@ public enum ChatAccessExportBuilder {
     let instructionStepsByRecipeID = Dictionary(grouping: instructionSteps, by: \.recipeID)
     let notesByRecipeID = Dictionary(grouping: recipeNotes, by: \.recipeID)
     let categoriesByRecipeID = Dictionary(grouping: recipeCategories, by: \.recipeID)
-    let facets = CategoryRepository.sortedFacets(try Facet.fetchAll(db).filter { !$0.hidden })
-    let visibleFacetIDs = Set(facets.map(\.id))
-    let visibleCategories = CategoryRepository.sortedCategories(try Category.fetchAll(db).filter {
-      !$0.hidden && ($0.facetID.map { visibleFacetIDs.contains($0) } ?? true)
-    })
-    let categoryRowsByID = Dictionary(uniqueKeysWithValues: try Category.fetchAll(db).map { ($0.id, $0) })
+    let vocabulary = LabelVocabulary(facets: allFacets, categories: allCategories)
+    let facets = vocabulary.facets
+    let visibleCategories = vocabulary.categories
+    let categoryRowsByID = Dictionary(uniqueKeysWithValues: allCategories.map { ($0.id, $0) })
     let assignmentsByCategoryID = Dictionary(grouping: recipeCategories, by: \.categoryID)
     let exportedLabels = ChatAccessExport.Labels(
       facets: facets.map { facet in
