@@ -72,6 +72,9 @@ private struct MealCalendarItemEditorDestinationModifier: ViewModifier {
           MealPlanItemEditorView(model: mealCalendarModel, context: context)
         }
       }
+      .sheet(item: gatedBinding($mealCalendarModel.destination.guestAttendance, enabled: isPresentationEnabled)) { guestModel in
+        NavigationStack { GuestSheet(model: guestModel) }
+      }
   }
 }
 

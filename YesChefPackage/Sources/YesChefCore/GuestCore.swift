@@ -266,6 +266,11 @@ public struct GuestHistoryMeal: Equatable, Sendable, Identifiable {
 public struct GuestHistory: Equatable, Sendable {
   public var upcoming: [GuestHistoryMeal]
   public var past: [GuestHistoryMeal]
+
+  public init(upcoming: [GuestHistoryMeal], past: [GuestHistoryMeal]) {
+    self.upcoming = upcoming
+    self.past = past
+  }
 }
 
 public struct GuestHistoryRequest: FetchKeyRequest {

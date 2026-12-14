@@ -5,7 +5,7 @@
 > with the dishes served that evening, whether they were calendar items or a placed menu. Two new synced tables, an
 > additive Production deploy.
 
-Status: **Proposed** — 2026-12-13. Effort: [`efforts/guests-on-the-calendar.md`](../efforts/guests-on-the-calendar.md).
+Status: **Accepted** — 2026-12-13, on the merge of its plan PR [#566](https://github.com/jonphillips/yes-chef/pull/566); built in [#568](https://github.com/jonphillips/yes-chef/pull/568) (S1, Core) and [#569](https://github.com/jonphillips/yes-chef/pull/569) (S2, UI). Effort: [`efforts/archive/guests-on-the-calendar.md`](../efforts/archive/guests-on-the-calendar.md).
 Origin: Jon, 2026-12-13: *"last night we had Beth and Tony over, and we will have them over again. And so I'd like to
 be able to quickly find the meals that we've served them in the past."* He left the choice between a guest type and a
 special note to the architect, and added that the names' spellings are easy to remember.

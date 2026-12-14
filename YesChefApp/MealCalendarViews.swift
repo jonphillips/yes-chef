@@ -37,6 +37,12 @@ struct MealCalendarWorkspaceView: View {
       }
     }
     .onAppear { handoffTransport.toastCenter = model.toastCenter }
+    .onAppear { model.onRecipeSelected = onRecipeSelected }
+    // Inside the calendar tab's NavigationStack: a navigationDestination above the stack is ignored.
+    .navigationDestination(isPresented: Binding(
+      get: { if case .guests? = model.destination { true } else { false } },
+      set: { if !$0, case .guests? = model.destination { model.destination = nil } }
+    )) { GuestsView(calendarModel: model) }
     .handoffTransportAlert(handoffTransport)
     .onChange(of: mealPlanChatContext) { _, context in
       chatModel?.updateContext(context)
@@ -268,6 +274,9 @@ private struct MealCalendarNavigationToolbar: ToolbarContent {
       } label: {
         Label("Today", systemImage: "calendar.badge.clock")
       }
+      Button { model.guestsButtonTapped() } label: {
+        Label("Guests", symbol: .guest)
+      }
       HandoffMenu(
         paste: { performHandoff(paste: true) },
         isAskActive: Binding(
@@ -288,6 +297,9 @@ private struct MealCalendarNavigationToolbar: ToolbarContent {
           model.addItemButtonTapped(kind: .note)
         } label: {
           Label("Note", symbol: MealPlanItemKind.note.symbol)
+        }
+        Button { model.editGuests(day: model.selectedDate) } label: {
+          Label("Guests…", symbol: .guest)
         }
       } label: {
         Label("Add", systemImage: "plus")
@@ -319,7 +331,7 @@ struct MealCalendarDayAgendaView: View {
   var onCookSessionRequested: ((CookSessionPresentation) -> Void)?
 
   private var occupiedMealSlots: [MealPlanItemSlot] {
-    MealPlanItemSlot.allCases.filter { !model.rows(on: model.selectedDate, mealSlot: $0).isEmpty }
+    model.occupiedMealSlots(on: model.selectedDate)
   }
 
   var body: some View {
@@ -331,7 +343,7 @@ struct MealCalendarDayAgendaView: View {
         )
       }
 
-      if model.selectedDayRows.isEmpty {
+      if model.selectedDayRows.isEmpty && occupiedMealSlots.isEmpty {
         ContentUnavailableView {
           Label("No Meals Scheduled", symbol: .plan)
         } description: {
@@ -356,6 +368,7 @@ struct MealCalendarDayAgendaView: View {
             MealPlanSlotSection(
               model: model,
               mealSlot: mealSlot,
+              day: model.selectedDate,
               rows: model.rows(on: model.selectedDate, mealSlot: mealSlot),
               onMenuSelected: onMenuSelected,
               onRecipeSelected: onRecipeSelected
@@ -760,7 +773,7 @@ private struct MealCalendarWeekDaySection: View {
       }
       .buttonStyle(.plain)
 
-      if summary.rows.isEmpty {
+      if summary.mealSlots.isEmpty {
         Text("No meals scheduled")
           .font(.subheadline)
           .foregroundStyle(.secondary)
@@ -769,6 +782,7 @@ private struct MealCalendarWeekDaySection: View {
           MealPlanSlotSection(
             model: model,
             mealSlot: mealSlot,
+            day: summary.date,
             rows: summary.rows.filter { $0.item.mealSlot == mealSlot },
             onMenuSelected: onMenuSelected,
             onRecipeSelected: onRecipeSelected
@@ -796,6 +810,7 @@ private struct MealCalendarMonthCell: View {
             .font(.callout.weight(isToday ? .bold : .medium))
             .foregroundStyle(isToday ? Color.accentColor : Color.primary)
           Spacer(minLength: 0)
+          if summary.hasGuests { Image(symbol: .guest).font(.caption2).foregroundStyle(.secondary) }
         }
 
         ForEach(summary.rows.prefix(3)) { row in
@@ -857,6 +872,7 @@ private struct MealCalendarWeekCell: View {
                 .foregroundStyle(isToday ? Color.accentColor : Color.primary)
             }
             Spacer(minLength: handoffSources == nil ? 0 : 32)
+            if summary.hasGuests { Image(symbol: .guest).font(.caption).foregroundStyle(.secondary) }
           }
 
           if summary.rows.isEmpty {
@@ -954,6 +970,7 @@ private extension CookSessionItem {
 private struct MealPlanSlotSection: View {
   let model: MealCalendarModel
   let mealSlot: MealPlanItemSlot
+  var day: Date
   let rows: [MealPlanItemRowData]
   var onMenuSelected: ((CoreMenu.ID) -> Void)?
   var onRecipeSelected: ((RecipeDetailPresentation) -> Void)?
@@ -962,6 +979,16 @@ private struct MealPlanSlotSection: View {
     VStack(alignment: .leading, spacing: 12) {
       Label(mealSlot.title, systemImage: mealSlot.systemImage)
         .font(.title3.weight(.semibold))
+
+      let guests = model.guests(on: day, mealSlot: mealSlot)
+      if !guests.isEmpty {
+        Button { model.editGuests(day: day, mealSlot: mealSlot) } label: {
+          Label("With \(guests.map(\.name).joined(separator: ", "))", symbol: .guest)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+      }
 
       VStack(spacing: 0) {
         ForEach(rows) { row in
