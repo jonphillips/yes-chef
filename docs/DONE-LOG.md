@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-14 — A make-ahead dish's groceries come on the Advance trip (`effort/make-ahead-advance-trip`)
+
+- **Result:** Multi-day menu lines go to Advance when the dish needs ingredients before the chosen Fresh day. The add sheet re-places each line when the Fresh day changes, keeps other switches, and shows Needed Day labels.
+- **Verification:** Ran against ccb0f29 (NOT pushed: no upstream branch). Passed: xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation test. Failed: none. 926 Core tests and 201 app tests passed; generic iOS build, test-target build, YesChefMCP package tests, and check-drift passed. Three known Core test issues remain.
+- **Owed:** make-ahead-advance-trip's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-13 — Ingredient parser misses fixed (`effort/ingredient-parser-misses`)
 
 - **Result:** Ingredient parsing now preserves amount-adjacent size notes and adjective commas, recognizes glued units, count nouns and vague amounts, and canonicalizes the repaired names. A post-engine data pass re-parses stored ingredient lines from originalText, while teaching exports and promotion refuse invalid keys.
