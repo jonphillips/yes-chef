@@ -7,13 +7,6 @@ import YesChefCore
 
 typealias CoreGroceryList = YesChefCore.GroceryList
 
-struct GroceryIngredientSelectionPresentation: Identifiable, Sendable {
-  let context: GroceryIngredientSelectionContext
-  let choices: [GroceryIngredientChoice]
-
-  var id: GroceryIngredientSelectionContext { context }
-}
-
 @Observable
 @MainActor
 final class GroceryLibraryModel {
@@ -378,13 +371,22 @@ final class GroceryLibraryModel {
           let recipeIDs = try GroceryMenuRecipeIDsRequest(menuID: menu.id).fetch(db)
           let choices = try GroceryIngredientChoiceRequest(recipeIDs: recipeIDs).fetch(db)
           let title = try Menu.find(menu.id).fetchOne(db)?.title ?? menu.title
+          let detail = try MenuDetailRequest(menuID: menu.id).fetch(db)
           return GroceryIngredientSelectionPresentation(
             context: GroceryIngredientSelectionContext(
               source: .menu(menu.id),
               title: title,
               subtitle: "Menu"
             ),
-            choices: choices
+            choices: choices,
+            tripPlanning: detail.map { detail in
+              GroceryMenuTripPlanning(
+                menu: detail.menu,
+                dishes: detail.itemRows.map(\.item),
+                prepSteps: detail.prepPlanSteps,
+                placement: detail.placements.count == 1 ? detail.placements.first : nil
+              )
+            }
           )
         }
         destination = .selectIngredients(presentation)
@@ -405,6 +407,7 @@ final class GroceryLibraryModel {
           let choices = try GroceryIngredientChoiceRequest(recipeIDs: recipeIDs).fetch(db)
           let currentMenu = try Menu.find(menu.id).fetchOne(db) ?? menu
           let placements = try MenuPlacement.where { $0.menuID.eq(menu.id) }.fetchAll(db)
+          let detail = try MenuDetailRequest(menuID: menu.id).fetch(db)
           let day = "Day \(dayOffset + 1)"
           let title: String
           if placements.count == 1,
@@ -422,7 +425,15 @@ final class GroceryLibraryModel {
               subtitle: currentMenu.title,
               tripListTitle: currentMenu.title
             ),
-            choices: choices
+            choices: choices,
+            tripPlanning: detail.map { detail in
+              GroceryMenuTripPlanning(
+                menu: detail.menu,
+                dishes: detail.itemRows.map(\.item),
+                prepSteps: detail.prepPlanSteps,
+                placement: detail.placements.count == 1 ? detail.placements.first : nil
+              )
+            }
           )
         }
         guard let presentation else { return }
@@ -494,8 +505,8 @@ final class GroceryLibraryModel {
     selectedIngredientLineIDs: Set<IngredientLine.ID>,
     mealRows: [MealPlanItemRowData],
     choices: [GroceryIngredientChoice],
-    tripByCanonicalName: [String: GroceryTrip]? = nil,
-    switchedCanonicalNames: Set<String> = []
+    tripByLineID: [IngredientLine.ID: GroceryTrip]? = nil,
+    switches: [String: GroceryTrip] = [:]
   ) -> Bool {
     guard !selectedIngredientLineIDs.isEmpty else {
       errorMessage = "Select at least one ingredient."
@@ -506,12 +517,11 @@ final class GroceryLibraryModel {
     do {
       let selectedListID = selectedListID
       let result = try database.write { db -> (CoreGroceryList.ID, Int, Int)? in
-        if let tripByCanonicalName {
+        if let tripByLineID {
           var lineIDsByTrip: [GroceryTrip: Set<IngredientLine.ID>] = [:]
           for choice in choices {
             guard selectedIngredientLineIDs.contains(choice.line.id) else { continue }
-            let name = ingredientFixes.canonicalName(choice.line.canonicalIngredientName)
-            let trip = name.flatMap { tripByCanonicalName[$0] } ?? .fresh
+            let trip = tripByLineID[choice.line.id] ?? .fresh
             lineIDsByTrip[trip, default: []].insert(choice.line.id)
           }
           var advanceListID: CoreGroceryList.ID?
@@ -538,9 +548,6 @@ final class GroceryLibraryModel {
               groceryListID: listID, in: db
             )
           }
-          let switches = Dictionary(uniqueKeysWithValues: switchedCanonicalNames.compactMap { name in
-            tripByCanonicalName[name].map { (name, $0) }
-          })
           try GroceryTripRepository.recordSwitches(switches, in: db, now: now)
           guard let selectedID = advanceListID ?? freshListID else { return nil }
           return (selectedID, advanceIDs.count, freshIDs.count)
@@ -559,7 +566,7 @@ final class GroceryLibraryModel {
       }
       guard let (listID, advanceCount, freshCount) = result else { return false }
       self.selectedListID = listID
-      if tripByCanonicalName != nil {
+      if tripByLineID != nil {
         let clauses = [
           advanceCount > 0 ? "\(advanceCount) to Advance list" : nil,
           freshCount > 0 ? "\(freshCount) to Fresh list" : nil,
@@ -975,65 +982,6 @@ struct GroceryDisplaySections: Equatable {
       && toBuyRows.isEmpty
       && purchasedRows.isEmpty
       && assumedInPantryRows.isEmpty
-  }
-}
-
-struct GroceryIngredientSelectionContext: Hashable, Sendable {
-  enum Source: Hashable, Sendable {
-    case recipe(Recipe.ID, ScaleContext)
-    case mealPlanRows([MealPlanItem.ID])
-    case menu(CoreMenu.ID)
-    case menuDay(CoreMenu.ID, dayOffset: Int)
-  }
-
-  var source: Source
-  var title: String
-  var subtitle: String?
-  var displayScale: Double = 1
-  var tripListTitle: String
-
-  init(
-    source: Source,
-    title: String,
-    subtitle: String?,
-    displayScale: Double = 1,
-    tripListTitle: String? = nil
-  ) {
-    self.source = source
-    self.title = title
-    self.subtitle = subtitle
-    self.displayScale = displayScale
-    self.tripListTitle = tripListTitle ?? title
-  }
-}
-
-struct GroceryAddConfirmation: Identifiable, Hashable, Sendable {
-  var sourceTitle: String
-  var sourceSubtitle: String?
-  var listTitle: String
-  var ingredientCount: Int?
-
-  var id: String {
-    [
-      sourceSubtitle,
-      sourceTitle,
-      listTitle,
-      ingredientCount.map { String($0) }
-    ]
-      .compactMap(\.self)
-      .joined(separator: "|")
-  }
-
-  var message: String {
-    if let ingredientCount {
-      return "Added \(ingredientCount.formatted()) \(ingredientNoun(for: ingredientCount)) from \"\(sourceTitle)\" to \"\(listTitle)\"."
-    } else {
-      return "Added \"\(sourceTitle)\" to \"\(listTitle)\"."
-    }
-  }
-
-  private func ingredientNoun(for count: Int) -> String {
-    count == 1 ? "ingredient" : "ingredients"
   }
 }
 

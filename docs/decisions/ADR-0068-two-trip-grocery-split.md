@@ -166,7 +166,7 @@ No schema change.
 ## Amendment 2 — A make-ahead dish's groceries come on the Advance trip (2026-12-12)
 
 Status: **Proposed** — 2026-12-12, accepted on the merge of its plan PR. Brief:
-[`make-ahead-advance-trip`](../efforts/make-ahead-advance-trip.md). Settles the first two items under "Later, not
+[`make-ahead-advance-trip`](../efforts/archive/make-ahead-advance-trip.md). Settles the first two items under "Later, not
 decided here". Decided by Jon on 2026-12-12, after the Thanksgiving 2026 shop showed it's needed.
 
 **What Thanksgiving Week 2026 showed.** The menu ran eight days from Sunday Nov 22, with dinner on Day 5, and its prep

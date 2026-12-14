@@ -6,7 +6,7 @@ Summary: When a multi-day menu is split into two trips, the add sheet asks which
 first prep work day or its own day, goes on the Advance list, even when the rest of that ingredient goes Fresh, and
 reads "Needed Day N". No schema change.
 
-Implements: [ADR-0068 Amendment 2](../decisions/ADR-0068-two-trip-grocery-split.md#amendment-2--a-make-ahead-dishs-groceries-come-on-the-advance-trip-2026-12-12)
+Implements: [ADR-0068 Amendment 2](../../decisions/ADR-0068-two-trip-grocery-split.md#amendment-2--a-make-ahead-dishs-groceries-come-on-the-advance-trip-2026-12-12)
 (G1–G3). Read it first, then D1–D3 above it. Origin: Jon, 2026-12-12, after the Thanksgiving 2026 shop.
 
 ## Where things are (architect, 2026-12-12, `origin/main` 5f74701)

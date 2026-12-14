@@ -124,7 +124,8 @@ private struct GroceryDestinationsModifier: ViewModifier {
             context: presentation.context,
             choices: presentation.choices,
             mealRows: mealCalendarModel.itemRows,
-            pantryStaples: groceryModel.pantryStapleNames
+            pantryStaples: groceryModel.pantryStapleNames,
+            tripPlanning: presentation.tripPlanning
           )
         }
       }
