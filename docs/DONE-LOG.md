@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-13 — Ingredient parser misses fixed (`effort/ingredient-parser-misses`)
+
+- **Result:** Ingredient parsing now preserves amount-adjacent size notes and adjective commas, recognizes glued units, count nouns and vague amounts, and canonicalizes the repaired names. A post-engine data pass re-parses stored ingredient lines from originalText, while teaching exports and promotion refuse invalid keys.
+- **Verification:** Ran against 8a77bd7 (pushed to origin/effort/ingredient-parser-misses). Passed: ./scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; ./scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. 922 YesChefPackage tests passed (3 known issues); 8 promote-knowledge tests passed; check-drift passed with lint clean and the app test target compiled; generic iOS build passed.
+- **Owed:** ingredient-parser-misses's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-13 — Guests on the calendar S2 UI (`effort/guests-on-the-calendar-s2`)
 
 - **Result:** Added the guest picker with removable guest chips, the guest history screen, and calendar entry points, agenda lines, and glyphs. The Guests screen pushes from the calendar navigation stack. Added app model tests for attendance saves, guest-only meals, and deletion preservation.

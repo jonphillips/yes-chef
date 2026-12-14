@@ -11,7 +11,7 @@ Thanksgiving and scheduled by him on 2026-12-12. This file is that brief restore
 all-caps lines) stays declined and its P3 (all-caps section names) stays parked, and their analysis is in this
 file's history (`git log --follow`). Related: jon-platform `persistence-and-sync.md` § "Data migrations write
 *behind* the sync engine's back" · [ADR-0030](../../decisions/ADR-0030-local-backup-and-restore.md) (backups) ·
-[ingredient-parser-misses](../ingredient-parser-misses.md), which leaves these lines alone.
+[ingredient-parser-misses](ingredient-parser-misses.md), which leaves these lines alone.
 
 ## What we know (architect, 2026-12-12, `origin/main` 5f74701, Jon's iPad backup of 2026-12-11)
 
@@ -48,7 +48,7 @@ A new data pass, "gather your ingredients", in `YesChefDataPasses` before "canon
    lines.
 3. Log the counts. The pass is idempotent: a second run finds nothing.
 
-Raise `codeVersion`. If [ingredient-parser-misses](../ingredient-parser-misses.md) has already raised it, raise it again.
+Raise `codeVersion`. If [ingredient-parser-misses](ingredient-parser-misses.md) has already raised it, raise it again.
 
 ### Tests
 
