@@ -811,6 +811,13 @@ public enum IngredientScaler {
       return "\(leadingWhitespace)\(scaledQuantity)\(suffix)"
     }
 
+    var interstitial = ""
+    let initialWhitespace = suffix.prefix(while: \.isWhitespace)
+    let afterWhitespace = suffix.dropFirst(initialWhitespace.count)
+    if afterWhitespace.first == "(", let close = afterWhitespace.firstIndex(of: ")") {
+      interstitial = String(initialWhitespace) + afterWhitespace[...close]
+      suffix = afterWhitespace[afterWhitespace.index(after: close)...]
+    }
     let whitespace = suffix.prefix(while: \.isWhitespace)
     guard !whitespace.isEmpty else { return nil }
     suffix = suffix.dropFirst(whitespace.count)
@@ -820,7 +827,7 @@ public enum IngredientScaler {
     suffix = suffix.dropFirst(unit.count)
     guard suffix.first?.isLetter != true else { return nil }
 
-    return "\(leadingWhitespace)\(scaledQuantity) \(pluralized(unit, quantity: scaledValue))\(suffix)"
+    return "\(leadingWhitespace)\(scaledQuantity)\(interstitial) \(pluralized(unit, quantity: scaledValue))\(suffix)"
   }
 
   public static func formattedQuantity(_ value: Double) -> String {

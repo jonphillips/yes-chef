@@ -1,8 +1,23 @@
 import CustomDump
+import Foundation
 import Testing
 import YesChefCore
 
 struct IngredientScalingTests {
+  @Test
+  func ingredientParserMatchesRealMissFixtures() throws {
+    let fixtureURL = try #require(Bundle.module.url(forResource: "ingredient-parser-misses", withExtension: "tsv"))
+    let rows = try String(contentsOf: fixtureURL, encoding: .utf8)
+      .split(whereSeparator: \.isNewline)
+    for row in rows {
+      let columns = row.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+      #expect(columns.count == 3)
+      let parsed = IngredientParser.parse(columns[0])
+      expectNoDifference(parsed.item ?? "", columns[1])
+      expectNoDifference(CanonicalIngredient.baseName(parsed.item ?? parsed.parsingText) ?? "", columns[2])
+    }
+  }
+
   @Test
   func ingredientParserParsesVulgarFractions() {
     let recipeID = SampleUUIDSequence.uuid(21)
@@ -146,6 +161,10 @@ struct IngredientScalingTests {
     let cases = [
       ("1 1/2-inch piece fresh ginger, peeled", "1 1/2-inch piece fresh ginger"),
       ("1 ½-inch piece ginger", "1 ½-inch piece ginger"),
+      ("½-inch piece ginger", "½-inch piece ginger"),
+      ("1- to 2-inch piece ginger", "1- to 2-inch piece ginger"),
+      ("1-2-inch piece ginger", "1-2-inch piece ginger"),
+      ("1 to 2-inch piece ginger", "1 to 2-inch piece ginger"),
       ("2 1/2-inch cubes butternut squash", "2 1/2-inch cubes butternut squash"),
     ]
 
@@ -155,6 +174,8 @@ struct IngredientScalingTests {
       #expect(parsed.quantityText == nil)
       #expect(parsed.unit == nil)
       expectNoDifference(parsed.item, item)
+      let expectedName = item.contains("squash") ? "butternut squash" : "ginger"
+      expectNoDifference(CanonicalIngredient.baseName(parsed.item ?? parsed.parsingText), expectedName)
     }
   }
 

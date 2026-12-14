@@ -247,9 +247,31 @@ public enum IngredientParser {
     let tokens = parts.ingredient.split(separator: " ").map(String.init)
     guard let first = tokens.first else { return (nil, nil, nil, nil, nil, comment, parsingText) }
 
+    let combinedComment = [comment, parts.comment].compactMap { $0 }.joined(separator: "; ")
+
+    if let vague = vagueAmount(in: parts.ingredient) {
+      let parsed = parsedQuantity(
+        quantity: vague.quantity,
+        quantityText: vague.quantityText,
+        remainingTokens: vague.remainingTokens,
+        preparation: parts.preparation
+      )
+      return (parsed.quantity, parsed.quantityText, parsed.unit, parsed.item, parsed.preparation, nonEmpty(combinedComment), parsingText)
+    }
+
+    if let glued = gluedQuantity(in: parts.ingredient) {
+      let parsed = parsedQuantity(
+        quantity: glued.quantity,
+        quantityText: glued.quantityText,
+        remainingTokens: glued.remainingTokens,
+        preparation: parts.preparation
+      )
+      return (parsed.quantity, parsed.quantityText, parsed.unit, parsed.item, parsed.preparation, nonEmpty(combinedComment), parsingText)
+    }
+
     if QuantityParser.leadingQuantity(in: parts.ingredient) != nil,
        QuantityParser.leadingIngredientAmount(in: parts.ingredient) == nil {
-      return (nil, nil, nil, nonEmpty(parts.ingredient), parts.preparation, comment, parsingText)
+      return (nil, nil, nil, nonEmpty(parts.ingredient), parts.preparation, nonEmpty(combinedComment), parsingText)
     }
 
     if let range = QuantityParser.leadingIngredientRange(in: parts.ingredient),
@@ -263,7 +285,7 @@ public enum IngredientParser {
         remainingTokens: remainingText.split(separator: " ").map(String.init),
         preparation: parts.preparation
       )
-      return (parsed.quantity, parsed.quantityText, parsed.unit, parsed.item, parsed.preparation, comment, parsingText)
+      return (parsed.quantity, parsed.quantityText, parsed.unit, parsed.item, parsed.preparation, nonEmpty(combinedComment), parsingText)
     }
 
     if tokens.count >= 2, let whole = Double(first), let fraction = QuantityParser.fractionValue(tokens[1]) {
@@ -274,7 +296,7 @@ public enum IngredientParser {
         remainingTokens: Array(tokens.dropFirst(2)),
         preparation: parts.preparation
       )
-      return (parsed.quantity, parsed.quantityText, parsed.unit, parsed.item, parsed.preparation, comment, parsingText)
+      return (parsed.quantity, parsed.quantityText, parsed.unit, parsed.item, parsed.preparation, nonEmpty(combinedComment), parsingText)
     }
 
     if let quantity = QuantityParser.mixedNumberValue(first) {
@@ -284,7 +306,7 @@ public enum IngredientParser {
         remainingTokens: Array(tokens.dropFirst()),
         preparation: parts.preparation
       )
-      return (parsed.quantity, parsed.quantityText, parsed.unit, parsed.item, parsed.preparation, comment, parsingText)
+      return (parsed.quantity, parsed.quantityText, parsed.unit, parsed.item, parsed.preparation, nonEmpty(combinedComment), parsingText)
     }
 
     if let quantity = QuantityParser.value(from: first) {
@@ -294,10 +316,10 @@ public enum IngredientParser {
         remainingTokens: Array(tokens.dropFirst()),
         preparation: parts.preparation
       )
-      return (parsed.quantity, parsed.quantityText, parsed.unit, parsed.item, parsed.preparation, comment, parsingText)
+      return (parsed.quantity, parsed.quantityText, parsed.unit, parsed.item, parsed.preparation, nonEmpty(combinedComment), parsingText)
     }
 
-    return (nil, nil, nil, nonEmpty(parts.ingredient), parts.preparation, comment, parsingText)
+    return (nil, nil, nil, nonEmpty(parts.ingredient), parts.preparation, nonEmpty(combinedComment), parsingText)
   }
 
   private static func parsedQuantity(
@@ -316,10 +338,10 @@ public enum IngredientParser {
     if isUnit(firstRemainingToken) {
       // With the primary unit consumed, a dual-unit clause ("4 lb / 1.8 kg …") carries its own unit;
       // strip connector + number + unit so the item is the ingredient noun, not "/ 1.8 kg …".
-      let itemTokens = strippingAlternateMeasurement(
+      let itemTokens = strippingSizeAndCountWords(strippingAlternateMeasurement(
         Array(tokens.dropFirst()),
         consumingUnit: true
-      )
+      ))
       return (
         quantity,
         quantityText,
@@ -333,7 +355,7 @@ public enum IngredientParser {
       quantity,
       quantityText,
       nil,
-      nonEmpty(tokens.joined(separator: " ")),
+      nonEmpty(strippingSizeAndCountWords(tokens).joined(separator: " ")),
       preparation
     )
   }
@@ -367,21 +389,112 @@ public enum IngredientParser {
 
   private static let connectors: Set<String> = ["/", "to", "or", "-", "–", "—"]
 
-  private static func ingredientParts(_ text: String) -> (ingredient: String, preparation: String?) {
-    let separators = [",", ";", "("]
-    let separatorIndex = separators
-      .compactMap { separator in text.firstIndex(of: Character(separator)) }
-      .min()
-    guard let separatorIndex else {
-      return (text.trimmingCharacters(in: .whitespacesAndNewlines), nil)
+  private static func ingredientParts(_ source: String) -> (ingredient: String, preparation: String?, comment: String?) {
+    var text = source
+    var parentheticalComment: String?
+    let amountEnd = QuantityParser.leadingQuantity(in: text)?.range.upperBound
+      ?? gluedQuantity(in: text).flatMap { _ in text.firstIndex(where: \.isWhitespace) }
+    if let amountEnd,
+       let open = text[amountEnd...].firstIndex(of: "("),
+       let close = text[ text.index(after: open)...].firstIndex(of: ")"),
+       !text[text.index(after: amountEnd)..<open].contains(","),
+       !text[text.index(after: amountEnd)..<open].contains(";") {
+      parentheticalComment = nonEmpty(String(text[text.index(after: open)..<close]))
+      text.removeSubrange(open...close)
     }
 
-    let ingredient = String(text[..<separatorIndex])
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    let preparation = String(text[text.index(after: separatorIndex)...])
-      .trimmingCharacters(in: CharacterSet(charactersIn: ")").union(.whitespacesAndNewlines))
-    return (ingredient, nonEmpty(preparation))
+    var cut: String.Index?
+    var cutCharacter: Character = ","
+    if let soaked = text.range(of: " soaked in ", options: .caseInsensitive) {
+      cut = soaked.lowerBound
+      cutCharacter = " "
+    }
+    for index in text.indices where text[index] == "," || text[index] == ";" || text[index] == "(" {
+      if let cut, cut < index { break }
+      if text[index] == ",", commaContinuesDescriptors(before: index, in: text) { continue }
+      cut = index
+      cutCharacter = text[index]
+      break
+    }
+    guard let cut else { return (text.trimmingCharacters(in: .whitespacesAndNewlines), nil, parentheticalComment) }
+    let ingredient = String(text[..<cut]).trimmingCharacters(in: .whitespacesAndNewlines)
+    let tailStart = cutCharacter == " " ? cut : text.index(after: cut)
+    let preparation = String(text[tailStart...]).trimmingCharacters(in: CharacterSet(charactersIn: ")(").union(.whitespacesAndNewlines))
+    return (ingredient, nonEmpty(preparation), parentheticalComment)
   }
+
+  private static func commaContinuesDescriptors(before comma: String.Index, in text: String) -> Bool {
+    let prefix = String(text[..<comma]).split(whereSeparator: \.isWhitespace).map(String.init)
+    let leading = QuantityParser.leadingQuantity(in: text)
+    var words = prefix
+    if let leading {
+      words = String(text[leading.range.upperBound..<comma]).split(whereSeparator: \.isWhitespace).map(String.init)
+      if let first = words.first, isUnit(first) { words.removeFirst() }
+    }
+    guard !words.isEmpty else { return false }
+    let continuation = Set(["boneless", "peeled", "ripe", "skinless", "seeded", "trimmed", "washed"])
+    return words.allSatisfy { descriptorWords.contains($0.lowercased()) || continuation.contains($0.lowercased()) }
+  }
+
+  private static let descriptorWords: Set<String> = ["boneless", "chopped", "coarsely", "cracked", "crushed", "diced", "finely", "fresh", "freshly", "grated", "ground", "large", "medium", "minced", "peeled", "ripe", "roughly", "skinless", "small", "sliced", "squeezed", "thinly", "unpeeled", "very"]
+
+  private static func gluedQuantity(in text: String) -> (quantity: Double, quantityText: String, remainingTokens: [String])? {
+    guard let token = text.split(whereSeparator: \.isWhitespace).first else { return nil }
+    let value = String(token)
+    let digits = value.prefix { $0.isNumber || $0 == "." || QuantityParser.fractionValue(String($0)) != nil }
+    guard !digits.isEmpty, digits.count < value.count,
+          let quantity = QuantityParser.value(from: String(digits)) else { return nil }
+    let unit = String(value.dropFirst(digits.count))
+    guard isUnit(unit) else { return nil }
+    let rest = text.split(whereSeparator: \.isWhitespace).dropFirst().map(String.init)
+    return (quantity, String(digits), [unit] + rest)
+  }
+
+  private static func vagueAmount(in text: String) -> (quantity: Double, quantityText: String, remainingTokens: [String])? {
+    let lower = text.lowercased()
+    for phrase in ["a big handful of ", "a handful of ", "a pinch of ", "big handful of "] where lower.hasPrefix(phrase) {
+      return (1, String(text.prefix(phrase.count).dropLast()), text.dropFirst(phrase.count).split(whereSeparator: \.isWhitespace).map(String.init))
+    }
+    if lower.hasPrefix("a few drops ") {
+      return (1, "a few drops", text.dropFirst("a few drops ".count).split(whereSeparator: \.isWhitespace).map(String.init))
+    }
+    if lower.hasPrefix("about "), let parsed = QuantityParser.leadingQuantity(in: String(text.dropFirst(6))) {
+      let remainder = String(text.dropFirst(6))
+      let after = String(remainder[parsed.range.upperBound...]).split(whereSeparator: \.isWhitespace).map(String.init)
+      return (parsed.upperBound ?? parsed.value, "About \(remainder[parsed.range])", after)
+    }
+    if lower.hasPrefix("up to "), let parsed = QuantityParser.leadingQuantity(in: String(text.dropFirst(6))) {
+      let remainder = String(text.dropFirst(6))
+      let after = String(remainder[parsed.range.upperBound...]).split(whereSeparator: \.isWhitespace).map(String.init)
+      return (parsed.upperBound ?? parsed.value, "Up to \(remainder[parsed.range])", after)
+    }
+    return nil
+  }
+
+  private static func strippingSizeAndCountWords(_ tokens: [String]) -> [String] {
+    var result = tokens
+    while result.count > 1 {
+      if result.count > 1, descriptorWords.contains(result[0].lowercased()), countNouns.contains(result[1].lowercased()) {
+        result.removeFirst(2)
+        continue
+      }
+      if countNouns.contains(result[0].lowercased()) || sizeContainers.contains(result[0].lowercased()) { result.removeFirst(); continue }
+      if isSizeToken(result[0]) { result.removeFirst(); continue }
+      if result.count > 1, isSizeToken(result[0]), sizeContainers.contains(result[1].lowercased()) {
+        result.removeFirst(2); continue
+      }
+      break
+    }
+    return result
+  }
+
+  private static func isSizeToken(_ token: String) -> Bool {
+    let lower = token.lowercased().trimmingCharacters(in: .punctuationCharacters)
+    return lower.range(of: #"^\d+(?:\.\d+)?(?:-?(?:inch|inches|ounce|ounces|oz|pound|pounds|lb|lbs|g|kg))$"#, options: .regularExpression) != nil
+  }
+
+  private static let countNouns: Set<String> = ["cloves", "ribs", "stalks", "sprigs", "heads", "ears"]
+  private static let sizeContainers: Set<String> = ["bag", "can", "chunk", "piece"]
 
   private static func isUnit(_ token: String) -> Bool {
     units.contains(normalizedUnit(token))

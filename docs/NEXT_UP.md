@@ -1,6 +1,6 @@
-# Next Up — The ingredient parser stops splitting at the first comma or parenthesis, and taught knowledge keys must be ingredient names
+# Next Up — A make-ahead dish's groceries come on the Advance trip
 
-**Slices:** effort `ingredient-parser-misses`
-**Briefs:** [docs/efforts/ingredient-parser-misses.md](efforts/ingredient-parser-misses.md)
+**Slices:** effort `make-ahead-advance-trip`
+**Briefs:** [docs/efforts/make-ahead-advance-trip.md](efforts/make-ahead-advance-trip.md)
 **Done when:** per the brief
 **Owed:** see [device-passes.md](device-passes.md)

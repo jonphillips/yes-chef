@@ -25,6 +25,7 @@ struct KitchenKnowledgeExportView: View {
           LabeledContent("Name fixes", value: "\(export.nameFixes.count)")
           LabeledContent("Store areas", value: "\(export.areas.count)")
           LabeledContent("Trip switches", value: "\(export.trips.count)")
+          LabeledContent("Skipped invalid keys", value: "\(export.skippedCount)")
           LabeledContent("Build", value: export.variant.rawValue.capitalized)
           if let fileURL = model.fileURL {
             ShareLink(item: fileURL) {

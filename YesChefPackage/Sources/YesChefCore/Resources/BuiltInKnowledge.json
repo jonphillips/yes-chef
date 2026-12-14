@@ -143,7 +143,7 @@
     "rice": "Canned & Dry",
     "rice vinegar": "Condiments & Oils",
     "rosemary sprig": "Produce",
-    "sage leave": "Produce",
+    "sage": "Produce",
     "salami": "Deli",
     "salmon": "Meat & Seafood",
     "salt": "Spices",
@@ -239,24 +239,22 @@
   ],
   "trips": {
     "date syrup": "advance",
-    "dried aleppo pepper": "advance",
+    "dried aleppo chilli flake": "advance",
     "dried arbol chile": "advance",
     "dry white wine": "advance",
-    "finely grated lemon zest": "advance",
     "full fat cream cheese": "advance",
-    "full fat greek yogurt": "advance",
     "good floral or wildflower honey": "advance",
     "good sheep's milk feta": "advance",
     "heavy cream": "advance",
     "instant yeast": "advance",
+    "lemon zest": "advance",
     "maple syrup": "advance",
     "nigella seed": "advance",
     "pecorino romano cheese": "advance",
     "pitted medjool date": "advance",
-    "plain greek yogurt": "advance",
+    "plain whole milk greek yogurt": "advance",
     "shelled pistachio": "advance",
     "thyme": "advance",
-    "thyme leave": "advance",
     "unbleached all purpose flour": "advance",
     "vegetable shortening": "advance",
     "vodka": "advance",
@@ -264,5 +262,5 @@
     "warm pita": "advance",
     "white wine vinegar": "advance"
   },
-  "version": 2
+  "version": 3
 }

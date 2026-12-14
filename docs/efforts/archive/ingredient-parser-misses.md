@@ -8,9 +8,9 @@ Export What I've Taught and `promote-knowledge` refuse keys that aren't ingredie
 
 Origin: Jon's first kitchen knowledge promotion (2026-12-12, #561). The architect dropped 28 of its entries because
 they were keyed on misparsed lines, not ingredients, and Jon asked for this effort (2026-12-12). Related:
-[ADR-0069](../decisions/ADR-0069-ingredient-name-fixes.md) (name fixes) ·
-[ADR-0070](../decisions/ADR-0070-what-you-teach-reaches-everyone.md) (promotion) ·
-[archive/kitchen-knowledge-promotion.md](archive/kitchen-knowledge-promotion.md) · the open-questions candidate
+[ADR-0069](../../decisions/ADR-0069-ingredient-name-fixes.md) (name fixes) ·
+[ADR-0070](../../decisions/ADR-0070-what-you-teach-reaches-everyone.md) (promotion) ·
+[archive/kitchen-knowledge-promotion.md](kitchen-knowledge-promotion.md) · the open-questions candidate
 "Ingredient parser splits inside a parenthetical" (2026-11-12), which this replaces · AGENTS.md Data Preservation
 Rules 2 and 6.
 
@@ -115,7 +115,7 @@ rather than narrowing the rule quietly. The fixture test below is how to tell.
 
 ## Done when
 
-- S1 and S2 merged (one PR or two), verified per [`verification.md`](../verification.md), including `YesChefTests`
+- S1 and S2 merged (one PR or two), verified per [`verification.md`](../../verification.md), including `YesChefTests`
   because the data pass changes; then closeout (ADR-0005 D16).
 - **The architect's check, after the build is installed on the iPad and an automatic backup has run:** on a copy of
   that backup, `SELECT count(*) FROM ingredientLines WHERE isHeader = 0 AND canonicalName GLOB '[0-9]*'` drops from

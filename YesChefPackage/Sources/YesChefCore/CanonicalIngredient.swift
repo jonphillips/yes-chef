@@ -21,10 +21,13 @@ public enum CanonicalIngredient {
     "large",
     "medium",
     "minced",
+    "peeled",
     "roughly",
     "small",
     "sliced",
+    "squeezed",
     "thinly",
+    "unpeeled",
     "very",
   ]
 
@@ -52,17 +55,25 @@ public enum CanonicalIngredient {
     "whole",
   ]
 
+  private static let sizeContainers: Set<String> = [
+    "bag", "bags", "can", "cans", "chunk", "chunks", "cube", "cubes", "piece", "pieces", "slice", "slices",
+  ]
+
   public static func baseName(_ text: String?) -> String? {
     guard let text else { return nil }
-    let base = baseText(text)
+    let base = strippingLeadingSizeAndContainerWords(from: strippingLeadingDimension(from: baseText(text)))
     let normalized = normalize(base)
     guard !normalized.isEmpty else { return nil }
 
+    let stripped = strippingLeadingDescriptors(from: normalized)
+    let herbLeaves: Set<String> = ["basil", "cilantro", "mint", "oregano", "parsley", "sage", "tarragon", "thyme"]
+    let words = stripped.split(separator: " ").map(String.init)
+    if words.count >= 2, ["leaf", "leave", "leaves"].contains(words.last ?? ""), herbLeaves.contains(words[words.count - 2]) {
+      return words.dropLast().joined(separator: " ")
+    }
     if let alias = aliases[normalized] {
       return alias
     }
-
-    let stripped = strippingLeadingDescriptors(from: normalized)
     if let alias = aliases[stripped] {
       return alias
     }
@@ -141,10 +152,63 @@ public enum CanonicalIngredient {
   }
 
   private static func baseText(_ text: String) -> String {
-    let separators = [",", "(", ";"]
-    return separators.reduce(text) { partial, separator in
-      partial.components(separatedBy: separator).first ?? partial
+    let beforeSemicolon = text.components(separatedBy: ";").first ?? text
+    let beforeParenthetical = beforeSemicolon.components(separatedBy: "(").first ?? beforeSemicolon
+    let commaParts = beforeParenthetical.split(separator: ",", omittingEmptySubsequences: false)
+    guard var base = commaParts.first.map(String.init) else { return beforeParenthetical }
+
+    // Keep commas inside a leading descriptor phrase; a comma after the ingredient starts a note.
+    let commaModifiers = leadingDescriptors.union(comparisonFormModifiers)
+    for part in commaParts.dropFirst() {
+      let leftWords = normalize(base).split(separator: " ").map(String.init)
+      let rightWords = normalize(String(part)).split(separator: " ").map(String.init)
+      guard !leftWords.isEmpty,
+            leftWords.allSatisfy(commaModifiers.contains),
+            let firstRightWord = rightWords.first,
+            commaModifiers.contains(firstRightWord)
+      else { break }
+      base += " " + part
     }
+    return base
+  }
+
+  private static func strippingLeadingDimension(from text: String) -> String {
+    let fraction = #"[¼½¾⅓⅔⅛⅜⅝⅞⅕⅖⅗⅘⅙⅚]"#
+    let number = #"(?:\d+(?:\.\d+)?(?:\s+\d+/\d+|\s*"# + fraction + #")?|\d+/\d+|"# + fraction + #")"#
+    let pattern = #"^\s*"# + number
+      + #"(?:\s*(?:-\s*to\s+|[-–—]\s*|to\s+)"# + number + #")?\s*-?\s*(?:inch|inches)\b\s*"#
+    guard
+      let expression = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+      let match = expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+      let range = Range(match.range, in: text)
+    else { return text }
+
+    var words = text[range.upperBound...].split(whereSeparator: \.isWhitespace).map(String.init)
+    if let first = words.first, sizeContainers.contains(first.lowercased()) {
+      words.removeFirst()
+    }
+    return words.joined(separator: " ")
+  }
+
+  private static func strippingLeadingSizeAndContainerWords(from text: String) -> String {
+    var words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+    while words.count > 1 {
+      if let first = words.first, isSizeToken(first) {
+        words.removeFirst()
+        continue
+      }
+      if let first = words.first, sizeContainers.contains(first.lowercased()) {
+        words.removeFirst()
+        continue
+      }
+      break
+    }
+    return words.joined(separator: " ")
+  }
+
+  private static func isSizeToken(_ token: String) -> Bool {
+    let lower = token.lowercased().trimmingCharacters(in: .punctuationCharacters)
+    return lower.range(of: #"^\d+(?:\.\d+)?(?:-?(?:inch|inches|ounce|ounces|oz|pound|pounds|lb|lbs|g|kg))$"#, options: .regularExpression) != nil
   }
 
   private static func normalize(_ text: String) -> String {
@@ -185,6 +249,10 @@ public enum CanonicalIngredient {
     "chilli": "chile",
     "chillies": "chile",
     "chillis": "chile",
+    "leaves": "leaf",
+    "molasses": "molasses",
+    "hummus": "hummus",
+    "couscous": "couscous",
   ]
 
   private static func lightlySingularized(_ text: String) -> String {
