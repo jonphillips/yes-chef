@@ -43,6 +43,59 @@ extension RecipeCoreTests {
     }
 
     @Test
+    func reparseAndCanonicalRefreshUseTheSameNameRules() throws {
+      @Dependency(\.defaultDatabase) var database
+      let recipeID = SampleUUIDSequence.uuid(85_001)
+      let sectionID = SampleUUIDSequence.uuid(85_002)
+      let unpeeledGinger = IngredientLine(
+        id: SampleUUIDSequence.uuid(85_003),
+        recipeID: recipeID,
+        sectionID: sectionID,
+        originalText: "1 3-OUNCE CHUNK UNPEELED FRESH GINGER",
+        quantity: 1,
+        quantityText: "1",
+        item: "UNPEELED FRESH GINGER",
+        canonicalName: "unpeeled ginger",
+        sortOrder: 0,
+        confidence: .medium
+      )
+      let chicken = IngredientLine(
+        id: SampleUUIDSequence.uuid(85_004),
+        recipeID: recipeID,
+        sectionID: sectionID,
+        originalText: "4 skinless, boneless chicken breasts",
+        quantity: 4,
+        quantityText: "4",
+        item: "skinless, boneless chicken breasts",
+        canonicalName: "chicken breast",
+        sortOrder: 1,
+        confidence: .medium
+      )
+
+      try database.write { db in
+        try Recipe.insert {
+          Recipe(id: recipeID, title: "Canonical refresh", dateCreated: .distantPast, dateModified: .distantPast)
+        }.execute(db)
+        try IngredientSection.insert { IngredientSection(id: sectionID, recipeID: recipeID, sortOrder: 0) }.execute(db)
+        for line in [unpeeledGinger, chicken] {
+          try IngredientLine.insert { line }.execute(db)
+        }
+
+        let report = try RecipeRepository.reparseIngredientLines(in: db)
+        expectNoDifference(report.updatedIngredientLineIDs, [unpeeledGinger.id, chicken.id])
+        expectNoDifference(
+          try IngredientLine.find(unpeeledGinger.id).fetchOne(db)?.canonicalName,
+          "ginger"
+        )
+        expectNoDifference(
+          try IngredientLine.find(chicken.id).fetchOne(db)?.canonicalName,
+          "skinless boneless chicken breast"
+        )
+        expectNoDifference(try GroceryCanonicalNameCache.refreshStale(in: db), 0)
+      }
+    }
+
+    @Test
     func repairsRangeAndHyphenatedSizeParseFieldsAndIsIdempotent() throws {
       @Dependency(\.defaultDatabase) var database
       let recipeID = SampleUUIDSequence.uuid(84_001)

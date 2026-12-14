@@ -1573,7 +1573,10 @@ public enum YesChefDataPasses {
       }),
       ("ingredient re-parse", { db in
         let audit = try RecipeRepository.reparseIngredientLines(in: db)
-        if audit.hasFindings { AppLog.dataIntegrity.warning("\(audit.logSummary, privacy: .public)") }
+        if audit.hasFindings {
+          AppLog.dataIntegrity.warning("\(audit.logSummary, privacy: .public)")
+          AppLog.dataIntegrity.debug("\(audit.debugLogSummary, privacy: .public)")
+        }
       }),
       ("canonical names", { db in
         let updated = try GroceryCanonicalNameCache.refreshStale(in: db)

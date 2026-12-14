@@ -11,8 +11,12 @@ public struct IngredientReparseBackfillReport: Equatable, Sendable {
   public var hasFindings: Bool { !updatedIngredientLineIDs.isEmpty }
 
   public var logSummary: String {
+    "ingredient-reparse updatedCount=\(updatedIngredientLineIDs.count)"
+  }
+
+  public var debugLogSummary: String {
     let ids = updatedIngredientLineIDs.map(\.uuidString).joined(separator: ",")
-    return "ingredient-reparse updatedCount=\(updatedIngredientLineIDs.count) updatedIDs=[\(ids)]"
+    return "ingredient-reparse updatedIDs=[\(ids)]"
   }
 }
 
@@ -24,7 +28,7 @@ extension RecipeRepository {
 
     for var line in lines where !line.isHeader {
       let parsed = IngredientParser.parse(line.originalText)
-      let canonicalName = IngredientParser.canonicalName(forItem: parsed.item, parsingText: parsed.parsingText)
+      let canonicalName = CanonicalIngredient.baseName(parsed.item ?? parsed.parsingText)
       let confidence: ParseConfidence = parsed.quantity == nil ? .low : .medium
       guard line.quantity != parsed.quantity
         || line.quantityText != parsed.quantityText

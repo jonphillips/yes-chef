@@ -14,7 +14,7 @@ struct IngredientScalingTests {
       #expect(columns.count == 3)
       let parsed = IngredientParser.parse(columns[0])
       expectNoDifference(parsed.item ?? "", columns[1])
-      expectNoDifference(IngredientParser.canonicalName(forItem: parsed.item, parsingText: parsed.parsingText) ?? "", columns[2])
+      expectNoDifference(CanonicalIngredient.baseName(parsed.item ?? parsed.parsingText) ?? "", columns[2])
     }
   }
 
@@ -175,7 +175,7 @@ struct IngredientScalingTests {
       #expect(parsed.unit == nil)
       expectNoDifference(parsed.item, item)
       let expectedName = item.contains("squash") ? "butternut squash" : "ginger"
-      expectNoDifference(IngredientParser.canonicalName(forItem: parsed.item, parsingText: parsed.parsingText), expectedName)
+      expectNoDifference(CanonicalIngredient.baseName(parsed.item ?? parsed.parsingText), expectedName)
     }
   }
 

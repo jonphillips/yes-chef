@@ -218,7 +218,7 @@ public enum IngredientParser {
           quantityText: parsed.quantityText,
           unit: parsed.unit,
           item: parsed.item,
-          canonicalName: canonicalName(forItem: parsed.item, parsingText: parsed.parsingText),
+          canonicalName: CanonicalIngredient.baseName(parsed.item ?? parsed.parsingText),
           preparation: parsed.preparation,
           comment: parsed.comment,
           isOptional: text.localizedCaseInsensitiveContains("optional"),
@@ -437,18 +437,6 @@ public enum IngredientParser {
   }
 
   private static let descriptorWords: Set<String> = ["boneless", "chopped", "coarsely", "cracked", "crushed", "diced", "finely", "fresh", "freshly", "grated", "ground", "large", "medium", "minced", "peeled", "ripe", "roughly", "skinless", "small", "sliced", "squeezed", "thinly", "unpeeled", "very"]
-
-  public static func canonicalName(forItem item: String?, parsingText: String) -> String? {
-    guard let item else { return CanonicalIngredient.baseName(parsingText) }
-    var words = item.split(whereSeparator: \.isWhitespace).map(String.init)
-    if let first = words.first, isSizeToken(first) { words.removeFirst() }
-    while let first = words.first, sizeContainers.contains(first.lowercased()) { words.removeFirst() }
-    while let first = words.first,
-          descriptorWords.contains(first.trimmingCharacters(in: .punctuationCharacters).lowercased()) {
-      words.removeFirst()
-    }
-    return CanonicalIngredient.baseName(words.joined(separator: " "))
-  }
 
   private static func gluedQuantity(in text: String) -> (quantity: Double, quantityText: String, remainingTokens: [String])? {
     guard let token = text.split(whereSeparator: \.isWhitespace).first else { return nil }
