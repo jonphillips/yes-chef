@@ -56,6 +56,7 @@ private struct SyncStatusDot: View {
     case .syncing, .downloading: .blue
     case .needsAttention: .orange
     case .upToDate: .green
+    case .checkFailed: .orange
     case .error: .red
     }
   }
@@ -447,6 +448,7 @@ struct SyncStatusDetailView: View {
         missingFromICloud > 0 ? "\(missingFromICloud) missing from iCloud" : nil,
       ].compactMap(\.self).joined(separator: " · ")
     case let .error(message): message
+    case let .checkFailed(message): message
     case .upToDate: "Check iCloud for missing rows or leftover deletes"
     case .disabled: nil
     }
@@ -470,6 +472,8 @@ struct SyncStatusDetailView: View {
       "Your recipes are synced across your devices over iCloud. Use Check iCloud to look for records iCloud is missing or deletes that did not reach it."
     case .error:
       "Sync hit an error. Try again — if it persists, check your iCloud account and network."
+    case .checkFailed:
+      "The app couldn’t check sync health. Sync may still be running; try the check again."
     }
   }
 
