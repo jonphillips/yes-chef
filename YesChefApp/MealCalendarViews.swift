@@ -38,6 +38,11 @@ struct MealCalendarWorkspaceView: View {
     }
     .onAppear { handoffTransport.toastCenter = model.toastCenter }
     .onAppear { model.onRecipeSelected = onRecipeSelected }
+    // Inside the calendar tab's NavigationStack: a navigationDestination above the stack is ignored.
+    .navigationDestination(isPresented: Binding(
+      get: { if case .guests? = model.destination { true } else { false } },
+      set: { if !$0, case .guests? = model.destination { model.destination = nil } }
+    )) { GuestsView(calendarModel: model) }
     .handoffTransportAlert(handoffTransport)
     .onChange(of: mealPlanChatContext) { _, context in
       chatModel?.updateContext(context)

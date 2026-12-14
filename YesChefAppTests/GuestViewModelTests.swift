@@ -78,4 +78,75 @@ struct GuestViewModelTests {
       #expect(try await database.read { db in try MealPlanItem.find(itemID).fetchOne(db) != nil })
     }
   }
+
+  @Test
+  func guestSheetDefaultsToTheDaysOnlyOccupiedSlotElseDinner() async throws {
+    let now = Date(timeIntervalSinceReferenceDate: 900_680_000)
+    let day = Calendar.current.startOfDay(for: now)
+    let nextDay = Calendar.current.date(byAdding: .day, value: 1, to: day)!
+
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = now
+      $0.uuid = .incrementing
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      try await database.write { db in
+        _ = try MealCalendarRepository.addNoteItem(
+          title: "Picnic", notes: nil, on: day, mealSlot: .lunch,
+          in: db, now: now, uuid: { SampleUUIDSequence.uuid(91_301) }
+        )
+      }
+      let calendar = MealCalendarModel(selectedDate: day)
+      await calendar.reloadAfterExternalChange()
+
+      calendar.editGuests(day: day)
+      #expect(calendar.destination?.guestAttendance?.mealSlot == .lunch)
+      calendar.editGuests(day: day, mealSlot: .breakfast)
+      #expect(calendar.destination?.guestAttendance?.mealSlot == .breakfast)
+      calendar.editGuests(day: nextDay)
+      #expect(calendar.destination?.guestAttendance?.mealSlot == .dinner)
+    }
+  }
+
+  @Test
+  func guestPageWritesOnlyEditedFieldsAndExplainsRenameErrors() async throws {
+    let now = Date(timeIntervalSinceReferenceDate: 900_690_000)
+    let earlier = now.addingTimeInterval(-86_400)
+    let tonyID = SampleUUIDSequence.uuid(91_401)
+
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = now
+      $0.uuid = .incrementing
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      try await database.write { db in
+        try Guest.insert {
+          Guest(id: tonyID, name: "Tony", notes: "No shellfish", dateCreated: earlier, dateModified: earlier)
+        }.execute(db)
+      }
+
+      let detail = GuestDetailModel(guestID: tonyID, today: now)
+      detail.leave()  // Before the first load the fields are blank; leaving must not write them.
+      await detail.load()
+      detail.leave()  // Loaded and unchanged: still no write.
+      var tony = try await database.read { db in try Guest.find(tonyID).fetchOne(db) }
+      #expect(tony?.notes == "No shellfish")
+      #expect(tony?.dateModified == earlier)
+
+      detail.name = "  "
+      detail.saveName()
+      #expect(detail.errorMessage == "A guest needs a name.")
+
+      detail.name = "Anthony"
+      detail.notes = "Brings wine"
+      detail.leave()
+      tony = try await database.read { db in try Guest.find(tonyID).fetchOne(db) }
+      #expect(detail.errorMessage == nil)
+      #expect(tony?.name == "Anthony")
+      #expect(tony?.notes == "Brings wine")
+      #expect(tony?.dateModified == now)
+    }
+  }
 }

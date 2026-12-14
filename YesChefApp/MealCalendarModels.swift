@@ -10,6 +10,7 @@ import YesChefCore
 @MainActor
 final class MealCalendarModel {
   @CasePathable
+  @dynamicMemberLookup
   enum Destination {
     case itemEditor(MealPlanItemDraftContext)
     case deleteItem(MealPlanItem.ID)
@@ -176,8 +177,12 @@ final class MealCalendarModel {
     selectedDate = startOfDay(now)
   }
 
+  /// Opens the guest sheet on a meal: the one given, else the day's only occupied slot, else Dinner (ADR-0072 D4).
   func editGuests(day: Date, mealSlot: MealPlanItemSlot? = nil) {
-    destination = .guestAttendance(GuestSheetModel(day: startOfDay(day), mealSlot: mealSlot))
+    let day = startOfDay(day)
+    let occupied = occupiedMealSlots(on: day)
+    let slot = mealSlot ?? (occupied.count == 1 ? occupied[0] : .dinner)
+    destination = .guestAttendance(GuestSheetModel(day: day, mealSlot: slot))
   }
 
   func guestsButtonTapped() { destination = .guests }

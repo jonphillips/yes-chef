@@ -12,10 +12,8 @@ final class GuestSheetModel: Identifiable {
   @ObservationIgnored @Dependency(\.uuid) private var uuid
   @ObservationIgnored @Fetch(GuestListRequest(), animation: .default) private var guests: [GuestListRow] = []
   @ObservationIgnored @Fetch(MealGuestsRequest(), animation: .default) private var meals: [MealGuestsRow] = []
-  @ObservationIgnored @Fetch(MealCalendarRequest(), animation: .default) private var items: [MealPlanItemRowData] = []
 
   let day: Date
-  private let requestedMealSlot: MealPlanItemSlot?
   let id = UUID()
   var mealSlot: MealPlanItemSlot
   var search = ""
@@ -23,13 +21,13 @@ final class GuestSheetModel: Identifiable {
   var errorMessage: String?
   var isDismissed = false
 
-  init(day: Date, mealSlot: MealPlanItemSlot? = nil) {
-    let normalizedDay = Calendar.current.startOfDay(for: day)
-    self.day = normalizedDay
-    self.requestedMealSlot = mealSlot
-    self.mealSlot = mealSlot ?? .dinner
+  init(day: Date, mealSlot: MealPlanItemSlot = .dinner) {
+    self.day = Calendar.current.startOfDay(for: day)
+    self.mealSlot = mealSlot
     self.selectedGuestIDs = []
   }
+
+  var trimmedSearch: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   var matchingGuests: [GuestListRow] {
     let query = GuestRepository.normalizedName(search)
@@ -47,23 +45,13 @@ final class GuestSheetModel: Identifiable {
 
   func selectMeal(_ slot: MealPlanItemSlot) {
     mealSlot = slot
-    selectedGuestIDs = Set(meals.first { $0.day == day && $0.mealSlot == slot }?.guests.map(\.id) ?? [])
+    let meal = meals.first { Calendar.current.isDate($0.day, inSameDayAs: day) && $0.mealSlot == slot }
+    selectedGuestIDs = Set(meal?.guests.map(\.id) ?? [])
   }
 
   func load() async {
     try? await $guests.load()
     try? await $meals.load()
-    try? await $items.load()
-    if requestedMealSlot == nil {
-      let occupied = MealPlanItemSlot.allCases.filter { slot in
-        if items.contains(where: { Calendar.current.isDate($0.item.scheduledDate, inSameDayAs: day) && $0.item.mealSlot == slot }) {
-          return true
-        }
-        guard let meal = meals.first(where: { Calendar.current.isDate($0.day, inSameDayAs: day) && $0.mealSlot == slot }) else { return false }
-        return !meal.guests.isEmpty
-      }
-      if occupied.count == 1 { mealSlot = occupied[0] }
-    }
     selectMeal(mealSlot)
   }
 
@@ -122,8 +110,8 @@ struct GuestSheet: View {
       Section("Guests") {
         StackedTextField(title: "Search guests", text: $model.search, prompt: "Name")
           .textInputAutocapitalization(.words)
-        if !model.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !model.exactGuestExists {
-          Button { model.addTypedGuest() } label: { Label("Add \(model.search.trimmingCharacters(in: .whitespacesAndNewlines)) as a guest", systemImage: "plus") }
+        if !model.trimmedSearch.isEmpty && !model.exactGuestExists {
+          Button { model.addTypedGuest() } label: { Label("Add \u{201C}\(model.trimmedSearch)\u{201D} as a guest", systemImage: "plus") }
         }
         ForEach(model.matchingGuests) { row in
           Button { model.toggle(row.id) } label: {
@@ -146,7 +134,6 @@ struct GuestSheet: View {
 }
 
 struct GuestsView: View {
-  @Environment(\.dismiss) private var dismiss
   @Dependency(\.date.now) private var now
   let calendarModel: MealCalendarModel
   @State private var search = ""
@@ -164,14 +151,13 @@ struct GuestsView: View {
       } label: {
         HStack(spacing: 6) {
           Text(row.guest.name)
-          Text("· \(row.mealCount) meals · \(row.mostRecentPastMealDay?.formatted(.dateTime.month(.abbreviated).day()) ?? "No visits")")
+          Text("· ^[\(row.mealCount) meal](inflect: true) · \(row.mostRecentPastMealDay?.formatted(.dateTime.month(.abbreviated).day()) ?? "No visits")")
             .foregroundStyle(.secondary)
         }
       }
     }
     .searchable(text: $search, prompt: "Find a guest")
     .navigationTitle("Guests")
-    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
   }
 }
 
@@ -188,6 +174,9 @@ final class GuestDetailModel {
   var notes: String
   var errorMessage: String?
   var isDeleted = false
+  /// The stored name and notes as last loaded or saved; nothing is written before the first load
+  /// or when the field still matches, so a visit doesn't touch `dateModified` (and sync).
+  private var saved: (name: String, notes: String)?
 
   init(guestID: Guest.ID, today: Date) {
     self.guestID = guestID
@@ -207,21 +196,53 @@ final class GuestDetailModel {
   func load() async {
     try? await $guests.load()
     try? await $history.load()
-    if let guest { name = guest.name; notes = guest.notes ?? "" }
+    guard let guest else { return }
+    name = guest.name
+    notes = guest.notes ?? ""
+    saved = (guest.name, notes)
   }
 
   func saveName() {
-    do { try database.write { try GuestRepository.rename(guestID, to: name, in: $0, now: now) }; errorMessage = nil }
-    catch { errorMessage = "A guest with that name already exists." }
+    guard let saved, !isDeleted else { return }
+    let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard trimmedName != saved.name else { errorMessage = nil; return }
+    do {
+      try database.write { try GuestRepository.rename(guestID, to: trimmedName, in: $0, now: now) }
+      self.saved?.name = trimmedName
+      errorMessage = nil
+    } catch GuestRepositoryError.emptyName {
+      errorMessage = "A guest needs a name."
+    } catch GuestRepositoryError.duplicateName {
+      errorMessage = "A guest with that name already exists."
+    } catch {
+      errorMessage = String(describing: error)
+    }
   }
 
   func saveNotes() {
-    try? database.write { try GuestRepository.updateNotes(guestID, notes: notes.isEmpty ? nil : notes, in: $0, now: now) }
+    guard let saved, !isDeleted, notes != saved.notes else { return }
+    do {
+      let stored = notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : notes
+      try database.write { try GuestRepository.updateNotes(guestID, notes: stored, in: $0, now: now) }
+      self.saved?.notes = notes
+    } catch {
+      errorMessage = String(describing: error)
+    }
+  }
+
+  /// Leaving the page saves an edited name and notes, as Done would.
+  func leave() {
+    saveName()
+    saveNotes()
   }
 
   func delete() {
-    try? database.write { try GuestRepository.delete(guestID, in: $0, now: now) }
-    isDeleted = true
+    do {
+      try database.write { try GuestRepository.delete(guestID, in: $0, now: now) }
+      isDeleted = true
+    } catch {
+      errorMessage = String(describing: error)
+    }
   }
 }
 
@@ -243,8 +264,12 @@ private struct GuestDetailView: View {
         if let error = model.errorMessage { Text(error).foregroundStyle(.red) }
         StackedTextEditor(title: "Notes", text: $model.notes, minHeight: 90)
       }
-      Section("Upcoming") { ForEach(model.upcoming) { GuestHistoryRow(meal: $0, calendarModel: calendarModel) } }
-      Section("Past") { ForEach(model.past) { GuestHistoryRow(meal: $0, calendarModel: calendarModel) } }
+      if !model.upcoming.isEmpty {
+        Section("Upcoming") { ForEach(model.upcoming) { GuestHistoryRow(meal: $0, calendarModel: calendarModel) } }
+      }
+      if !model.past.isEmpty {
+        Section("Past") { ForEach(model.past) { GuestHistoryRow(meal: $0, calendarModel: calendarModel) } }
+      }
     }
     .navigationTitle(model.guest?.name ?? "Guest")
     .toolbar {
@@ -255,10 +280,10 @@ private struct GuestDetailView: View {
     .confirmationDialog("Delete guest?", isPresented: $confirmingDelete, titleVisibility: .visible) {
       Button("Delete Guest", role: .destructive) { model.delete() }
     } message: {
-      Text("Removes \(model.guest?.name ?? "this guest") from \(model.past.count + model.upcoming.count) meals. The dishes stay on the calendar.")
+      Text("Removes \(model.guest?.name ?? "this guest") from ^[\(model.past.count + model.upcoming.count) meal](inflect: true). The dishes stay on the calendar.")
     }
     .task { await model.load() }
-    .onDisappear { model.saveNotes() }
+    .onDisappear { model.leave() }
     .onChange(of: model.isDeleted) { _, deleted in if deleted { dismiss() } }
   }
 }
@@ -270,14 +295,13 @@ private struct GuestHistoryRow: View {
     VStack(alignment: .leading, spacing: 5) {
       Text("\(meal.day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) · \(meal.mealSlot.title)\(meal.otherGuestNames.isEmpty ? "" : " · with \(meal.otherGuestNames.formatted())")")
       ForEach(meal.rows) { row in
-        if row.isFromMenu {
-          Text(row.menu?.title ?? row.displayTitle).font(.subheadline).foregroundStyle(.secondary).padding(.leading, 8)
-        } else if row.recipe?.id != nil {
+        let title = row.menu.map { "\(row.displayTitle) · \($0.title)" } ?? row.displayTitle
+        if row.recipe != nil {
           Button { calendarModel.openGuestHistoryRecipe(row) } label: {
-            Text(row.displayTitle).font(.subheadline).foregroundStyle(.secondary).padding(.leading, 8)
+            Text(title).font(.subheadline).foregroundStyle(.secondary).padding(.leading, 8)
           }.buttonStyle(.plain)
         } else {
-          Text(row.displayTitle).font(.subheadline).foregroundStyle(.secondary).padding(.leading, 8)
+          Text(title).font(.subheadline).foregroundStyle(.secondary).padding(.leading, 8)
         }
       }
     }
