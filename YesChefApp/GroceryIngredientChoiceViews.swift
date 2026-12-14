@@ -10,9 +10,9 @@ struct GroceryIngredientChoiceSection: View {
   @Binding var selectedIngredientLineIDs: Set<IngredientLine.ID>
   var showsRecipeTitle: Bool
   var scale: Double
-  var tripByCanonicalName: [String: GroceryTrip]? = nil
-  var switchTrip: ((String) -> Void)? = nil
-  var fixedName: (String) -> String? = { $0 }
+  var tripByLineID: [IngredientLine.ID: GroceryTrip]? = nil
+  var neededDayLabelsByLineID: [IngredientLine.ID: String]? = nil
+  var switchTrip: ((IngredientLine.ID) -> Void)? = nil
 
   init(
     title: String,
@@ -20,18 +20,18 @@ struct GroceryIngredientChoiceSection: View {
     selectedIngredientLineIDs: Binding<Set<IngredientLine.ID>>,
     showsRecipeTitle: Bool,
     scale: Double,
-    tripByCanonicalName: [String: GroceryTrip]? = nil,
-    switchTrip: ((String) -> Void)? = nil,
-    fixedName: @escaping (String) -> String? = { $0 }
+    tripByLineID: [IngredientLine.ID: GroceryTrip]? = nil,
+    neededDayLabelsByLineID: [IngredientLine.ID: String]? = nil,
+    switchTrip: ((IngredientLine.ID) -> Void)? = nil
   ) {
     self.title = title
     self.choices = choices
     self._selectedIngredientLineIDs = selectedIngredientLineIDs
     self.showsRecipeTitle = showsRecipeTitle
     self.scale = scale
-    self.tripByCanonicalName = tripByCanonicalName
+    self.tripByLineID = tripByLineID
+    self.neededDayLabelsByLineID = neededDayLabelsByLineID
     self.switchTrip = switchTrip
-    self.fixedName = fixedName
   }
 
   var body: some View {
@@ -50,20 +50,24 @@ struct GroceryIngredientChoiceSection: View {
           }
           .buttonStyle(.plain)
           Spacer(minLength: 8)
-          if let name = choice.line.canonicalIngredientName.flatMap(fixedName),
-             let trip = tripByCanonicalName?[name],
+          if let trip = tripByLineID?[choice.line.id],
              let switchTrip {
             Button {
-              switchTrip(name)
+              switchTrip(choice.line.id)
             } label: {
-              Text(trip.title)
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(.quaternary, in: Capsule())
+              HStack(spacing: 6) {
+                if let neededDay = neededDayLabelsByLineID?[choice.line.id] {
+                  Text(neededDay).foregroundStyle(.secondary)
+                }
+                Text(trip.title)
+                  .font(.caption.weight(.semibold))
+                  .padding(.horizontal, 8)
+                  .padding(.vertical, 4)
+                  .background(.quaternary, in: Capsule())
+              }
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel("Move \(name) to \(trip.other.title)")
+            .accessibilityLabel("Move ingredient to \(trip.other.title)")
           }
         }
       }

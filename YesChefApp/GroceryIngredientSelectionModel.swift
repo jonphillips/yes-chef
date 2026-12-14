@@ -1,0 +1,131 @@
+import Foundation
+import Observation
+import YesChefCore
+
+@Observable
+@MainActor
+final class GroceryIngredientSelectionModel {
+  private struct LineInfo {
+    var canonicalName: String?
+    var neededByDayOffset: Int?
+  }
+
+  let supportsFreshDay: Bool
+  let freshDayOptions: [Int]
+  private let menuPlacement: MenuPlacement?
+  private let linesByID: [IngredientLine.ID: LineInfo]
+  private let lineIDsByName: [String: [IngredientLine.ID]]
+  private let defaultFreshDayOffset: Int
+
+  var isSplitIntoTrips = false
+  var didLoadTrips = false
+  var freshDayOffset: Int {
+    didSet { updatePlacements() }
+  }
+  private(set) var placementsByLineID: [IngredientLine.ID: GroceryTripLinePlacement] = [:]
+  private(set) var switchedTripsByCanonicalName: [String: GroceryTrip] = [:]
+  private var loadedTripsByCanonicalName: [String: GroceryTrip] = [:]
+  private var temporaryLineTrips: [IngredientLine.ID: GroceryTrip] = [:]
+
+  init(
+    choices: [GroceryIngredientChoice],
+    fixes: IngredientNameFixes,
+    planning: GroceryMenuTripPlanning?
+  ) {
+    let neededByRecipeID = planning.map {
+      GroceryTripPlanning.neededByDayOffsets(menu: $0.menu, dishes: $0.dishes, prepSteps: $0.prepSteps)
+    } ?? [:]
+    let lines = choices.reduce(into: [IngredientLine.ID: LineInfo]()) { result, choice in
+      result[choice.line.id] = LineInfo(
+        canonicalName: fixes.canonicalName(choice.line.canonicalIngredientName),
+        neededByDayOffset: neededByRecipeID[choice.recipe.id]
+      )
+    }
+    linesByID = lines
+    var idsByName: [String: [IngredientLine.ID]] = [:]
+    for (id, info) in lines {
+      guard let name = info.canonicalName else { continue }
+      idsByName[name, default: []].append(id)
+    }
+    lineIDsByName = idsByName
+    supportsFreshDay = planning.map { $0.menu.dayCount > 1 } ?? false
+    freshDayOptions = planning.map { Array(0..<$0.menu.dayCount) } ?? [0]
+    menuPlacement = planning?.placement
+    defaultFreshDayOffset = planning.flatMap {
+      GroceryTripPlanning.defaultFreshDayOffset(menu: $0.menu, dishes: $0.dishes)
+    } ?? 0
+    freshDayOffset = defaultFreshDayOffset
+  }
+
+  func loadTrips(_ trips: [String: GroceryTrip]) {
+    loadedTripsByCanonicalName = trips
+    didLoadTrips = true
+    updatePlacements()
+  }
+
+  func trip(for lineID: IngredientLine.ID) -> GroceryTrip? {
+    temporaryLineTrips[lineID] ?? placementsByLineID[lineID]?.trip
+  }
+
+  var tripByLineID: [IngredientLine.ID: GroceryTrip] {
+    Dictionary(uniqueKeysWithValues: placementsByLineID.keys.compactMap { lineID in
+      trip(for: lineID).map { (lineID, $0) }
+    })
+  }
+
+  func neededDayLabel(for lineID: IngredientLine.ID) -> String? {
+    guard let dayOffset = placementsByLineID[lineID]?.neededByDayOffset else { return nil }
+    return "Needed Day \(dayOffset + 1)"
+  }
+
+  func freshDayTitle(_ dayOffset: Int) -> String {
+    let day = "Day \(dayOffset + 1)"
+    guard let placement = menuPlacement,
+          let date = MenuPlacementDay.date(for: dayOffset, from: placement)
+    else { return day }
+    return "\(day) · \(date.formatted(.dateTime.weekday(.abbreviated))) \(date.formatted(.dateTime.month(.abbreviated).day()))"
+  }
+
+  func switchTrip(for lineID: IngredientLine.ID) {
+    guard let currentTrip = trip(for: lineID), let info = linesByID[lineID] else { return }
+    let nextTrip = currentTrip.other
+    if placementsByLineID[lineID]?.wasPlacedByDay == true {
+      temporaryLineTrips[lineID] = nextTrip
+      return
+    }
+    guard let name = info.canonicalName else {
+      temporaryLineTrips[lineID] = nextTrip
+      return
+    }
+    switchedTripsByCanonicalName[name] = nextTrip
+    for matchingLineID in lineIDsByName[name, default: []]
+      where placementsByLineID[matchingLineID]?.wasPlacedByDay != true {
+      temporaryLineTrips[matchingLineID] = nil
+      if var placement = placementsByLineID[matchingLineID] {
+        placement.trip = nextTrip
+        placementsByLineID[matchingLineID] = placement
+      }
+    }
+  }
+
+  private func updatePlacements() {
+    let lineInputs = linesByID.map { id, info in
+      GroceryTripLine(id: id, canonicalName: info.canonicalName, neededByDayOffset: info.neededByDayOffset)
+    }
+    var trips = loadedTripsByCanonicalName
+    for (name, trip) in switchedTripsByCanonicalName { trips[name] = trip }
+    let updated = GroceryTripPlanning.placements(
+      for: lineInputs,
+      freshDayOffset: freshDayOffset,
+      tripsByCanonicalName: trips
+    )
+    var merged = updated
+    for (lineID, trip) in temporaryLineTrips {
+      if var placement = updated[lineID] {
+        placement.trip = trip
+        merged[lineID] = placement
+      }
+    }
+    placementsByLineID = merged
+  }
+}
