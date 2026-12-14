@@ -68,6 +68,7 @@ let package = Package(
       resources: [
         .copy("Fixtures/find-referral-v1.json"),
         .copy("Fixtures/find-verdict-v1.json"),
+        .copy("Fixtures/ingredient-parser-misses.tsv"),
       ]
     ),
   ]

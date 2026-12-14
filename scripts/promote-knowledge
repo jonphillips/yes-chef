@@ -24,6 +24,18 @@ def normalize(value):
     return " ".join(value.replace("-", " ").split())
 
 
+def validate_ingredient_key(kind, key):
+    normalized = normalize(key)
+    first = normalized[:1]
+    fractions = "¼½¾⅓⅔⅛⅜⅝⅞⅕⅖⅗⅘⅙⅚"
+    if first.isdigit() or first in fractions:
+        raise ValueError(f"refusing {kind} entry '{key}': key starts with a number or fraction")
+    if kind in ("aliases", "areas", "trips"):
+        lowered = f" {normalized} "
+        if any(part in lowered for part in (" for ", " plus ", " from ")) or ")" in normalized:
+            raise ValueError(f"refusing {kind} entry '{key}': key contains a clause")
+
+
 def validate_aliases(aliases):
     """Refuse what BuiltInKnowledge.validate() rejects: an alias whose value is another alias's key."""
     resolved = {normalize(key): normalize(value) for key, value in aliases.items()}
@@ -71,6 +83,7 @@ def main():
         }
         for kind, rows in entries.items():
             for key, value in rows:
+                validate_ingredient_key(kind, key)
                 normalized_key = normalize(key)
                 previous = incoming[kind].get(normalized_key)
                 if previous and previous[2] != value:

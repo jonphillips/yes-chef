@@ -1,8 +1,23 @@
 import CustomDump
+import Foundation
 import Testing
 import YesChefCore
 
 struct IngredientScalingTests {
+  @Test
+  func ingredientParserMatchesRealMissFixtures() throws {
+    let fixtureURL = try #require(Bundle.module.url(forResource: "ingredient-parser-misses", withExtension: "tsv"))
+    let rows = try String(contentsOf: fixtureURL, encoding: .utf8)
+      .split(whereSeparator: \.isNewline)
+    for row in rows {
+      let columns = row.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+      #expect(columns.count == 3)
+      let parsed = IngredientParser.parse(columns[0])
+      expectNoDifference(parsed.item ?? "", columns[1])
+      expectNoDifference(IngredientParser.canonicalName(forItem: parsed.item, parsingText: parsed.parsingText) ?? "", columns[2])
+    }
+  }
+
   @Test
   func ingredientParserParsesVulgarFractions() {
     let recipeID = SampleUUIDSequence.uuid(21)

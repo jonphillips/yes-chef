@@ -64,6 +64,12 @@ extension RecipeCoreTests {
         try IngredientNameFix.insert {
           IngredientNameFix(id: UUID(), fromName: "mint", toName: "herb", dateModified: now)
         }.execute(db)
+        try IngredientNameFix.insert {
+          IngredientNameFix(id: UUID(), fromName: "mint leaves", toName: "herb", dateModified: now)
+        }.execute(db)
+        try IngredientNameFix.insert {
+          IngredientNameFix(id: UUID(), fromName: "1 tablespoon", toName: "butter", dateModified: now)
+        }.execute(db)
         try GroceryAreaAssignment.insert {
           GroceryAreaAssignment(id: UUID(), canonicalName: "mint", area: "Produce", source: .user, dateModified: now)
         }.execute(db)
@@ -74,19 +80,26 @@ extension RecipeCoreTests {
           )
         }.execute(db)
         try GroceryAreaAssignment.insert {
+          GroceryAreaAssignment(id: UUID(), canonicalName: "6 tablespoon", area: "Dairy", source: .user, dateModified: now)
+        }.execute(db)
+        try GroceryAreaAssignment.insert {
           GroceryAreaAssignment(id: UUID(), canonicalName: "guess", area: "Deli", source: .model, dateModified: now)
         }.execute(db)
         try GroceryTripAssignment.insert {
           GroceryTripAssignment(id: UUID(), canonicalName: "mint", trip: .fresh, dateModified: now)
+        }.execute(db)
+        try GroceryTripAssignment.insert {
+          GroceryTripAssignment(id: UUID(), canonicalName: "1 ounce", trip: .fresh, dateModified: now)
         }.execute(db)
         try PantryItem.insert {
           PantryItem(id: UUID(), title: "butter", sortOrder: 0, dateCreated: now, dateModified: now)
         }.execute(db)
 
         let export = try KitchenKnowledgeExport.build(in: db, exportedAt: now, variant: .dev)
-        #expect(export.nameFixes.count == 1)
+        #expect(export.nameFixes.map(\.from) == ["mint"])
         #expect(export.areas.map(\.name).sorted() == ["mint", "sumac"])
         #expect(export.trips.count == 1)
+        #expect(export.skippedCount == 4)
         #expect(export.variant == .dev)
         let data = try export.encoded()
         let json = String(decoding: data, as: UTF8.self)

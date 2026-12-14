@@ -58,11 +58,15 @@ public enum CanonicalIngredient {
     let normalized = normalize(base)
     guard !normalized.isEmpty else { return nil }
 
+    let stripped = strippingLeadingDescriptors(from: normalized)
+    let herbLeaves: Set<String> = ["basil", "cilantro", "mint", "oregano", "parsley", "sage", "tarragon", "thyme"]
+    let words = stripped.split(separator: " ").map(String.init)
+    if words.count >= 2, ["leaf", "leave", "leaves"].contains(words.last ?? ""), herbLeaves.contains(words[words.count - 2]) {
+      return words.dropLast().joined(separator: " ")
+    }
     if let alias = aliases[normalized] {
       return alias
     }
-
-    let stripped = strippingLeadingDescriptors(from: normalized)
     if let alias = aliases[stripped] {
       return alias
     }
@@ -185,6 +189,10 @@ public enum CanonicalIngredient {
     "chilli": "chile",
     "chillies": "chile",
     "chillis": "chile",
+    "leaves": "leaf",
+    "molasses": "molasses",
+    "hummus": "hummus",
+    "couscous": "couscous",
   ]
 
   private static func lightlySingularized(_ text: String) -> String {

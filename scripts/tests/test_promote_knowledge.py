@@ -120,6 +120,25 @@ class PromoteKnowledgeTests(unittest.TestCase):
         self.assertEqual(self.knowledge_path.read_text(), before_knowledge)
         self.assertEqual(path.read_text(), before_export)
 
+    def test_refuses_non_ingredient_keys_with_the_entry_named(self):
+        cases = [
+            ("aliases", {"fixes": [{"from": "1 tablespoon", "to": "butter"}]}),
+            ("areas", {"areas": [{"name": "salt plus pepper", "area": "Spices", "source": "user"}]}),
+            ("trips", {"trips": [{"name": "oil from fish", "trip": "fresh"}]}),
+            ("aliases", {"fixes": [{"from": "½ cup", "to": "cream"}]}),
+        ]
+        for kind, entries in cases:
+            with self.subTest(kind=kind, entries=entries):
+                export = self.export("bad.json", "2026-11-12T10:00:00Z", **entries)
+                before = self.knowledge_path.read_text()
+                with self.assertRaisesRegex(ValueError, "refusing .* entry") as error:
+                    self.run_script(export)
+                key = entries.get("fixes", entries.get("areas", entries.get("trips")))[0]
+                expected_name = key.get("from", key.get("name"))
+                self.assertIn(expected_name, str(error.exception))
+                self.assertEqual(self.knowledge_path.read_text(), before)
+                export.unlink()
+
 
 if __name__ == "__main__":
     unittest.main()
