@@ -55,6 +55,7 @@ private struct SyncStatusDot: View {
     case .localOnly: .orange
     case .syncing, .downloading: .blue
     case .needsAttention: .orange
+    case .checkFailed: .red
     case .upToDate: .green
     case .error: .red
     }
@@ -446,7 +447,7 @@ struct SyncStatusDetailView: View {
         notApplied > 0 ? "\(notApplied) couldn’t be saved here" : nil,
         missingFromICloud > 0 ? "\(missingFromICloud) missing from iCloud" : nil,
       ].compactMap(\.self).joined(separator: " · ")
-    case let .error(message): message
+    case let .error(message), let .checkFailed(message): message
     case .upToDate: "Check iCloud for missing rows or leftover deletes"
     case .disabled: nil
     }
@@ -468,7 +469,7 @@ struct SyncStatusDetailView: View {
       "Some changes haven’t reached iCloud, or changes from iCloud couldn’t be saved on this device. This clears once they sync; if it stays, something is stuck."
     case .upToDate:
       "Your recipes are synced across your devices over iCloud. Use Check iCloud to look for records iCloud is missing or deletes that did not reach it."
-    case .error:
+    case .error, .checkFailed:
       "Sync hit an error. Try again — if it persists, check your iCloud account and network."
     }
   }
