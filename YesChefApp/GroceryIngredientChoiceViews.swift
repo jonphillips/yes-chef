@@ -12,6 +12,7 @@ struct GroceryIngredientChoiceSection: View {
   var scale: Double
   var tripByLineID: [IngredientLine.ID: GroceryTrip]? = nil
   var neededDayLabelsByLineID: [IngredientLine.ID: String]? = nil
+  var ingredientNamesByLineID: [IngredientLine.ID: String]? = nil
   var switchTrip: ((IngredientLine.ID) -> Void)? = nil
 
   init(
@@ -22,6 +23,7 @@ struct GroceryIngredientChoiceSection: View {
     scale: Double,
     tripByLineID: [IngredientLine.ID: GroceryTrip]? = nil,
     neededDayLabelsByLineID: [IngredientLine.ID: String]? = nil,
+    ingredientNamesByLineID: [IngredientLine.ID: String]? = nil,
     switchTrip: ((IngredientLine.ID) -> Void)? = nil
   ) {
     self.title = title
@@ -31,6 +33,7 @@ struct GroceryIngredientChoiceSection: View {
     self.scale = scale
     self.tripByLineID = tripByLineID
     self.neededDayLabelsByLineID = neededDayLabelsByLineID
+    self.ingredientNamesByLineID = ingredientNamesByLineID
     self.switchTrip = switchTrip
   }
 
@@ -67,11 +70,18 @@ struct GroceryIngredientChoiceSection: View {
               }
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel("Move ingredient to \(trip.other.title)")
+            .accessibilityLabel(accessibilityLabel(for: choice, movingTo: trip.other))
           }
         }
       }
     }
+  }
+
+  private func accessibilityLabel(for choice: GroceryIngredientChoice, movingTo trip: GroceryTrip) -> String {
+    let name = ingredientNamesByLineID?[choice.line.id] ?? choice.line.item ?? "ingredient"
+    let movement = "Move \(name) to \(trip.title)"
+    guard let neededDay = neededDayLabelsByLineID?[choice.line.id] else { return movement }
+    return "\(neededDay). \(movement)"
   }
 
   private func toggle(_ lineID: IngredientLine.ID) {

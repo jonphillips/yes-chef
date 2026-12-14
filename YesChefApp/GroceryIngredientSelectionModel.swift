@@ -73,6 +73,11 @@ final class GroceryIngredientSelectionModel {
     })
   }
 
+  var splitAdd: (tripByLineID: [IngredientLine.ID: GroceryTrip], switches: [String: GroceryTrip])? {
+    guard isSplitIntoTrips, didLoadTrips else { return nil }
+    return (tripByLineID, switchedTripsByCanonicalName)
+  }
+
   func neededDayLabel(for lineID: IngredientLine.ID) -> String? {
     guard let dayOffset = placementsByLineID[lineID]?.neededByDayOffset else { return nil }
     return "Needed Day \(dayOffset + 1)"

@@ -72,14 +72,14 @@ struct GroceryIngredientSelectionView: View {
       }
       ToolbarItem(placement: .confirmationAction) {
         Button("Add") {
+          let splitAdd = tripModel.splitAdd
           if model.confirmIngredientSelectionButtonTapped(
             context: context,
             selectedIngredientLineIDs: selectedIngredientLineIDs,
             mealRows: mealRows,
             choices: choices,
-            tripByCanonicalName: tripModel.switchedTripsByCanonicalName,
-            tripByLineID: tripModel.isSplitIntoTrips ? tripModel.tripByLineID : nil,
-            switchedCanonicalNames: Set(tripModel.switchedTripsByCanonicalName.keys)
+            tripByLineID: splitAdd?.tripByLineID,
+            switches: splitAdd?.switches ?? [:]
           ) {
             dismiss()
           }
@@ -137,6 +137,11 @@ struct GroceryIngredientSelectionView: View {
           tripModel.neededDayLabel(for: choice.line.id).map { (choice.line.id, $0) }
         })
       : nil
+    let ingredientNames = Dictionary(uniqueKeysWithValues: choices.map { choice in
+      let canonicalName = choice.line.canonicalIngredientName
+        .flatMap { model.ingredientFixes.canonicalName($0) }
+      return (choice.line.id, canonicalName ?? choice.line.item ?? "ingredient")
+    })
     let switcher: ((IngredientLine.ID) -> Void)? = showsTripTags ? { tripModel.switchTrip(for: $0) } : nil
     return GroceryIngredientChoiceSection(
       title: title,
@@ -146,6 +151,7 @@ struct GroceryIngredientSelectionView: View {
       scale: context.displayScale,
       tripByLineID: assignments,
       neededDayLabelsByLineID: neededDayLabels,
+      ingredientNamesByLineID: ingredientNames,
       switchTrip: switcher
     )
   }

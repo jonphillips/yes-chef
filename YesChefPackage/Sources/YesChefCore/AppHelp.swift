@@ -60,8 +60,8 @@ public struct AppHelpPage: Equatable, Sendable {
     sections: [
       Section(heading: "Adding ingredients", bullets: [
         "**Add Ingredients** adds a day or menu to this list. Pick which lines to add. **Add Day to Groceries** on a menu or Calendar day adds one day.",
-        "Chat adds items to the default list; long-press one for **From Chat**.",
-        "**Always have it** pantry items start unchecked; check one under **Skipped Pantry Staples** to buy it.",
+        "Chat can add items to the default list without review. They appear when Yes Chef opens; long-press one to see **From Chat**.",
+        "Lines matching a pantry item set to **Always have it** start unchecked under **Skipped Pantry Staples**. Check one to buy it anyway.",
         "Turn on **Split into two trips** to send lines to **Advance** or **Fresh**. Tap a line's tag to switch it; the app remembers. Lines a dish needs before the Fresh trip go on Advance."
       ]),
       Section(heading: "Merging", bullets: [

@@ -105,13 +105,16 @@ struct GroceryTripModelTests {
         try GroceryIngredientChoiceRequest(recipeIDs: [onionRecipeID, otherRecipeID]).fetch(db)
       }
       let model = GroceryLibraryModel()
+      let defaultTrips: [String: GroceryTrip] = ["onion": .advance, "cilantro": .advance, "turkey": .fresh]
       #expect(model.confirmIngredientSelectionButtonTapped(
         context: GroceryIngredientSelectionContext(source: .menu(menuID), title: "Thanksgiving", subtitle: "Menu"),
         selectedIngredientLineIDs: Set(choices.map(\.line.id)),
         mealRows: [],
         choices: choices,
-        tripByCanonicalName: ["onion": .advance, "cilantro": .advance, "turkey": .fresh],
-        switchedCanonicalNames: ["cilantro"]
+        tripByLineID: Dictionary(uniqueKeysWithValues: choices.map { choice in
+          (choice.line.id, defaultTrips[choice.line.canonicalIngredientName ?? ""] ?? .fresh)
+        }),
+        switches: ["cilantro": .advance]
       ))
 
       let lists = try database.read { db in try GroceryList.fetchAll(db) }
@@ -147,10 +150,71 @@ struct GroceryTripModelTests {
         selectedIngredientLineIDs: Set(dayOneChoices.map(\.line.id)),
         mealRows: [],
         choices: dayOneChoices,
-        tripByCanonicalName: ["onion": .advance, "cilantro": .advance, "turkey": .fresh]
+        tripByLineID: Dictionary(uniqueKeysWithValues: dayOneChoices.map { choice in
+          (choice.line.id, defaultTrips[choice.line.canonicalIngredientName ?? ""] ?? .fresh)
+        })
       ))
       #expect(try database.read { db in try GroceryList.fetchAll(db).map(\.title).sorted() }
         == ["Thanksgiving — Advance", "Thanksgiving — Fresh"])
+    }
+  }
+
+  @Test
+  func turningSplitOffAfterMovingLineAddsToSelectedListWithoutSavingSwitch() throws {
+    let now = Date(timeIntervalSinceReferenceDate: 900_730_000)
+    let recipeID = SampleUUIDSequence.uuid(90_731)
+    let sectionID = SampleUUIDSequence.uuid(90_732)
+    let lineID = SampleUUIDSequence.uuid(90_733)
+    try withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = now
+      $0.uuid = .incrementing
+      $0.continuousClock = ContinuousClock()
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      let selectedListID = try database.write { db in
+        let listID = try GroceryRepository.addList(title: "Selected", in: db, now: now,
+          uuid: { SampleUUIDSequence.uuid(90_734) })
+        try Recipe.insert { Recipe(id: recipeID, title: "Dinner", dateCreated: now, dateModified: now) }.execute(db)
+        try IngredientSection.insert { IngredientSection(id: sectionID, recipeID: recipeID, sortOrder: 0) }.execute(db)
+        try IngredientLine.insert {
+          IngredientLine(id: lineID, recipeID: recipeID, sectionID: sectionID,
+            originalText: "1 onion", item: "onion", sortOrder: 0)
+        }.execute(db)
+        let menuID = SampleUUIDSequence.uuid(90_735)
+        try Menu.insert { Menu(id: menuID, title: "Dinner", dayCount: 2, dateCreated: now, dateModified: now) }.execute(db)
+        try MenuItem.insert {
+          MenuItem(id: SampleUUIDSequence.uuid(90_736), menuID: menuID, kind: .recipe, recipeID: recipeID,
+            title: "Dinner", dayOffset: 1, mealSlot: .dinner, sortOrder: 0, dateCreated: now, dateModified: now)
+        }.execute(db)
+        return listID
+      }
+      let choices = try database.read { db in try GroceryIngredientChoiceRequest(recipeIDs: [recipeID]).fetch(db) }
+      let groceryModel = GroceryLibraryModel()
+      groceryModel.selectedListID = selectedListID
+      let selectionModel = GroceryIngredientSelectionModel(choices: choices, fixes: .empty, planning: nil)
+      selectionModel.isSplitIntoTrips = true
+      selectionModel.loadTrips(["onion": .fresh])
+      selectionModel.switchTrip(for: lineID)
+      #expect(selectionModel.splitAdd?.switches["onion"] == .advance)
+      selectionModel.isSplitIntoTrips = false
+      #expect(selectionModel.splitAdd.map { _ in false } ?? true)
+
+      let splitAdd = selectionModel.splitAdd
+      #expect(groceryModel.confirmIngredientSelectionButtonTapped(
+        context: GroceryIngredientSelectionContext(source: .menu(SampleUUIDSequence.uuid(90_735)), title: "Dinner", subtitle: "Menu"),
+        selectedIngredientLineIDs: [lineID],
+        mealRows: [],
+        choices: choices,
+        tripByLineID: splitAdd?.tripByLineID,
+        switches: splitAdd?.switches ?? [:]
+      ))
+      let lists = try database.read { db in try GroceryList.fetchAll(db) }
+      #expect(lists.map(\.title) == ["Selected"])
+      let items = try database.read { db in try GroceryItem.fetchAll(db) }
+      #expect(items.count == 1)
+      #expect(items.first?.groceryListID == selectedListID)
+      #expect(try database.read { db in try GroceryTripAssignment.fetchAll(db).isEmpty })
     }
   }
 
@@ -265,18 +329,19 @@ struct GroceryTripModelTests {
           placement: nil
         )
       )
+      tripModel.isSplitIntoTrips = true
       tripModel.loadTrips(["cream": .fresh])
       tripModel.switchTrip(for: earlyLineIDs[0])
       #expect(tripModel.trip(for: earlyLineIDs[0]) == .fresh)
       #expect(tripModel.switchedTripsByCanonicalName.isEmpty)
+      let splitAdd = tripModel.splitAdd
       #expect(model.confirmIngredientSelectionButtonTapped(
         context: GroceryIngredientSelectionContext(source: .menu(menuID), title: "Make ahead", subtitle: "Menu"),
         selectedIngredientLineIDs: Set(choices.map(\.line.id)),
         mealRows: [],
         choices: choices,
-        tripByCanonicalName: tripModel.switchedTripsByCanonicalName,
-        tripByLineID: tripModel.tripByLineID,
-        switchedCanonicalNames: Set(tripModel.switchedTripsByCanonicalName.keys)
+        tripByLineID: splitAdd?.tripByLineID,
+        switches: splitAdd?.switches ?? [:]
       ))
 
       let lists = try database.read { db in try GroceryList.fetchAll(db) }
