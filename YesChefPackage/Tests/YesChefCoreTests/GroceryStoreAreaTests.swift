@@ -174,6 +174,9 @@ extension RecipeCoreTests {
       for key in GroceryStoreArea.seedAreas.keys {
         expectNoDifference(CanonicalIngredient.baseName(key), key)
       }
+      for key in BuiltInKnowledge.current.trips.keys {
+        expectNoDifference(CanonicalIngredient.baseName(key), key)
+      }
     }
 
     @Test

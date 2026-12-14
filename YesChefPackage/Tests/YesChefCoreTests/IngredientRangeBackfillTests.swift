@@ -8,6 +8,41 @@ extension RecipeCoreTests {
   @Suite
   struct IngredientRangeBackfillTests {
     @Test
+    func reparsesAllChangedIngredientLinesWithoutTouchingHeadersOrStableLines() throws {
+      @Dependency(\.defaultDatabase) var database
+      let recipeID = SampleUUIDSequence.uuid(84_101)
+      let sectionID = SampleUUIDSequence.uuid(84_102)
+      let broken = IngredientLine(
+        id: SampleUUIDSequence.uuid(84_103), recipeID: recipeID, sectionID: sectionID,
+        originalText: "1 (2-inch) piece ginger, peeled", quantity: 1, quantityText: "1",
+        item: "1", canonicalName: "1", sortOrder: 0, confidence: .medium
+      )
+      let stable = IngredientParser.lines(
+        from: "2 cups flour", recipeID: recipeID, sectionID: sectionID,
+        uuid: { SampleUUIDSequence.uuid(84_104) }
+      )[0]
+      let header = IngredientLine(id: SampleUUIDSequence.uuid(84_105), recipeID: recipeID, sectionID: sectionID,
+        originalText: "For the dough", isHeader: true, sortOrder: 2)
+
+      try database.write { db in
+        try Recipe.insert { Recipe(id: recipeID, title: "Ingredient reparse", dateCreated: .distantPast, dateModified: .distantPast) }.execute(db)
+        try IngredientSection.insert { IngredientSection(id: sectionID, recipeID: recipeID, sortOrder: 0) }.execute(db)
+        for line in [broken, stable, header] { try IngredientLine.insert { line }.execute(db) }
+
+        let first = try RecipeRepository.reparseIngredientLines(in: db)
+        expectNoDifference(first.updatedIngredientLineIDs, [broken.id])
+        let repaired = try #require(try IngredientLine.find(broken.id).fetchOne(db))
+        expectNoDifference(repaired.item, "ginger")
+        expectNoDifference(repaired.canonicalName, "ginger")
+        expectNoDifference(repaired.preparation, "peeled")
+        expectNoDifference(repaired.originalText, broken.originalText)
+        expectNoDifference(try IngredientLine.find(stable.id).fetchOne(db), stable)
+        expectNoDifference(try IngredientLine.find(header.id).fetchOne(db), header)
+        expectNoDifference(try RecipeRepository.reparseIngredientLines(in: db), IngredientReparseBackfillReport())
+      }
+    }
+
+    @Test
     func repairsRangeAndHyphenatedSizeParseFieldsAndIsIdempotent() throws {
       @Dependency(\.defaultDatabase) var database
       let recipeID = SampleUUIDSequence.uuid(84_001)

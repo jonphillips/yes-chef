@@ -22,23 +22,32 @@ public struct KitchenKnowledgeExport: Codable, Equatable, Sendable {
   public let nameFixes: [NameFix]
   public let areas: [Area]
   public let trips: [Trip]
+  public let skippedCount: Int
 
   public static func build(
     in db: Database,
     exportedAt: Date,
     variant: Variant
   ) throws -> Self {
-    let nameFixes = try IngredientNameFix.fetchAll(db)
+    let allNameFixes = try IngredientNameFix.fetchAll(db)
       .sorted { $0.fromName < $1.fromName }
-      .map { NameFix(from: $0.fromName, to: $0.toName) }
-    let areas = try GroceryAreaAssignment.fetchAll(db)
+    let allAreas = try GroceryAreaAssignment.fetchAll(db)
       .filter { $0.source == .user || ($0.source == .model && $0.reviewedAt != nil) }
       .sorted { $0.canonicalName < $1.canonicalName }
-      .map { Area(name: $0.canonicalName, area: $0.area, source: $0.source) }
-    let trips = try GroceryTripAssignment.fetchAll(db)
+    let allTrips = try GroceryTripAssignment.fetchAll(db)
       .sorted { $0.canonicalName < $1.canonicalName }
-      .map { Trip(name: $0.canonicalName, trip: $0.trip) }
-    return Self(exportedAt: exportedAt, variant: variant, nameFixes: nameFixes, areas: areas, trips: trips)
+    let nameFixes = allNameFixes.filter { isIngredientNameKey($0.fromName) }.map { NameFix(from: $0.fromName, to: $0.toName) }
+    let areas = allAreas.filter { isIngredientNameKey($0.canonicalName) }.map { Area(name: $0.canonicalName, area: $0.area, source: $0.source) }
+    let trips = allTrips.filter { isIngredientNameKey($0.canonicalName) }.map { Trip(name: $0.canonicalName, trip: $0.trip) }
+    let skippedCount = allNameFixes.count + allAreas.count + allTrips.count - nameFixes.count - areas.count - trips.count
+    return Self(exportedAt: exportedAt, variant: variant, nameFixes: nameFixes, areas: areas, trips: trips, skippedCount: skippedCount)
+  }
+
+  private static func isIngredientNameKey(_ key: String) -> Bool {
+    guard let normalized = CanonicalIngredient.canonicalText(key),
+          CanonicalIngredient.baseName(key) == normalized,
+          let first = normalized.first else { return false }
+    return !first.isNumber && !"¼½¾⅓⅔⅛⅜⅝⅞⅕⅖⅗⅘⅙⅚".contains(first)
   }
 
   public func encoded() throws -> Data {
