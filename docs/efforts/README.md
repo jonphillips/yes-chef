@@ -27,7 +27,6 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [ingredient-parser-misses.md](ingredient-parser-misses.md) | kitchen-knowledge promotion readout | Ready |
 | [make-ahead-advance-trip.md](make-ahead-advance-trip.md) | ADR-0068 Amd 2 | Ready |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
 
