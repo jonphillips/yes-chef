@@ -161,6 +161,10 @@ struct IngredientScalingTests {
     let cases = [
       ("1 1/2-inch piece fresh ginger, peeled", "1 1/2-inch piece fresh ginger"),
       ("1 ½-inch piece ginger", "1 ½-inch piece ginger"),
+      ("½-inch piece ginger", "½-inch piece ginger"),
+      ("1- to 2-inch piece ginger", "1- to 2-inch piece ginger"),
+      ("1-2-inch piece ginger", "1-2-inch piece ginger"),
+      ("1 to 2-inch piece ginger", "1 to 2-inch piece ginger"),
       ("2 1/2-inch cubes butternut squash", "2 1/2-inch cubes butternut squash"),
     ]
 
@@ -170,6 +174,8 @@ struct IngredientScalingTests {
       #expect(parsed.quantityText == nil)
       #expect(parsed.unit == nil)
       expectNoDifference(parsed.item, item)
+      let expectedName = item.contains("squash") ? "butternut squash" : "ginger"
+      expectNoDifference(IngredientParser.canonicalName(forItem: parsed.item, parsingText: parsed.parsingText), expectedName)
     }
   }
 

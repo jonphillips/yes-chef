@@ -54,7 +54,7 @@ public enum CanonicalIngredient {
 
   public static func baseName(_ text: String?) -> String? {
     guard let text else { return nil }
-    let base = baseText(text)
+    let base = strippingLeadingDimension(from: baseText(text))
     let normalized = normalize(base)
     guard !normalized.isEmpty else { return nil }
 
@@ -149,6 +149,25 @@ public enum CanonicalIngredient {
     return separators.reduce(text) { partial, separator in
       partial.components(separatedBy: separator).first ?? partial
     }
+  }
+
+  private static func strippingLeadingDimension(from text: String) -> String {
+    let fraction = #"[¼½¾⅓⅔⅛⅜⅝⅞⅕⅖⅗⅘⅙⅚]"#
+    let number = #"(?:\d+(?:\.\d+)?(?:\s+\d+/\d+|\s*"# + fraction + #")?|\d+/\d+|"# + fraction + #")"#
+    let pattern = #"^\s*"# + number
+      + #"(?:\s*(?:-\s*to\s+|[-–—]\s*|to\s+)"# + number + #")?\s*-?\s*(?:inch|inches)\b\s*"#
+    guard
+      let expression = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+      let match = expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+      let range = Range(match.range, in: text)
+    else { return text }
+
+    var words = text[range.upperBound...].split(whereSeparator: \.isWhitespace).map(String.init)
+    let sizeContainers: Set<String> = ["bag", "bags", "can", "cans", "chunk", "chunks", "cube", "cubes", "piece", "pieces", "slice", "slices"]
+    if let first = words.first, sizeContainers.contains(first.lowercased()) {
+      words.removeFirst()
+    }
+    return words.joined(separator: " ")
   }
 
   private static func normalize(_ text: String) -> String {
