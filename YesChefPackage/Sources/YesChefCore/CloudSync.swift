@@ -137,6 +137,7 @@ public enum YesChefCloudSync {
     accountStatus: (() async throws -> CKAccountStatus)? = nil,
     startSyncEngine: (() async throws -> Void)? = nil
   ) async -> StartResult {
+    guard CloudSync.isManuallyEnabled(configuration: configuration, defaults: defaults) else { return .disabled }
     @Dependency(\.syncEngineAvailable) var available
     guard available else { return .failed("Sync engine unavailable until next launch") }
     @Dependency(\.syncStartGate) var gate
@@ -246,12 +247,13 @@ public enum YesChefCloudSync {
     stopSyncEngine: (() -> Void)? = nil,
     startSyncEngine: (() async throws -> Void)? = nil
   ) async -> PendingRecordZoneRedrainResult {
+    guard CloudSync.isManuallyEnabled(
+      configuration: configuration, defaults: defaults, environment: environment, arguments: arguments
+    ) else { return .disabled }
+    @Dependency(\.syncEngineAvailable) var available
+    guard available else { return .failed("Sync engine unavailable until next launch") }
     if providedDatabase == nil && startSyncEngine == nil {
       await prepareLaunchDataPasses()
-    }
-    @Dependency(\.syncEngineAvailable) var available
-    guard available || (stopSyncEngine != nil && startSyncEngine != nil) else {
-      return .failed("Sync engine unavailable until next launch")
     }
     @Dependency(\.syncStartGate) var gate
     return await gate.run {

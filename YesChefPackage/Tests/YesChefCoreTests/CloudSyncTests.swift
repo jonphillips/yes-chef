@@ -2,13 +2,14 @@ import CloudKit
 import CloudSyncKit
 import CustomDump
 import Dependencies
+import DependenciesTestSupport
 import Foundation
 import SQLiteData
 import Testing
 import YesChefCore
 
 extension RecipeCoreTests {
-  @Suite
+  @Suite(.dependencies { $0.syncEngineAvailable = true })
   struct CloudSyncTests {
     @Test
     func syncedTableListMatchesCurrentModelTables() throws {
@@ -382,6 +383,24 @@ extension RecipeCoreTests {
 
 extension RecipeCoreTests.CloudSyncTests {
   @Test
+  func disabledSyncDoesNotRequireAnAvailableEngine() async {
+    let suiteName = "YesChefDisabledSyncTests-\(UUID().uuidString)"
+    await withDependencies {
+      $0.syncEngineAvailable = false
+    } operation: {
+      Task {
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let start = await YesChefCloudSync.startIfManuallyEnabled(defaults: defaults)
+        let redrain = await YesChefCloudSync.redrainPendingRecordZoneChangesIfManuallyEnabled(
+          defaults: defaults, environment: [:], arguments: []
+        )
+        #expect(start == .disabled)
+        #expect(redrain == .disabled)
+      }
+    }.value
+  }
+
+  @Test
   func liveBootstrapObservesSuspensionAndPublishesEngineAvailability() throws {
     let url = try temporaryCloudSyncDatabaseURL()
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -392,7 +411,12 @@ extension RecipeCoreTests.CloudSyncTests {
       try dependencies.bootstrapDatabase(path: url.path, syncMode: .disabled)
       #expect(dependencies.defaultDatabase.configuration.observesSuspensionNotifications)
       #expect(!dependencies.syncEngineAvailable)
-      try dependencies.bootstrapDatabase(path: url.path, syncMode: .configured(startImmediately: false))
+    }
+    try withDependencies {
+      $0.context = .test
+    } operation: {
+      var dependencies = DependencyValues()
+      try dependencies.bootstrapDatabase(path: nil, syncMode: .configured(startImmediately: false))
       #expect(dependencies.syncEngineAvailable)
     }
   }
