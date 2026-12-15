@@ -1,4 +1,5 @@
 import Dependencies
+import SQLiteData
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
@@ -45,6 +46,7 @@ final class ShareViewController: UIViewController {
   }
 
   private func completeRequest() {
+    NotificationCenter.default.post(name: Database.suspendNotification, object: nil)
     extensionContext?.completeRequest(returningItems: nil)
   }
 }
@@ -154,6 +156,7 @@ final class ShareCaptureModel {
         appGroupIdentifier: try YesChefDatabaseStorage.liveAppGroupIdentifier()
       )
       didSave = true
+      NotificationCenter.default.post(name: Database.suspendNotification, object: nil)
       extensionContext?.completeRequest(returningItems: nil)
     } catch is CancellationError {
     } catch {
@@ -170,6 +173,7 @@ final class ShareCaptureModel {
   }
 
   func discardCaptureButtonTapped() {
+    NotificationCenter.default.post(name: Database.suspendNotification, object: nil)
     extensionContext?.completeRequest(returningItems: nil)
   }
 

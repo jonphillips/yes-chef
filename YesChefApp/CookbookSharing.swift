@@ -1,4 +1,5 @@
 import CloudKit
+import CloudSyncKit
 import SwiftUI
 import SQLiteData
 import UIKit
@@ -95,6 +96,19 @@ struct CookbookSharingController: UIViewControllerRepresentable {
 
 @MainActor
 final class CookbookAppDelegate: NSObject, UIApplicationDelegate {
+  private var databaseSuspensionController: DatabaseSuspensionController?
+
+  func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    databaseSuspensionController = DatabaseSuspensionController(
+      application: application,
+      startSync: { _ = await YesChefCloudSync.startIfManuallyEnabled() }
+    )
+    return true
+  }
+
   func application(
     _ application: UIApplication,
     configurationForConnecting connectingSceneSession: UISceneSession,

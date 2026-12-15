@@ -1,4 +1,5 @@
 import CloudKit
+import CloudSyncKit
 import Dependencies
 import Foundation
 import IssueReporting
@@ -1400,6 +1401,9 @@ extension DependencyValues {
     eraseDatabaseOnSchemaChange: Bool? = nil
   ) throws {
     var configuration = Configuration()
+    @Dependency(\.context) var context
+    @Dependency(\.syncStartGate) var syncStartGate
+    configuration.observesSuspensionNotifications = context == .live
     configuration.prepareDatabase { db in
       try db.attachMetadatabase(containerIdentifier: YesChefCloudSync.containerIdentifier)
       #if DEBUG
@@ -1416,6 +1420,11 @@ extension DependencyValues {
     }
 
     let database = try SQLiteData.defaultDatabase(path: path, configuration: configuration)
+    if context == .live {
+      syncStartGate.repeatBootstrapSuspensionIfExpired {
+        NotificationCenter.default.post(name: Database.suspendNotification, object: nil)
+      }
+    }
     var migrator = YesChefSchema.migrator()
     #if DEBUG
       // Opt-in only. eraseDatabaseOnSchemaChange wipes the entire store whenever GRDB
@@ -1434,6 +1443,7 @@ extension DependencyValues {
       try RecipeChatStore.pruneMessages(olderThan: RecipeChatStore.cutoff(now: Date()), in: db)
     }
     defaultDatabase = database
+    syncEngineAvailable = false
     switch syncMode {
     case .disabled:
       break
@@ -1442,7 +1452,7 @@ extension DependencyValues {
         for: database,
         startImmediately: startImmediately
       )
-
+      syncEngineAvailable = true
     }
   }
 

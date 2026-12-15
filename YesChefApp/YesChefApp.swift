@@ -1,3 +1,4 @@
+import CloudSyncKit
 import IssueReporting
 import LLMClientKit
 import SwiftUI
@@ -24,29 +25,41 @@ struct YesChefApp: App {
     self.modelCallRecordCollector = modelCallRecordCollector
 #endif
     let legacyTasteProfile = UserDefaults.standard.string(forKey: legacyRecipeChatCustomInstructionsKey)
-    prepareDependencies {
-      try! $0.bootstrapDatabase()
-      try! $0.migrateLegacyAISettingsIfNeeded(tasteProfile: legacyTasteProfile)
-      try! $0.seedSampleDataIfNeeded()
-      $0.handoffReviewCoordinator = handoffReviewCoordinator
-      $0.createRecipeCoordinator = createRecipeCoordinator
-      $0.webRecipeCaptureClient = WebRecipeCaptureClient(
-        fetchHTML: WebRecipeCaptureClient.liveValue.fetchHTML,
-        renderHTML: { url in
-          await RenderedDOMFetcher.renderedHTML(of: url)
-        },
-        fetchImageData: WebRecipeCaptureClient.liveValue.fetchImageData
-      )
-      $0.modelClient = LoggingModelClient(
-        wrapping: TieredModelClient.live(
-          promptPreferences: YesChefAIPromptPreferences.modelPromptPreferences(for:),
-          modelForProvider: YesChefAIPromptPreferences.model(for:)
-        )
-      )
+    let syncStartGate = SyncStartGate()
+    do {
+      try syncStartGate.performExpiringBootstrap {
+        try prepareDependencies {
+          $0.syncStartGate = syncStartGate
+          try $0.bootstrapDatabase()
+          try $0.migrateLegacyAISettingsIfNeeded(tasteProfile: legacyTasteProfile)
+          try $0.seedSampleDataIfNeeded()
+          $0.handoffReviewCoordinator = handoffReviewCoordinator
+          $0.createRecipeCoordinator = createRecipeCoordinator
+          $0.webRecipeCaptureClient = WebRecipeCaptureClient(
+            fetchHTML: WebRecipeCaptureClient.liveValue.fetchHTML,
+            renderHTML: { url in
+              await RenderedDOMFetcher.renderedHTML(of: url)
+            },
+            fetchImageData: WebRecipeCaptureClient.liveValue.fetchImageData
+          )
+          $0.modelClient = LoggingModelClient(
+            wrapping: TieredModelClient.live(
+              promptPreferences: YesChefAIPromptPreferences.modelPromptPreferences(for:),
+              modelForProvider: YesChefAIPromptPreferences.model(for:)
+            )
+          )
 #if DEBUG
-      $0.modelCallRecordSink = .inMemory(modelCallRecordCollector)
-      $0.modelCallRecordCollector = modelCallRecordCollector
+          $0.modelCallRecordSink = .inMemory(modelCallRecordCollector)
+          $0.modelCallRecordCollector = modelCallRecordCollector
 #endif
+        }
+      }
+    } catch {
+      if syncStartGate.shouldExitBootstrap(for: error) {
+        AppLog.sync.notice("Database bootstrap expired; exiting for a clean launch")
+        exit(0)
+      }
+      fatalError("Yes Chef database setup failed: \(error)")
     }
     let syncActivityRecorder = SyncActivityRecorder()
     self.syncActivityRecorder = syncActivityRecorder
