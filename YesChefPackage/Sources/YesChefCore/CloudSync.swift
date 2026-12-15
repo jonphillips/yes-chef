@@ -250,7 +250,9 @@ public enum YesChefCloudSync {
       await prepareLaunchDataPasses()
     }
     @Dependency(\.syncEngineAvailable) var available
-    guard available else { return .failed("Sync engine unavailable until next launch") }
+    guard available || (stopSyncEngine != nil && startSyncEngine != nil) else {
+      return .failed("Sync engine unavailable until next launch")
+    }
     @Dependency(\.syncStartGate) var gate
     return await gate.run {
       var deferred = false
