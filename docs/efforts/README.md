@@ -27,5 +27,6 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
+| [suspend-shared-store.md](suspend-shared-store.md) | jon-platform `EXTRACTION-NOTES.md` CloudSyncKit suspension row | Dispatched |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
 
