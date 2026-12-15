@@ -282,7 +282,6 @@ extension RecipeCoreTests {
     }
 
     @Test
-    @MainActor
     func foregroundRedrainRestartsSyncOnlyWhenManualSyncEnabledAndPendingChangesExist() async throws {
       let defaults = try #require(UserDefaults(suiteName: "YesChefCloudSyncTests-\(UUID().uuidString)"))
       defaults.set(true, forKey: YesChefCloudSync.enabledDefaultsKey)
@@ -329,23 +328,27 @@ extension RecipeCoreTests {
       #expect(probe.startCallCount == 1)
 
       let gate = SyncStartGate()
+      let suiteName = "YesChefRedrainGateTests-\(UUID().uuidString)"
+      let database = extensionBootstrap.database
       let deferred = await withDependencies {
         $0.context = .test
         $0.syncStartGate = gate
         $0.syncEngineAvailable = true
       } operation: {
-        await YesChefCloudSync.redrainPendingRecordZoneChangesIfManuallyEnabled(
-          defaults: defaults, environment: [:], arguments: [],
-          database: extensionBootstrap.database, accountStatus: { .available },
-          stopSyncEngine: {
-            // Expiration during stop must see the entire redrain as an active operation.
-            #expect(!gate.expire(isSynchronizing: { false }, perform: { _ in }))
-          },
-          startSyncEngine: { probe.startCallCount += 1 }
-        )
-      }
+        Task {
+          let defaults = UserDefaults(suiteName: suiteName)!
+          defaults.set(true, forKey: YesChefCloudSync.enabledDefaultsKey)
+          return await YesChefCloudSync.redrainPendingRecordZoneChangesIfManuallyEnabled(
+            defaults: defaults, environment: [:], arguments: [],
+            database: database, accountStatus: { .available },
+            stopSyncEngine: {
+              #expect(!gate.expire(isSynchronizing: { false }, perform: { _ in }))
+            },
+            startSyncEngine: { Issue.record("Deferred redrain started the engine") }
+          )
+        }
+      }.value
       if case .unavailable = deferred {} else { Issue.record("Expected a deferred redrain") }
-      #expect(probe.startCallCount == 1)
     }
 
     @Test
@@ -395,27 +398,27 @@ extension RecipeCoreTests.CloudSyncTests {
   }
 
   @Test
-  @MainActor
   func expiredGateDoesNotStartEngine() async throws {
-    let defaults = try #require(UserDefaults(suiteName: "YesChefCloudSyncTests-\(UUID().uuidString)"))
-    defaults.set(true, forKey: YesChefCloudSync.enabledDefaultsKey)
+    let suiteName = "YesChefCloudSyncTests-\(UUID().uuidString)"
     let bootstrap = try cloudSyncTestShareExtensionBootstrap(at: temporaryCloudSyncDatabaseURL())
     let gate = SyncStartGate()
     gate.bootstrapExpired(perform: {})
-    let probe = SyncRestartProbe()
     await withDependencies {
       $0.context = .test
       $0.syncStartGate = gate
       $0.syncEngineAvailable = true
       $0.defaultDatabase = bootstrap.database
     } operation: {
-      let result = await YesChefCloudSync.startIfManuallyEnabled(
-        defaults: defaults, accountStatus: { .available },
-        startSyncEngine: { probe.startCallCount += 1 }
-      )
-      if case .unavailable = result {} else { Issue.record("Expected a deferred start") }
-      #expect(probe.startCallCount == 0)
-    }
+      Task {
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.set(true, forKey: YesChefCloudSync.enabledDefaultsKey)
+        let result = await YesChefCloudSync.startIfManuallyEnabled(
+          defaults: defaults, accountStatus: { .available },
+          startSyncEngine: { Issue.record("Deferred start ran the engine") }
+        )
+        if case .unavailable = result {} else { Issue.record("Expected a deferred start") }
+      }
+    }.value
   }
 }
 
