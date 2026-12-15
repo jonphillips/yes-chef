@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-15 — Release the shared store before iOS suspends Yes Chef (`effort/suspend-shared-store`)
+
+- **Result:** The app observes shared-store suspension and gates sync starts and redrains. The share extension resumes its existing store on reuse and suspends it before completing.
+- **Verification:** Ran against 275481b (pushed to origin/effort/suspend-shared-store). Passed: xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. 929 package tests passed with 3 known issues. MCP tests and strict lint passed. The generic iOS build and app test target compilation passed. App tests were compiled and linked without execution.
+- **Owed:** suspend-shared-store device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-14 — A make-ahead dish's groceries come on the Advance trip (`effort/make-ahead-advance-trip`)
 
 - **Result:** Multi-day menu lines go to Advance when the dish needs ingredients before the chosen Fresh day. The add sheet re-places each line when the Fresh day changes, keeps other switches, and shows Needed Day labels.
