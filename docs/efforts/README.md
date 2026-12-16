@@ -27,6 +27,5 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [one-recipe-contract-text.md](one-recipe-contract-text.md) | ADR-0042 Amd 7 | Dispatched |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
 

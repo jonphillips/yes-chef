@@ -1015,7 +1015,7 @@ Same test as Amd2-D4. `AIHandoff` stays device-local, the selection lives only o
 ## Amendment 7 — A hand-off carries the Recipe contract's own text (2026-12-15)
 
 **Status: Accepted** on Jon's merge of the plan PR. Brief:
-[`efforts/one-recipe-contract-text.md`](../efforts/one-recipe-contract-text.md).
+[`efforts/archive/one-recipe-contract-text.md`](../efforts/archive/one-recipe-contract-text.md).
 
 **Trigger.** Jon asked whether the Project settings and the hand-offs repeat each other. Amd3-D2 kept hand-offs
 self-contained for chats outside the Project, but they carry `outputInstructions`, a second wording of the Recipe
