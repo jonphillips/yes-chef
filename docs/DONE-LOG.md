@@ -9,6 +9,12 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-15 — Hand-offs carry the Recipe contract's own words (`effort/one-recipe-contract-text`)
+
+- **Result:** Split the Recipe JSON-LD rules from the Project source and embedded the same text in all five recipe-returning hand-off prompts. Added coverage for Project source composition and each prompt.
+- **Verification:** Ran against d86d0a1 (pushed to origin/effort/one-recipe-contract-text). Passed: xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. scripts/check-drift.sh passed: 930 YesChefPackage tests, 22 YesChefMCP tests, app test target compiled and linked but was not run; SwiftLint passed. git diff --check passed.
+
+---
 ## 2026-12-15 — Release the shared store before iOS suspends Yes Chef (`effort/suspend-shared-store`)
 
 - **Result:** The app observes shared-store suspension and gates sync starts and redrains. The share extension resumes its existing store on reuse and suspends it before completing.

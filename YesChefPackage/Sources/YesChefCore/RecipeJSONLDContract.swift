@@ -9,11 +9,8 @@ public enum RecipeJSONLDContract {
   public static let version = "2"
   public static let marker = "YC-RECIPE-CONTRACT: v\(version)"
 
-  /// The exact Project source the cook uploads to a Yes Chef ChatGPT Project.
-  public static let projectSource = """
-    # Yes Chef Recipe JSON-LD contract — v\(version)
-    \(marker)
-
+  /// The exact Recipe rules shared by the Project source and self-contained hand-offs.
+  public static let rules = """
     Emit exactly one valid schema.org `Recipe` JSON-LD object. Use straight ASCII double quotes (`"`) for all JSON keys and string delimiters. Do not use a Markdown code fence or emit any text outside the JSON object.
 
     Use this base shape:
@@ -39,19 +36,12 @@ public enum RecipeJSONLDContract {
     Omit a field you cannot fill confidently rather than inventing it. Do not include IDs, prices, rationale, commentary, or other application metadata.
     """
 
-  /// The self-contained product rules for a universal handoff that cannot rely on a Project source.
-  static let outputInstructions = """
-    Return one valid schema.org `Recipe` JSON-LD object, and nothing else. Use straight ASCII double quotes (`"`) for every JSON key and string delimiter. Do not use a Markdown code fence.
+  /// The exact Project source the cook uploads to a Yes Chef ChatGPT Project.
+  public static let projectSource = """
+    # Yes Chef Recipe JSON-LD contract — v\(version)
+    \(marker)
 
-    \(example)
-
-    When ingredient groups matter, keep `recipeIngredient` as the complete ordered flat list and add `"yesChef:ingredientSections":[{"name":"group name","recipeIngredient":["ingredient line"]}]`. Do not put ingredient section headings, `HowToSection`, `itemListElement`, or other objects into `recipeIngredient`.
-
-    Call `get_labels` before staging and prefer existing labels. Put labels in the optional `"yesChef:labels":[{"facet":"Cuisine","path":["Mexican","Oaxacan"]},{"label":"Weeknight"}]`. Use a facet/path object for an existing facet and a label object for a loose label. Never invent a facet. Keep `recipeCuisine` and `recipeCategory`; when `yesChef:labels` is absent, Yes Chef uses those fields as labels.
-
-    When capturing a recipe from a published recipe page, include its own photo URL in `image` and include the page URL in `url`. Do not use a generated, stock, or search-result image. An invented or adapted recipe has no image.
-
-    Use `HowToSection` only for named instruction groups. For an unsectioned recipe, use ordered `HowToStep` entries directly in `recipeInstructions`; do not make one section per step. Omit any field you cannot fill confidently rather than inventing it. Do not put IDs, prices, or rationale inside the JSON.
+    \(rules)
     """
 
   /// A compact Project-aware request. It deliberately carries no `YC-HANDOFF` token: raw Recipe JSON-LD

@@ -82,7 +82,7 @@ public struct RecipeHandoffContext: Equatable, Sendable {
       If the request is ambiguous, ask one short question. Prefix each deliverable with its label on a line:
       YC-NEW-RECIPE: A standalone schema.org Recipe JSON-LD for a different dish. Put the YC-NEW-RECIPE: label
       on its own line first, followed by the JSON-LD object. The following object-only rule applies after the label:
-      \(RecipeJSONLDContract.outputInstructions)
+      \(RecipeJSONLDContract.rules)
       \(RecipeReturnLabels.deliverableLines)
       A new recipe must stand alone, without any other deliverable or learnings. If a revision travels with
       section notes, those notes describe the recipe as revised. The Playbook sections below are currently
@@ -262,7 +262,7 @@ public struct RecipeHandoffContext: Equatable, Sendable {
     dish that deserves to stand on its own rather than edit this one. Return it as
     structured schema.org Recipe JSON-LD, following these rules exactly:
 
-    \(RecipeJSONLDContract.outputInstructions)
+    \(RecipeJSONLDContract.rules)
 
     A revision is never a rewritten full recipe; a new recipe is never prose.
 

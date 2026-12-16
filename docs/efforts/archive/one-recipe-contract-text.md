@@ -6,7 +6,7 @@ separately worded copy of the Recipe JSON-LD contract the Project already holds,
 Split the contract's rules out of `projectSource` and embed those exact rules in the prompts instead, so there's one
 text. The Project files don't change, so nothing is re-uploaded. No schema, sync, or UI change.
 
-Implements: [ADR-0042 Amendment 7](../decisions/ADR-0042-workbench-handoff-and-the-return-block.md#amendment-7--a-hand-off-carries-the-recipe-contracts-own-text-2026-12-15).
+Implements: [ADR-0042 Amendment 7](../../decisions/ADR-0042-workbench-handoff-and-the-return-block.md#amendment-7--a-hand-off-carries-the-recipe-contracts-own-text-2026-12-15).
 
 ## Why
 
