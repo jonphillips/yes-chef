@@ -1012,6 +1012,29 @@ Shortcuts and App Intents send all candidates, bounded by the budget.
 Same test as Amd2-D4. `AIHandoff` stays device-local, the selection lives only on the in-memory
 `HandoffExportSource`, and the recipe shape is the verb's own ask (`RecipeJSONLDContract`). No `YC-CONTRACT` bump.
 
+## Amendment 7 — A hand-off carries the Recipe contract's own text (2026-12-15)
+
+**Status: Accepted** on Jon's merge of the plan PR. Brief:
+[`efforts/one-recipe-contract-text.md`](../efforts/one-recipe-contract-text.md).
+
+**Trigger.** Jon asked whether the Project settings and the hand-offs repeat each other. Amd3-D2 kept hand-offs
+self-contained for chats outside the Project, but they carry `outputInstructions`, a second wording of the Recipe
+contract, not the contract. Inside the Project the model reads both, and they've drifted. No test ties them.
+
+### Amd7-D1 — One Recipe contract text; the prompts embed it
+
+`RecipeJSONLDContract.rules` is the contract's body. `projectSource` is its heading and marker plus `rules`, unchanged
+byte for byte, and every hand-off that can return a recipe embeds `rules`. `outputInstructions` goes. Self-contained
+stays (Amd3-D2): with the plugin on, a hand-off pasted into any chat returns through `stage_handoff_return`, and
+ChatGPT doesn't show the model the server instructions (ADR-0060 Amd 5-D6), so the prompt is that chat's only copy.
+The cost is about 2 KB of repeated text inside the Project, against a serialized context many times that. One text
+can't drift, and a contract change reaches every route at once.
+
+### Amd7-D2 — No contract, version, or schema change
+
+`RECIPE-CONTRACT.md` and `PROJECT-INSTRUCTIONS.md` are unchanged, so Jon re-uploads nothing. No `YC-CONTRACT` or
+`YC-RECIPE-CONTRACT` bump.
+
 ## Related
 
 - [ADR-0038](ADR-0038-external-llm-handoff.md) + Amd 1 (`Learning` as the two-part return, the model for D6)
