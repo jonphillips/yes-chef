@@ -189,7 +189,9 @@ only when it's needed.
 
 - **The server's `instructions` carry the recipe contract** (ADR-0007 D6). They're generated from the same
   Core text as `docs/chatgpt/RECIPE-CONTRACT.md` and `PROJECT-INSTRUCTIONS.md`, and a test fails if the two
-  drift. A chat that has the tools needs no Project source.
+  drift. A chat that has the tools needs no Project source. *(Corrected 2026-12-15: not in ChatGPT, which
+  doesn't show the model the server instructions (Amd 5-D6). There the Project, or a self-contained hand-off
+  prompt (ADR-0042 Amd 7), carries the contract.)*
 - **The instructions tell the model what to do when a tool isn't reachable:** if a tool call fails or times
   out (the Mac is asleep, or `tunnel-client` is down), print the contract output for Jon to paste instead.
 - **Nothing is retired.** The `Yes Chef` Project, the Copy actions, Create Recipe's paste, and the **Send to
