@@ -72,6 +72,16 @@ extension AIHandoffTests {
     #expect(experiments.contains("if the cook has settled on a recipe, that recipe as the schema.org Recipe JSON-LD"))
     #expect(context.compareHandoffPrompt().contains("schema.org `Recipe` JSON-LD"))
     #expect(context.experimentsHandoffPrompt().contains("schema.org `Recipe` JSON-LD"))
+    #expect(context.compareHandoffPrompt().contains(RecipeJSONLDContract.rules))
+    #expect(context.experimentsHandoffPrompt().contains(RecipeJSONLDContract.rules))
+    #expect(context.draftHandoffPrompt().contains(RecipeJSONLDContract.rules))
+  }
+
+  @Test
+  func recipeHandoffPromptsCarryTheSharedRecipeRulesVerbatim() {
+    let context = RecipeHandoffContext(recipe: RecipeChatRecipeContext(title: "Cookie Study"))
+    #expect(context.prompt(forTask: .recipe).contains(RecipeJSONLDContract.rules))
+    #expect(context.prompt(forTask: .adjustRecipe).contains(RecipeJSONLDContract.rules))
   }
 
   @Test

@@ -290,6 +290,8 @@ extension RecipeCoreTests {
 
     @Test
     func recipeContractV2DeclaresTheProjectSourceAndCaptureRequest() {
+      #expect(RecipeJSONLDContract.projectSource.hasSuffix(RecipeJSONLDContract.rules))
+      #expect(RecipeJSONLDContract.projectSource.hasPrefix("# Yes Chef Recipe JSON-LD contract — v\(RecipeJSONLDContract.version)\n\(RecipeJSONLDContract.marker)\n\n"))
       #expect(RecipeJSONLDContract.projectSource.contains(RecipeJSONLDContract.marker))
       #expect(RecipeJSONLDContract.projectSource.contains("yesChef:ingredientSections"))
       #expect(RecipeJSONLDContract.projectSource.contains("Never put `HowToSection`"))
