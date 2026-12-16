@@ -1,32 +1,43 @@
 import Dependencies
+import SQLiteData
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 import YesChefCore
 
 final class ShareViewController: UIViewController {
+  @MainActor private static var didBootstrap = false
+  @MainActor private static var bootstrapError: String?
   private var model: ShareCaptureModel?
 
   override func viewDidLoad() {
+    NotificationCenter.default.post(name: Database.resumeNotification, object: nil)
     super.viewDidLoad()
 
-    do {
-      try prepareDependencies {
-        try $0.bootstrapDatabaseForShareExtension()
-      }
-      let model = ShareCaptureModel(extensionContext: extensionContext)
-      self.model = model
-      embed(
-        ShareCaptureView(model: model) { [weak self] isModalInPresentation in
-          self?.isModalInPresentation = isModalInPresentation
+    if !Self.didBootstrap {
+      Self.didBootstrap = true
+      do {
+        try prepareDependencies {
+          try $0.bootstrapDatabaseForShareExtension()
         }
-      )
-      Task { await model.loadSharedPage() }
-    } catch {
-      embed(ShareSetupRequiredView(message: error.localizedDescription) { [weak self] in
+      } catch {
+        Self.bootstrapError = error.localizedDescription
+      }
+    }
+    if let error = Self.bootstrapError {
+      embed(ShareSetupRequiredView(message: error) { [weak self] in
         self?.completeRequest()
       })
+      return
     }
+    let model = ShareCaptureModel(extensionContext: extensionContext)
+    self.model = model
+    embed(
+      ShareCaptureView(model: model) { [weak self] isModalInPresentation in
+        self?.isModalInPresentation = isModalInPresentation
+      }
+    )
+    Task { await model.loadSharedPage() }
   }
 
   private func embed<Content: View>(_ rootView: Content) {
@@ -45,6 +56,7 @@ final class ShareViewController: UIViewController {
   }
 
   private func completeRequest() {
+    NotificationCenter.default.post(name: Database.suspendNotification, object: nil)
     extensionContext?.completeRequest(returningItems: nil)
   }
 }
@@ -154,6 +166,7 @@ final class ShareCaptureModel {
         appGroupIdentifier: try YesChefDatabaseStorage.liveAppGroupIdentifier()
       )
       didSave = true
+      NotificationCenter.default.post(name: Database.suspendNotification, object: nil)
       extensionContext?.completeRequest(returningItems: nil)
     } catch is CancellationError {
     } catch {
@@ -170,6 +183,7 @@ final class ShareCaptureModel {
   }
 
   func discardCaptureButtonTapped() {
+    NotificationCenter.default.post(name: Database.suspendNotification, object: nil)
     extensionContext?.completeRequest(returningItems: nil)
   }
 

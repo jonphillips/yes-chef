@@ -132,9 +132,33 @@ public enum YesChefCloudSync {
 
   // MARK: Start / redrain / pending (forwarded)
 
-  public static func startIfManuallyEnabled() async -> StartResult {
+  public static func startIfManuallyEnabled(
+    defaults: UserDefaults = .standard,
+    accountStatus: (() async throws -> CKAccountStatus)? = nil,
+    startSyncEngine: (() async throws -> Void)? = nil
+  ) async -> StartResult {
+    guard CloudSync.isManuallyEnabled(configuration: configuration, defaults: defaults) else { return .disabled }
+    @Dependency(\.syncEngineAvailable) var available
+    guard available else { return .failed("Sync engine unavailable until next launch") }
+    @Dependency(\.syncStartGate) var gate
     await prepareLaunchDataPasses()
-    let result = await CloudSync.startIfManuallyEnabled(configuration: configuration)
+    let result = await gate.run {
+      var deferred = false
+      let result = await CloudSync.startIfManuallyEnabled(
+        configuration: configuration, defaults: defaults, accountStatus: accountStatus, startSyncEngine: {
+          var started = false
+          try await gate.start {
+            if let startSyncEngine { try await startSyncEngine() }
+            else {
+              @Dependency(\.defaultSyncEngine) var engine
+              try await engine.start()
+            }
+            started = true
+          }
+          deferred = !started
+      })
+      return deferred ? .unavailable("Sync will resume when the app returns to the foreground") : result
+    }
     guard case .started = result else { return result }
 
     Task(priority: .background) {
@@ -223,15 +247,43 @@ public enum YesChefCloudSync {
     stopSyncEngine: (() -> Void)? = nil,
     startSyncEngine: (() async throws -> Void)? = nil
   ) async -> PendingRecordZoneRedrainResult {
+    guard CloudSync.isManuallyEnabled(
+      configuration: configuration, defaults: defaults, environment: environment, arguments: arguments
+    ) else { return .disabled }
+    @Dependency(\.syncEngineAvailable) var available
+    guard available else { return .failed("Sync engine unavailable until next launch") }
     if providedDatabase == nil && startSyncEngine == nil {
       await prepareLaunchDataPasses()
     }
-    return await CloudSync.redrainPendingRecordZoneChangesIfManuallyEnabled(
-      configuration: configuration, defaults: defaults, environment: environment,
-      arguments: arguments, database: providedDatabase,
-      accountStatus: providedAccountStatus, stopSyncEngine: stopSyncEngine,
-      startSyncEngine: startSyncEngine
-    )
+    @Dependency(\.syncStartGate) var gate
+    return await gate.run {
+      var deferred = false
+      let result = await CloudSync.redrainPendingRecordZoneChangesIfManuallyEnabled(
+        configuration: configuration, defaults: defaults, environment: environment,
+        arguments: arguments, database: providedDatabase,
+        accountStatus: providedAccountStatus,
+        stopSyncEngine: {
+          if let stopSyncEngine { stopSyncEngine() }
+          else {
+            @Dependency(\.defaultSyncEngine) var engine
+            engine.stop()
+          }
+        },
+        startSyncEngine: {
+          var started = false
+          try await gate.start {
+            if let startSyncEngine { try await startSyncEngine() }
+            else {
+              @Dependency(\.defaultSyncEngine) var engine
+              try await engine.start()
+            }
+            started = true
+          }
+          deferred = !started
+        }
+      )
+      return deferred ? .unavailable("Sync will resume when the app returns to the foreground") : result
+    }
   }
 
   public static func pendingRecordZoneChangeCount(in database: any DatabaseWriter) async throws -> Int {

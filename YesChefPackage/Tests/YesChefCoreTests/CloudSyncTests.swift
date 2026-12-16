@@ -1,13 +1,15 @@
 import CloudKit
+import CloudSyncKit
 import CustomDump
 import Dependencies
+import DependenciesTestSupport
 import Foundation
 import SQLiteData
 import Testing
 import YesChefCore
 
 extension RecipeCoreTests {
-  @Suite
+  @Suite(.dependencies { $0.syncEngineAvailable = true })
   struct CloudSyncTests {
     @Test
     func syncedTableListMatchesCurrentModelTables() throws {
@@ -325,6 +327,29 @@ extension RecipeCoreTests {
       #expect(result == .restarted)
       #expect(probe.stopCallCount == 1)
       #expect(probe.startCallCount == 1)
+
+      let gate = SyncStartGate()
+      let suiteName = "YesChefRedrainGateTests-\(UUID().uuidString)"
+      let database = extensionBootstrap.database
+      let deferred = await withDependencies {
+        $0.context = .test
+        $0.syncStartGate = gate
+        $0.syncEngineAvailable = true
+      } operation: {
+        Task {
+          let defaults = UserDefaults(suiteName: suiteName)!
+          defaults.set(true, forKey: YesChefCloudSync.enabledDefaultsKey)
+          return await YesChefCloudSync.redrainPendingRecordZoneChangesIfManuallyEnabled(
+            defaults: defaults, environment: [:], arguments: [],
+            database: database, accountStatus: { .available },
+            stopSyncEngine: {
+              #expect(!gate.expire(isSynchronizing: { false }, perform: { _ in }))
+            },
+            startSyncEngine: { Issue.record("Deferred redrain started the engine") }
+          )
+        }
+      }.value
+      if case .unavailable = deferred {} else { Issue.record("Expected a deferred redrain") }
     }
 
     @Test
@@ -353,6 +378,71 @@ extension RecipeCoreTests {
       #expect(probe.stopCallCount == 0)
       #expect(probe.startCallCount == 0)
     }
+  }
+}
+
+extension RecipeCoreTests.CloudSyncTests {
+  @Test
+  func disabledSyncDoesNotRequireAnAvailableEngine() async {
+    let suiteName = "YesChefDisabledSyncTests-\(UUID().uuidString)"
+    await withDependencies {
+      $0.syncEngineAvailable = false
+    } operation: {
+      Task {
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let start = await YesChefCloudSync.startIfManuallyEnabled(defaults: defaults)
+        let redrain = await YesChefCloudSync.redrainPendingRecordZoneChangesIfManuallyEnabled(
+          defaults: defaults, environment: [:], arguments: []
+        )
+        #expect(start == .disabled)
+        #expect(redrain == .disabled)
+      }
+    }.value
+  }
+
+  @Test
+  func liveBootstrapObservesSuspensionAndPublishesEngineAvailability() throws {
+    let url = try temporaryCloudSyncDatabaseURL()
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try withDependencies {
+      $0.context = .live
+    } operation: {
+      var dependencies = DependencyValues()
+      try dependencies.bootstrapDatabase(path: url.path, syncMode: .disabled)
+      #expect(dependencies.defaultDatabase.configuration.observesSuspensionNotifications)
+      #expect(!dependencies.syncEngineAvailable)
+    }
+    try withDependencies {
+      $0.context = .test
+    } operation: {
+      var dependencies = DependencyValues()
+      try dependencies.bootstrapDatabase(path: nil, syncMode: .configured(startImmediately: false))
+      #expect(dependencies.syncEngineAvailable)
+    }
+  }
+
+  @Test
+  func expiredGateDoesNotStartEngine() async throws {
+    let suiteName = "YesChefCloudSyncTests-\(UUID().uuidString)"
+    let bootstrap = try cloudSyncTestShareExtensionBootstrap(at: temporaryCloudSyncDatabaseURL())
+    let gate = SyncStartGate()
+    gate.bootstrapExpired(perform: {})
+    await withDependencies {
+      $0.context = .test
+      $0.syncStartGate = gate
+      $0.syncEngineAvailable = true
+      $0.defaultDatabase = bootstrap.database
+    } operation: {
+      Task {
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.set(true, forKey: YesChefCloudSync.enabledDefaultsKey)
+        let result = await YesChefCloudSync.startIfManuallyEnabled(
+          defaults: defaults, accountStatus: { .available },
+          startSyncEngine: { Issue.record("Deferred start ran the engine") }
+        )
+        if case .unavailable = result {} else { Issue.record("Expected a deferred start") }
+      }
+    }.value
   }
 }
 
