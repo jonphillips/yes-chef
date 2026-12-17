@@ -123,6 +123,18 @@ struct PrepPlanStepEditorDraft: Identifiable {
     workDayOffset = step.workDayOffset
   }
 
+  init(calendarStep: CalendarPrepStepRecord) {
+    stepID = calendarStep.id
+    sessionBand = PrepPlanSessionBand(matching: calendarStep.session) ?? .other
+    customSession = calendarStep.session
+    task = calendarStep.task
+    makeAheadWindow = calendarStep.makeAheadWindow ?? ""
+    timeOfDay = calendarStep.timeOfDay
+    serves = calendarStep.serves ?? ""
+    sourceDish = calendarStep.sourceDish
+    workDayOffset = 0
+  }
+
   var step: PrepPlanStep {
     PrepPlanStep(
       session: sessionBand == .other ? customSession : sessionBand.title,
@@ -141,6 +153,7 @@ struct PrepPlanStepEditorSheet: View {
   @State private var draft: PrepPlanStepEditorDraft
   private let itemRows: [MenuItemRowData]
   private let suggestedSourceDish: MenuItem.ID?
+  private let calendarDishes: [MealPlanItem]
   private let dayCount: Int
   private let placementStartDate: Date?
   let save: (PrepPlanStepEditorDraft) -> Void
@@ -150,6 +163,7 @@ struct PrepPlanStepEditorSheet: View {
     itemRows: [MenuItemRowData],
     dayCount: Int,
     placementStartDate: Date?,
+    calendarDishes: [MealPlanItem] = [],
     save: @escaping (PrepPlanStepEditorDraft) -> Void
   ) {
     let suggestion = draft.sourceDish == nil
@@ -162,6 +176,7 @@ struct PrepPlanStepEditorSheet: View {
     initialDraft.sourceDish = suggestion ?? initialDraft.sourceDish
     _draft = State(initialValue: initialDraft)
     self.itemRows = itemRows
+    self.calendarDishes = calendarDishes
     self.dayCount = dayCount
     self.placementStartDate = placementStartDate
     suggestedSourceDish = suggestion
@@ -210,6 +225,9 @@ struct PrepPlanStepEditorSheet: View {
             Text("No dish").tag(MenuItem.ID?.none)
             ForEach(itemRows) { row in
               Text(row.displayTitle).tag(Optional(row.id))
+            }
+            ForEach(calendarDishes) { dish in
+              Text(dish.title).tag(Optional(dish.id))
             }
           }
           if draft.sourceDish == suggestedSourceDish, suggestedSourceDish != nil {

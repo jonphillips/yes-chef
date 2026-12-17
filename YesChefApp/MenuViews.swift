@@ -231,13 +231,13 @@ struct MenuDetailView: View {
           HandoffMenu(
             paste: {
               let results = UIPasteboard.general.string.map { [$0] } ?? []
-              Task { await handoffTransport.pastedResultsReceived(results, source: .menu(detailModel.menuID)) }
+              Task { await handoffTransport.pastedResultsReceived(results, source: .menuPlanning(detailModel.menuID)) }
             },
             isAskActive: isAskActiveBinding
           ) {
-            Button("Menu") { Task { await handoffTransport.copyPrompt(for: .menu(detailModel.menuID)) } }
+            Button("Menu") { Task { await handoffTransport.copyPrompt(for: .menuPlanning(detailModel.menuID)) } }
             Button("Fresh prep plan") {
-              Task { await handoffTransport.copyPrompt(for: .menu(detailModel.menuID, prepPlanIntent: .regenerate)) }
+              Task { await handoffTransport.copyPrompt(for: .menuPlanning(detailModel.menuID, regenerate: true)) }
             }
             Button("Recipe capture request") { handoffTransport.copyRecipeCaptureRequest() }
           }

@@ -81,7 +81,7 @@ ADR-0062 protects linked rows only. An edit now protects the row too. The design
 records "edited", without misusing provenance as "touched".
 
 **A calendar day gets a real plan** is now [ADR-0073](decisions/ADR-0073-the-calendar-plans-by-range.md) D7, briefed in
-[`planning-handoff-and-calendar-prep`](efforts/planning-handoff-and-calendar-prep.md) (Designed, after Christmas 2026).
+[`planning-handoff-and-calendar-prep`](efforts/archive/planning-handoff-and-calendar-prep.md) (Designed, after Christmas 2026).
 
 **"Up to date" can't see inbound records that never arrived (found 2026-10-27, PROD-CUTOVER Step 4 audit).**
 The iPhone read "Up to date" while missing 199 `ingredientLines` that the iPad had. Sync status counts only a

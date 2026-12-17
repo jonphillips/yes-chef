@@ -493,6 +493,29 @@ public enum MenuRepository {
     return item.id
   }
 
+  /// A hand-off's dish: a `.recipe` suggestion links the live library recipe with its title (case-insensitive),
+  /// or becomes a note when none matches; any other kind is `addComplementItem` (ADR-0073 S4).
+  @discardableResult
+  public static func addResolvedComplementItem(
+    _ suggestion: MenuComplementSuggestion,
+    to menuID: Menu.ID,
+    in db: Database,
+    now: Date,
+    uuid: () -> UUID
+  ) throws -> MenuItem.ID {
+    guard suggestion.kind == .recipe else {
+      return try addComplementItem(suggestion, to: menuID, in: db, now: now, uuid: uuid)
+    }
+    if let recipe = try Recipe.fetchAll(db).first(where: {
+      !$0.archived && $0.title.caseInsensitiveCompare(suggestion.title) == .orderedSame
+    }) {
+      return try addRecipeItem(menuID: menuID, recipeID: recipe.id, dayOffset: suggestion.dayOffset,
+        mealSlot: suggestion.mealSlot, notes: suggestion.body, in: db, now: now, uuid: uuid)
+    }
+    return try addNoteItem(menuID: menuID, title: suggestion.title, notes: suggestion.body,
+      dayOffset: suggestion.dayOffset, mealSlot: suggestion.mealSlot, in: db, now: now, uuid: uuid)
+  }
+
   public static func updateRecipeItem(
     itemID: MenuItem.ID,
     recipeID: Recipe.ID,

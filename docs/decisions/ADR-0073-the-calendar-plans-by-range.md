@@ -5,9 +5,9 @@
 > a selection you make, never a stored thing. Menus go back to being occasions worth reusing next year. Whether a dish
 > is on a grocery list is read from the grocery rows that already name it.
 
-Status: **Accepted** — 2026-12-16, on the merge of its plan PR. D2–D5 built in [#579](https://github.com/jonphillips/yes-chef/pull/579). Briefs:
+Status: **Accepted** — 2026-12-16, on the merge of its plan PR. D2–D5 built in [#579](https://github.com/jonphillips/yes-chef/pull/579), D6–D8 and A2–A6 built in [#582](https://github.com/jonphillips/yes-chef/pull/582). Briefs:
 [`calendar-reorder-and-range-groceries`](../efforts/archive/calendar-reorder-and-range-groceries.md) (D2–D5, before Christmas)
-and [`planning-handoff-and-calendar-prep`](../efforts/planning-handoff-and-calendar-prep.md) (D6–D8, now: Amendment 1-A2).
+and [`planning-handoff-and-calendar-prep`](../efforts/archive/planning-handoff-and-calendar-prep.md) (D6–D8, now: Amendment 1-A2).
 [Amendment 1](#amendment-1--one-list-per-meal-plan-now-and-the-detail-d6d8-left-open-2026-12-17) (2026-12-17) also
 fixes D2's drag in A1, built in [#581](https://github.com/jonphillips/yes-chef/pull/581)
 ([`calendar-drag-one-list`](../efforts/archive/calendar-drag-one-list.md)).

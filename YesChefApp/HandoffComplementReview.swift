@@ -13,8 +13,8 @@ extension HandoffReviewCoordinator {
         presentation: .sheet,
         editableTitle: "Complement",
         editableText: originalEditableText,
-        supportingEvidenceTitle: review.unparsedBlocks.isEmpty ? nil : "Couldn't parse these returned blocks",
-        supportingEvidenceRows: review.unparsedBlocks,
+        supportingEvidenceTitle: review.unparsedBlocks.isEmpty && review.warnings.isEmpty ? nil : "Review notes",
+        supportingEvidenceRows: review.unparsedBlocks + review.warnings,
         commitTitle: "Add to Menu",
         committingTitle: "Adding to Menu…",
         committedTitle: "Added to Menu",
@@ -57,8 +57,8 @@ extension HandoffReviewCoordinator {
   }
 
   private func commitMenuComplement(_ suggestion: MenuComplementSuggestion, to menuID: Menu.ID) throws {
-    _ = try database.write { db in
-      try MenuRepository.addComplementItem(suggestion, to: menuID, in: db, now: now, uuid: { uuid() })
+    try database.write { db in
+      try MenuRepository.addResolvedComplementItem(suggestion, to: menuID, in: db, now: now, uuid: { uuid() })
     }
   }
 

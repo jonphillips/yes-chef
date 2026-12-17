@@ -574,6 +574,7 @@ public enum MealCalendarRepository {
     itemID: MealPlanItem.ID,
     in db: Database
   ) throws {
+    try CalendarPrepRepository.delete(for: itemID, in: db)
     try LearningRepository.deleteAll(sourceType: .mealPlan, sourceID: itemID, in: db)
     try MealPlanItem.find(itemID).delete().execute(db)
   }

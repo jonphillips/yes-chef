@@ -10,6 +10,7 @@ public struct AIHandoffMenuPrepPlanReview: Equatable, Sendable {
   public let prepPlanIntent: AIHandoffPrepPlanIntent
   public let replacementStepCount: Int
   public let dayCount: Int
+  public let scopedDayOffset: Int?
 
   public init(
     handoffID: AIHandoff.ID,
@@ -20,7 +21,8 @@ public struct AIHandoffMenuPrepPlanReview: Equatable, Sendable {
     advisoryNotes: [String] = [],
     prepPlanIntent: AIHandoffPrepPlanIntent = .refine,
     replacementStepCount: Int = 0,
-    dayCount: Int = 1
+    dayCount: Int = 1,
+    scopedDayOffset: Int? = nil
   ) {
     self.handoffID = handoffID
     self.menuID = menuID
@@ -31,5 +33,6 @@ public struct AIHandoffMenuPrepPlanReview: Equatable, Sendable {
     self.prepPlanIntent = prepPlanIntent
     self.replacementStepCount = replacementStepCount
     self.dayCount = dayCount
+    self.scopedDayOffset = scopedDayOffset
   }
 }

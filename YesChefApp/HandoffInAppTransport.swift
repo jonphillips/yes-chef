@@ -316,6 +316,7 @@ final class HandoffInAppTransport {
         try Recipe.find(sourceID).fetchOne(db)?.title
       case .menu:
         try Menu.find(sourceID).fetchOne(db)?.title
+      case .calendarRange: nil
       case .mealPlan:
         try MealPlanItem.find(sourceID).fetchOne(db)?.title
       case .workbench:
@@ -337,6 +338,7 @@ private extension AIHandoffSourceType {
     case .capture: "capture"
     case .recipe: "recipe"
     case .menu: "menu"
+    case .calendarRange: "calendar days"
     case .mealPlan: "meal-plan day"
     case .workbench: "workbench"
     }
@@ -372,49 +374,6 @@ struct HandoffCopyPasteControls: View {
         }
       }
       .accessibilityLabel("Paste \(copyLabel) Result")
-    }
-  }
-}
-
-struct HandoffMenuActions: View {
-  let handoffSource: HandoffExportSource
-  let complementHandoffSource: HandoffExportSource
-  let transport: HandoffInAppTransport
-  var prepLabel = "Hand off · Prep"
-  var pastePrepLabel = "Paste · Prep"
-  var complementLabel = "Hand off · Complement"
-  var pasteComplementLabel = "Paste · Complement"
-
-  var body: some View {
-    Button {
-      Task { await transport.copyPrompt(for: handoffSource) }
-    } label: {
-      Label(prepLabel, systemImage: HandoffSymbol.handOff)
-    }
-    Button {
-      Task {
-        await transport.pastedResultsReceived(
-          [UIPasteboard.general.string ?? ""],
-          source: handoffSource
-        )
-      }
-    } label: {
-      Label(pastePrepLabel, systemImage: HandoffSymbol.paste)
-    }
-    Button {
-      Task { await transport.copyPrompt(for: complementHandoffSource) }
-    } label: {
-      Label(complementLabel, systemImage: HandoffSymbol.handOff)
-    }
-    Button {
-      Task {
-        await transport.pastedResultsReceived(
-          [UIPasteboard.general.string ?? ""],
-          source: complementHandoffSource
-        )
-      }
-    } label: {
-      Label(pasteComplementLabel, systemImage: HandoffSymbol.paste)
     }
   }
 }

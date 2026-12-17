@@ -215,16 +215,10 @@ struct TodayPrepView: View {
             .foregroundStyle(.secondary)
         }
         HStack(alignment: .top, spacing: 12) {
-          Button {
+          PrepStepCheckButton(task: row.step.task, isDone: isDone) {
             detailModel.setPrepPlanStepCompleted(row.step.id, at: isDone ? nil : detailModel.now)
             feedbackTrigger += 1
-          } label: {
-            Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-              .font(.title2)
-              .contentTransition(.symbolEffect(.replace))
           }
-          .buttonStyle(.plain)
-          .accessibilityLabel(isDone ? "Mark \(row.step.task) as not done" : "Mark \(row.step.task) done")
           stepBody(row.step, isDone: isDone, detail: detail)
         }
         let serves = row.step.serves

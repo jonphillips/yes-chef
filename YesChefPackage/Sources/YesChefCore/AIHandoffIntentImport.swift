@@ -133,10 +133,121 @@ private enum AIHandoffReviewStager {
     switch handoff.sourceType {
     case .menu: try menuReview(handoff: handoff, payload: payload, in: db)
     case .recipe: try recipeReview(handoff: handoff, payload: payload, in: db)
+    case .calendarRange: try planningReview(handoff: handoff, payload: payload, in: db)
     case .mealPlan: try mealPlanReview(handoff: handoff, payload: payload, in: db)
     case .workbench: try workbenchReview(handoff: handoff, payload: payload, in: db)
     case .capture: throw AIHandoffIntentImportError.wrongTask
     }
+  }
+
+  private static func planningReview(handoff: AIHandoff, payload: String, in db: Database) throws -> AIHandoffReview {
+    guard handoff.taskType == .planning else { throw AIHandoffIntentImportError.wrongTask }
+    let scope: PlanningScope
+    let dayCount: Int
+    let looseRows: [MealPlanItemRowData]
+    let menuRows: [MealPlanItemRowData]
+    let menu: Menu?
+    let from: Date?
+    let to: Date?
+    switch handoff.sourceType {
+    case .calendarRange:
+      guard let start = handoff.rangeStart, let end = handoff.rangeEnd, start <= end else {
+        throw AIHandoffIntentImportError.wrongTask
+      }
+      scope = .calendar(from: start, to: end)
+      dayCount = (Calendar.current.dateComponents([.day], from: start, to: end).day ?? 0) + 1
+      let rows = try MealCalendarProjection.rows(in: db).filter { $0.item.scheduledDate >= start && $0.item.scheduledDate <= end }
+      looseRows = rows.filter { !$0.isFromMenu }
+      menuRows = rows.filter(\.isFromMenu)
+      menu = nil
+      from = start
+      to = end
+    case .menu:
+      guard let found = try Menu.find(handoff.sourceID).fetchOne(db) else {
+        throw AIHandoffIntentImportError.wrongTask
+      }
+      menu = found
+      scope = .menu(found.id, dayOffset: handoff.dayOffset, dayCount: found.dayCount)
+      dayCount = found.dayCount
+      looseRows = []
+      menuRows = []
+      from = nil
+      to = nil
+    default: throw AIHandoffIntentImportError.wrongTask
+    }
+    let blocks = AIHandoffLabeledBlocks.split(payload)
+    if blocks.contains(where: { $0.0 == "YC-NEW-RECIPE:" }) {
+      guard blocks.count == 1, let text = blocks.first?.1 else { throw AIHandoffIntentImportError.newRecipeMustStandAlone }
+      guard try RecipeAdjustmentFinalize.classify(payload: text) == .newRecipe else {
+        throw AIHandoffIntentImportError.invalidNewRecipe
+      }
+      return .recipeNew(handoffID: handoff.id, text: text)
+    }
+    var items: [AIHandoffReview] = []
+    for (label, text) in blocks where !text.isEmpty {
+      switch label {
+      case "YC-DISHES:":
+        var (dishes, unparsed) = PlanningHandoffParser.dishes(text, dayCount: dayCount, recipes: try Recipe.fetchAll(db))
+        if dishes.isEmpty, !unparsed.isEmpty {
+          items.append(.planningUnfiled(handoffID: handoff.id, text: label + "\n" + text))
+          continue
+        }
+        if menu != nil, let day = handoff.dayOffset {
+          dishes = dishes.map { var dish = $0; dish.dayOffset = day; return dish }
+        }
+        if let menu {
+          let suggestions = dishes.map { dish in
+            MenuComplementSuggestion(kind: dish.recipeID == nil ? .note : .recipe, title: dish.title,
+              body: dish.notes, dayOffset: dish.dayOffset, mealSlot: dish.mealSlot)
+          }
+          items.append(.menuComplement(.init(handoffID: handoff.id, menuID: menu.id,
+            plan: .init(items: suggestions), unparsedBlocks: unparsed, warnings: dishes.compactMap(\.warning))))
+        } else {
+          items.append(.planningDishes(.init(handoffID: handoff.id, scope: scope, dishes: dishes, unparsed: unparsed)))
+        }
+      case "YC-PREP:":
+        let parsed = MenuPrepPlan().parsingEditableReviewText(text, dayCount: menu == nil ? max(2, dayCount) : dayCount)
+        if let from, let to {
+          let parsed = CalendarPrepReviewText.parse(text, from: from, to: to, rows: looseRows + menuRows)
+          let ids = Set(looseRows.map(\.item.id))
+          let count = try CalendarPrepRepository.scopedSteps(from: from, to: to, looseItemIDs: ids, in: db).count
+          items.append(.calendarPrep(.init(handoffID: handoff.id, from: from, to: to, looseItemIDs: ids,
+            steps: parsed.steps, unparsed: parsed.unparsed, warnings: parsed.warnings, replacementCount: count)))
+        } else if let menu {
+          let current = try PrepPlanStepRepository.steps(for: menu.id, in: db)
+          var plan = parsed.plan
+          if let day = handoff.dayOffset {
+            plan.steps = plan.steps.map { var step = $0; step.workDayOffset = day; return step }
+          }
+          let baseline = MenuPrepPlan(steps: current.filter { handoff.dayOffset == nil || $0.workDayOffset == handoff.dayOffset }
+            .map(PrepPlanStep.init))
+          let evidence = AIHandoffReturn.menuPrepEvidence(proposed: plan, current: baseline,
+            intent: handoff.prepPlanIntent, outOfRangeDayCount: parsed.outOfRangeDayCount)
+          items.append(.menuPrepPlan(.init(handoffID: handoff.id, menuID: menu.id, plan: plan,
+            learnings: [], unparsedPlanLines: parsed.unparsedLines, advisoryNotes: evidence,
+            prepPlanIntent: handoff.prepPlanIntent,
+            replacementStepCount: current.filter { handoff.dayOffset == nil || $0.workDayOffset == handoff.dayOffset }.count,
+            dayCount: menu.dayCount, scopedDayOffset: handoff.dayOffset)))
+        }
+      case "YC-LEARNINGS:":
+        let anchor: (AIHandoffSourceType, UUID)?
+        if let menu { anchor = (.menu, menu.id) }
+        else if let first = looseRows.sorted(by: { $0.item.scheduledDate < $1.item.scheduledDate }).first {
+          anchor = (.mealPlan, first.item.id)
+        } else if let first = menuRows.first?.menu { anchor = (.menu, first.id) }
+        else { anchor = nil }
+        if let anchor {
+          items.append(.planningLearnings(.init(handoffID: handoff.id, sourceType: anchor.0, sourceID: anchor.1,
+            texts: AIHandoffReturn.learnings(from: text).learnings)))
+        } else {
+          items.append(.planningUnfiled(handoffID: handoff.id, text: label + "\n" + text))
+        }
+      default:
+        items.append(.planningUnfiled(handoffID: handoff.id, text: label.isEmpty ? text : label + "\n" + text))
+      }
+    }
+    guard !items.isEmpty else { throw AIHandoffIntentImportError.emptyPlan }
+    return .planningItems(handoffID: handoff.id, items: items)
   }
 
   private static func menuReview(handoff: AIHandoff, payload: String, in db: Database) throws -> AIHandoffReview {
@@ -144,27 +255,13 @@ private enum AIHandoffReviewStager {
       throw AIHandoffIntentImportError.wrongTask
     }
     switch handoff.taskType {
+    case .planning: return try planningReview(handoff: handoff, payload: payload, in: db)
     case .prepPlan, .learning:
       let steps = try PrepPlanStepRepository.steps(for: menu.id, in: db)
       let currentPlan = MenuPrepPlan(steps: steps.map(PrepPlanStep.init))
       let returned = AIHandoffReturn.menuPrepPlan(from: payload, currentPlan: currentPlan, dayCount: menu.dayCount)
-      let baseline: MenuPrepPlan
-      switch handoff.prepPlanIntent {
-      case .refine:
-        baseline = currentPlan
-      case .regenerate:
-        baseline = MenuPrepPlan()
-      }
-      let advisoryNotes = AIHandoffReturn.omittedCurrentPrepStepEvidence(
-        proposedPlan: returned.plan,
-        currentPlan: baseline
-      ) + AIHandoffReturn.droppedSourceDishEvidence(
-        proposedPlan: returned.plan,
-        currentPlan: baseline
-      )
-      + (returned.outOfRangeDayCount > 0
-        ? ["\(returned.outOfRangeDayCount) prep plan day header(s) fell outside this menu and were left Flexible."]
-        : [])
+      let advisoryNotes = AIHandoffReturn.menuPrepEvidence(proposed: returned.plan, current: currentPlan,
+        intent: handoff.prepPlanIntent, outOfRangeDayCount: returned.outOfRangeDayCount)
       guard !returned.plan.steps.isEmpty || !returned.learnings.isEmpty else {
         throw AIHandoffIntentImportError.emptyPlan
       }
@@ -238,7 +335,7 @@ private enum AIHandoffReviewStager {
         brief: returned.deliverable,
         learnings: returned.learnings
       ))
-    case .recipe, .prepPlan, .mealPlanMakeAheadStrategy, .mealPlanComplement, .menuComplement,
+    case .planning, .recipe, .prepPlan, .mealPlanMakeAheadStrategy, .mealPlanComplement, .menuComplement,
       .readerFeedbackCuration, .workbenchCompare, .workbenchExperiments, .workbenchDraft:
       throw AIHandoffIntentImportError.wrongTask
     }
@@ -247,24 +344,7 @@ private enum AIHandoffReviewStager {
   private static func labeledRecipeReview(
     handoff: AIHandoff, recipe: Recipe, payload: String, in db: Database
   ) throws -> AIHandoffReview {
-    let regex = try NSRegularExpression(pattern: "(?m)^YC-[A-Z0-9-]+:")
-    let range = NSRange(payload.startIndex..., in: payload)
-    let matches = regex.matches(in: payload, range: range)
-    var blocks: [(String, String)] = []
-    var cursor = payload.startIndex
-    for (index, match) in matches.enumerated() {
-      guard let labelRange = Range(match.range, in: payload) else { continue }
-      if index == 0 {
-        let prefix = String(payload[cursor..<labelRange.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
-        if !prefix.isEmpty { blocks.append(("", prefix)) }
-      }
-      let end = index + 1 < matches.count
-        ? (Range(matches[index + 1].range, in: payload)?.lowerBound ?? payload.endIndex) : payload.endIndex
-      let text = String(payload[labelRange.upperBound..<end]).trimmingCharacters(in: .whitespacesAndNewlines)
-      blocks.append((String(payload[labelRange]), text))
-      cursor = end
-    }
-    if matches.isEmpty { blocks = [("", payload.trimmingCharacters(in: .whitespacesAndNewlines))] }
+    let blocks = AIHandoffLabeledBlocks.split(payload)
     guard blocks.contains(where: { !$0.1.isEmpty }) else { throw AIHandoffIntentImportError.emptyPlan }
     if blocks.contains(where: { $0.0 == "YC-NEW-RECIPE:" }) {
       guard blocks.count == 1, let block = blocks.first else {
@@ -333,7 +413,7 @@ private enum AIHandoffReviewStager {
         handoffID: handoff.id, mealPlanItemID: item.id, scheduledDate: item.scheduledDate,
         plan: returned.plan, unparsedBlocks: returned.unparsedBlocks
       ))
-    case .recipe, .prepPlan, .recipeMakeAhead, .chefItUp, .serveWith, .adjustRecipe, .menuComplement,
+    case .planning, .recipe, .prepPlan, .recipeMakeAhead, .chefItUp, .serveWith, .adjustRecipe, .menuComplement,
       .readerFeedbackCuration, .workbenchCompare, .workbenchExperiments, .workbenchDraft:
       throw AIHandoffIntentImportError.wrongTask
     }
@@ -380,7 +460,7 @@ private enum AIHandoffReviewStager {
         handoffID: handoff.id, workbenchID: handoff.sourceID,
         draftRecipe: draftRecipe, learnings: returned.learnings
       ))
-    case .recipe, .prepPlan, .learning, .recipeMakeAhead, .chefItUp, .serveWith, .adjustRecipe,
+    case .planning, .recipe, .prepPlan, .learning, .recipeMakeAhead, .chefItUp, .serveWith, .adjustRecipe,
       .mealPlanMakeAheadStrategy, .mealPlanComplement, .menuComplement, .readerFeedbackCuration:
       throw AIHandoffIntentImportError.wrongTask
     }

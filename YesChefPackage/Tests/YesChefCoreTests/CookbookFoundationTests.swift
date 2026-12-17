@@ -69,6 +69,7 @@ struct CookbookFoundationTests {
       "Add prep plan completion",
       "Add ingredient name fixes",
       "Create guests",
+      "Create calendar prep steps and planning handoff ranges",
     ])
   }
 

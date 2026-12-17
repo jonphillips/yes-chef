@@ -14,6 +14,8 @@ public struct AIHandoff: Codable, Identifiable, Equatable, Sendable {
   public var dayOffset: Int?
   /// Present only for a recipe-adjustment handoff initiated from one variation.
   public var variationID: RecipeVariation.ID?
+  public var rangeStart: Date?
+  public var rangeEnd: Date?
   public var createdAt: Date
   public var importedAt: Date?
   public var status: AIHandoffStatus
@@ -28,6 +30,8 @@ public struct AIHandoff: Codable, Identifiable, Equatable, Sendable {
     taskType: AIHandoffTaskType,
     dayOffset: Int? = nil,
     variationID: RecipeVariation.ID? = nil,
+    rangeStart: Date? = nil,
+    rangeEnd: Date? = nil,
     createdAt: Date,
     importedAt: Date? = nil,
     status: AIHandoffStatus = .awaitingReturn,
@@ -41,6 +45,8 @@ public struct AIHandoff: Codable, Identifiable, Equatable, Sendable {
     self.taskType = taskType
     self.dayOffset = dayOffset
     self.variationID = variationID
+    self.rangeStart = rangeStart
+    self.rangeEnd = rangeEnd
     self.createdAt = createdAt
     self.importedAt = importedAt
     self.status = status
@@ -66,10 +72,12 @@ public enum AIHandoffSourceType: String, Codable, QueryBindable, QueryDecodable,
   case recipe
   case menu
   case mealPlan
+  case calendarRange
   case workbench
 }
 
 public enum AIHandoffTaskType: String, Codable, QueryBindable, QueryDecodable, Sendable {
+  case planning
   case prepPlan
   case learning
   case recipe
@@ -85,10 +93,11 @@ public enum AIHandoffTaskType: String, Codable, QueryBindable, QueryDecodable, S
   case workbenchExperiments
   case workbenchDraft
 
-  public var acceptsRepeatReturns: Bool { self == .recipe }
+  public var acceptsRepeatReturns: Bool { self == .recipe || self == .planning }
 
   public var title: String {
     switch self {
+    case .planning: "Plan"
     case .prepPlan: "Prep Plan"
     case .learning: "Learnings"
     case .recipe: "Recipe"
@@ -459,6 +468,7 @@ public enum AIHandoffToken {
   }
 
   public enum DeliverableFormat: Sendable {
+    case planning
     case menuPrepPlan
     case menuComplement
     case recipeMakeAhead
@@ -473,6 +483,8 @@ public enum AIHandoffToken {
 
     var discussInstruction: String {
       switch self {
+      case .planning:
+        "the requested planning deliverables"
       case .menuPrepPlan:
         "the paste-ready prep plan"
       case .menuComplement:
@@ -500,6 +512,8 @@ public enum AIHandoffToken {
 
     var immediateInstruction: String {
       switch self {
+      case .planning:
+        "Return the requested planning deliverables in your first response when the cook needs them."
       case .menuPrepPlan:
         "Return the completed prep plan in your first response when the menu needs one."
       case .menuComplement:
@@ -629,25 +643,6 @@ public enum AIHandoffToken {
 
     lines.removeFirst()
     return RoutedText(handoffID: handoffID, payload: lines.joined(separator: "\n"))
-  }
-}
-
-public struct AIHandoffMenuComplementReview: Equatable, Sendable {
-  public let handoffID: AIHandoff.ID
-  public let menuID: Menu.ID
-  public let plan: MenuComplementPlan
-  public let unparsedBlocks: [String]
-
-  public init(
-    handoffID: AIHandoff.ID,
-    menuID: Menu.ID,
-    plan: MenuComplementPlan,
-    unparsedBlocks: [String]
-  ) {
-    self.handoffID = handoffID
-    self.menuID = menuID
-    self.plan = plan
-    self.unparsedBlocks = unparsedBlocks
   }
 }
 
@@ -784,6 +779,11 @@ public struct AIHandoffWorkbenchCompareReview: Equatable, Sendable {
 }
 
 public indirect enum AIHandoffReview: Equatable, Sendable {
+  case planningItems(handoffID: AIHandoff.ID, items: [AIHandoffReview])
+  case planningDishes(AIHandoffPlanningDishesReview)
+  case calendarPrep(AIHandoffCalendarPrepReview)
+  case planningLearnings(AIHandoffPlanningLearnings)
+  case planningUnfiled(handoffID: AIHandoff.ID, text: String)
   case recipeItems(handoffID: AIHandoff.ID, items: [AIHandoffReview])
   case recipeNew(handoffID: AIHandoff.ID, text: String)
   case recipeUnfiled(handoffID: AIHandoff.ID, recipeID: Recipe.ID, text: String)
@@ -801,7 +801,10 @@ public indirect enum AIHandoffReview: Equatable, Sendable {
 
   public var handoffID: AIHandoff.ID {
     switch self {
-    case let .recipeItems(id, _), let .recipeNew(id, _), let .recipeUnfiled(id, _, _): id
+    case let .planningItems(id, _), let .planningUnfiled(id, _), let .recipeItems(id, _), let .recipeNew(id, _), let .recipeUnfiled(id, _, _): id
+    case let .planningDishes(review): review.handoffID
+    case let .calendarPrep(review): review.handoffID
+    case let .planningLearnings(review): review.handoffID
     case let .menuComplement(review): review.handoffID
     case let .menuPrepPlan(review): review.handoffID
     case let .recipeMakeAhead(review): review.handoffID

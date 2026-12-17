@@ -478,7 +478,7 @@ public struct ReaderFeedbackHandoffContext: Equatable, Sendable {
   }
 }
 
-private func bounded(_ context: String) -> String {
+func bounded(_ context: String) -> String {
   let budget = MenuChatContext.frontierSerializedCharacterBudget
   guard context.count > budget else { return context }
   let end = context.index(context.startIndex, offsetBy: budget)
