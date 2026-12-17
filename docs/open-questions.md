@@ -29,18 +29,8 @@ and everything downstream move forward without waiting on it.
 **Parked briefs (ADR-0005 D10 archive sweep, 2026-10-30).** Designed but not scheduled. Each brief sits in
 `efforts/archive/`. Restore one to the root, restated `Designed` or `Ready`, in the plan PR that schedules it.
 
-- **Import-review warnings share IDs, so rows drop (from the #31 review, 2026-06-29; still on `main` 2026-11-21).**
-  `PaprikaImportReviewView` uses `ForEach(…, id: \.message)`, but the `titleOnlyCollision` and
-  `ambiguousImportIdentity` messages don't name the recipe. So two or more collisions in one export get duplicate IDs,
-  and SwiftUI drops rows. Fix: key the rows by `title` plus `kind`, or something unique. In the same file's
-  `rollbackImportedRecipes`, the category loop calls `RecipeCategory.fetchAll(db)` once per category. Fetch it once,
-  and add a comment saying that "batch-created" means `importDates.contains(dateCreated)`.
 - **Cookbook payload photo columns are hand-listed (2026-11-14, #519).** `CookbookPayloadPhotoRow` names every
   `RecipePhoto` column but `displayData`; a new column silently misses cookbook payloads. Add it there, or add a guard.
-- **Flaky `CookbookPublishModelTests.publishWaitsForLibrarySyncThenRunsOnceRescheduled` (2026-11-15, #530).** It
-  checks `progressText == nil` as soon as the fake's profile save lands, but the model still awaits
-  `client.fetchProfile()` before clearing it. Failed 2 of 3 isolated runs on #530's branch, which doesn't touch
-  publishing. Wait for the model's own completion instead of the fake's save count.
 - **Top `safeAreaInset` bars may hide large titles (2026-11-13)** on Workbenches, Recipes, Browsers. Check on device.
 - **Prepared components** ([brief](efforts/archive/prepared-components.md), [ADR-0057](decisions/ADR-0057-prepared-components.md)) —
   a `Recipe.kind` and a directional dish → component edge. Additive schema, so it's safe after the cut. Nothing forces it sooner.
@@ -53,32 +43,11 @@ and everything downstream move forward without waiting on it.
   instead of stacked `Form` sections. It needs a custom layout (not `Form`), so it was kept out of
   `calendar-rail-and-editor-columns`. It pairs naturally with that effort's adaptive-row helper.
 
-**Name-fix parameters still default to `.empty` (found 2026-11-12, reviewing #502).** ADR-0069 D6 renamed
-`canonicalName` so the compiler would find every key comparison. But `PantrySuppression.evaluate`,
-`WorkbenchCompare.ingredientComparison`, `GroceryPantryAssumptions.isPantryStaple`,
-`GroceryIngredientChoice.isAssumedPantryStaple(pantryStaples:)`, `GroceryStoreArea.seed(for:)`,
-`CanonicalIngredient.compoundParts` and `GroceryGeneratedItemDraft.init` take `fixes: IngredientNameFixes = .empty`.
-So a new caller that forgets the argument compiles and silently skips your fixes. Every caller in #502 was checked and
-is correct; the `seed(for:)` callers pass names that are already fixed. Fix: drop the defaults and have tests pass
-`.empty` explicitly. Do it the next time a dispatch touches these files.
-
-**Add Menu and Bring In don't place copied steps by time (found 2026-11-11, reviewing #490).** `MenuBringIn` appends
-copied prep steps after the target's existing steps instead of placing them with `PrepPlanPlacement`. So when a target
-day already has timed steps, the copied ones read after them, out of time order, until the next weave re-sorts the
-plan. The #490 brief left this path out. Fix: place each copied step in turn, as `replace` does. It matters once a
-timed menu is added into another timed menu.
-
 **A staged menu opened on both devices at once can be created twice (found 2026-11-10, reviewing #473).**
 Create Menu writes the menu and then claims the `.ycmenu` file, as the brief specified. Claiming first would lose the
 staged menu if the write then failed. If the iPhone and iPad both open the review before either claims, both can
 create the menu; the second device's `alreadyClaimed` is swallowed. It needs one person reviewing on two devices in
 the same minute. Revisit if a duplicate menu ever shows up: claim first and restore the file on a failed write.
-
-**Editing a Serve With suggestion should protect it from regeneration (Jon decided 2026-11-15).**
-`RecipeServeWithRepository.update` leaves `provenance` at `.model`, so an edited suggestion no longer matches and
-`replaceModelSuggestions` deletes it on the next regeneration. ADR-0048 meant regeneration to keep the cook's work;
-ADR-0062 protects linked rows only. An edit now protects the row too. The design question for the brief: how a row
-records "edited", without misusing provenance as "touched".
 
 **A calendar day gets a real plan** is now [ADR-0073](decisions/ADR-0073-the-calendar-plans-by-range.md) D7, briefed in
 [`planning-handoff-and-calendar-prep`](efforts/archive/planning-handoff-and-calendar-prep.md) (Designed, after Christmas 2026).
@@ -128,11 +97,6 @@ arc is closed ([[restore-is-authoritative]]); restore is authoritative **only ag
   (and `syncChanges` sends before it fetches), the root of OQ6. Check 1.13.0's conflict fix (#574) first.
 
 **Small follow-ups — fold into a passing dispatch:**
-- **The Adjust extractor's prompt is framed for a conversation, but it's handed a decision** (silent
-  under-extraction). `HandoffReviewCoordinator.draftRecipeAdjustment` wraps a finished brief as one `.user`
-  message, while the instructions describe a cooking conversation the user is asking to review, so a decided
-  revision reads as an in-progress ask; a 3-change brief yielding 2 ops just looks shorter. *Fix:* a task-specific
-  framing for the brief path, not a second client.
 - **`stageReaderFeedback` defaults `unparsedLines` to `[]`**, so accepting a single tip through the *in-app*
   path clears the evidence banner (cosmetic).
 - **Calendar complement review validation has no test through the real builders (2026-11-06).** `validateText`

@@ -3,7 +3,7 @@
 > **One-line:** Each Serve With row stays free text and can also point at one recipe. A linked chip opens that recipe.
 > Linking is the cook's act: the model never sees or sets a link. It adds one nullable, synced column.
 
-Status: **Accepted** — 2026-11-04. Effort:
+Status: **Accepted** — 2026-11-04; Amendment 1 2026-12-17. Effort:
 [`efforts/archive/serve-with-recipe-links.md`](../efforts/archive/serve-with-recipe-links.md).
 Origin: Jon's 2026-11-04 dogfood pass: *"Serve with is kind of pointless because you can only enter Freeform text. There
 should be some sort of recipe selector as well? What are we doing here?"* He chose optional links the same day.
@@ -97,3 +97,22 @@ steps are held in [`device-passes.md`](../device-passes.md).
 - Existing rows are untouched: every row starts unlinked, and nothing needs backfilling.
 - Linked rows are visually distinct, so the strip shows which pairings you can cook from here.
 - An "add this pairing to the menu" action becomes possible. It isn't part of this decision.
+
+## Amendment 1 — An edited suggestion survives regeneration (2026-12-17)
+
+Jon decided on 2026-11-15 that editing a Serve With suggestion protects it, as D4 protects a link. On 2026-12-17 he
+chose how a row records the edit. Effort: [`efforts/serve-with-edits-survive.md`](../efforts/serve-with-edits-survive.md).
+
+- **A1 — One nullable, synced column, `editedAt`.** `RecipeServeWithRepository.update` sets it to `now` when the cook
+  changes a `.model` row's title or note. It is never cleared, and a hand-authored row never gets one. Existing rows
+  start `nil`, and nothing is backfilled. `provenance` is unchanged, for D4's reason: it says who wrote the row, not
+  whether the cook has touched it.
+- **A2 — Regeneration keeps an edited row, as it keeps a linked one.** `replaceModelSuggestions` never deletes a row
+  with `editedAt` set. A returned suggestion whose title matches an edited row's current title matches that row, so
+  it isn't added a second time.
+- **A3 — The row says so.** Where the item editor says "Suggested", an edited row says "Suggested, edited".
+- **Rejected:** a `provenance` case such as `.modelEdited`, because an older build reading an unknown value fails to
+  decode the row, and the value would still mean "touched". Flipping to `.handAuthored`, for the reason D4's
+  rejection gives. Inferring an edit from `dateModified`, because reordering and linking bump it too.
+- **Consequences:** one more field in CloudKit Production, permanently, deployed before any TestFlight build that
+  writes it.
