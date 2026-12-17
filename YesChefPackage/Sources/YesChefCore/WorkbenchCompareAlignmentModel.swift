@@ -42,22 +42,25 @@ public final class WorkbenchCompareAlignmentModel {
   public func ingredientsSegmentAppeared(
     working: RecipeDetailData?,
     candidates: [RecipeDetailData],
+    fixes: IngredientNameFixes,
     tier: ModelTier
   ) async {
-    await load(working: working, candidates: candidates, tier: tier, refresh: false)
+    await load(working: working, candidates: candidates, fixes: fixes, tier: tier, refresh: false)
   }
 
   public func refreshButtonTapped(
     working: RecipeDetailData?,
     candidates: [RecipeDetailData],
+    fixes: IngredientNameFixes,
     tier: ModelTier
   ) async {
-    await load(working: working, candidates: candidates, tier: tier, refresh: true)
+    await load(working: working, candidates: candidates, fixes: fixes, tier: tier, refresh: true)
   }
 
   private func load(
     working: RecipeDetailData?,
     candidates: [RecipeDetailData],
+    fixes: IngredientNameFixes,
     tier: ModelTier,
     refresh: Bool
   ) async {
@@ -103,7 +106,7 @@ public final class WorkbenchCompareAlignmentModel {
     }
 
     do {
-      let outcome = try await aligner(working: working, candidates: candidates, tier: tier)
+      let outcome = try await aligner(working: working, candidates: candidates, fixes: fixes, tier: tier)
       try Task.checkCancellation()
       guard token == loadToken else { return }
       let record = CachedCompareAlignment(contentSignature: key.contentSignature, outcome: outcome)

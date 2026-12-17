@@ -87,7 +87,7 @@ private struct PaprikaImportRecipeRows: View {
               .font(.caption)
               .foregroundStyle(result.status.reviewColor)
           }
-          ForEach(result.warnings, id: \.message) { warning in
+          ForEach(Array(result.warnings.enumerated()), id: \.offset) { _, warning in
             Text(warning.message)
               .font(.caption)
               .foregroundStyle(.secondary)
@@ -104,7 +104,7 @@ private struct PaprikaImportWarningSections: View {
   var body: some View {
     if !draft.parseResult.warnings.isEmpty {
       Section("Parse Warnings") {
-        ForEach(draft.parseResult.warnings, id: \.reviewTitle) { warning in
+        ForEach(Array(draft.parseResult.warnings.enumerated()), id: \.offset) { _, warning in
           Text(warning.reviewTitle)
             .foregroundStyle(.secondary)
         }
@@ -113,8 +113,8 @@ private struct PaprikaImportWarningSections: View {
 
     if !draft.preview.warnings.isEmpty {
       Section("Identity Warnings") {
-        ForEach(draft.preview.warnings, id: \.message) { warning in
-          Text(warning.message)
+        ForEach(Array(draft.preview.warnings.enumerated()), id: \.offset) { _, warning in
+          Text("\(warning.title) · \(warning.message)")
             .foregroundStyle(.secondary)
         }
       }

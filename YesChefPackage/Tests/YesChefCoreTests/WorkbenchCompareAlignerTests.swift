@@ -184,7 +184,7 @@ extension RecipeCoreTests {
       let fixture = BirriaFixture()
       let expected = WorkbenchCompare.ingredientComparison(
         working: fixture.working,
-        candidates: [fixture.candidate, fixture.secondCandidate]
+        candidates: [fixture.candidate, fixture.secondCandidate], fixes: .empty
       )
 
       let outcome = try await alignedOutcome(fixture: fixture, response: "Here are some rows.")
@@ -198,7 +198,7 @@ extension RecipeCoreTests {
       let fixture = BirriaFixture()
       let expected = WorkbenchCompare.ingredientComparison(
         working: fixture.working,
-        candidates: [fixture.candidate, fixture.secondCandidate]
+        candidates: [fixture.candidate, fixture.secondCandidate], fixes: .empty
       )
 
       let emptyText = try await alignedOutcome(fixture: fixture, response: "   ")
@@ -215,7 +215,7 @@ extension RecipeCoreTests {
       let fixture = BirriaFixture()
       let expected = WorkbenchCompare.ingredientComparison(
         working: fixture.working,
-        candidates: [fixture.candidate, fixture.secondCandidate]
+        candidates: [fixture.candidate, fixture.secondCandidate], fixes: .empty
       )
 
       let maxTokens = try await alignedOutcome(
@@ -240,7 +240,7 @@ extension RecipeCoreTests {
       let fixture = BirriaFixture()
       let expected = WorkbenchCompare.ingredientComparison(
         working: fixture.working,
-        candidates: [fixture.candidate, fixture.secondCandidate]
+        candidates: [fixture.candidate, fixture.secondCandidate], fixes: .empty
       )
 
       let outcome = try await alignedOutcome(
@@ -298,7 +298,7 @@ extension RecipeCoreTests {
         }
       } operation: {
         let client = WorkbenchCompareAlignerClient.liveValue
-        _ = try await client(working: detail, candidates: [], tier: .frontier(.openai))
+        _ = try await client(working: detail, candidates: [], fixes: .empty, tier: .frontier(.openai))
       }
 
       let request = await recorder.first()
@@ -327,6 +327,7 @@ extension RecipeCoreTests {
         return try await client(
           working: fixture.working,
           candidates: [fixture.candidate, fixture.secondCandidate],
+          fixes: .empty,
           tier: .frontier(.anthropic)
         )
       }

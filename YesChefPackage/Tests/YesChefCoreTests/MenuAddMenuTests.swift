@@ -238,3 +238,37 @@ extension RecipeCoreTests {
     }
   }
 }
+
+extension RecipeCoreTests {
+  @Test
+  func addMenuPlacesTimedStepsAmongTargetSteps() throws {
+    @Dependency(\.defaultDatabase) var database
+    let now = Date(timeIntervalSinceReferenceDate: 910_200_000)
+    let target = Menu(id: UUID(), title: "Three days", dayCount: 3, dateCreated: now, dateModified: now)
+    let source = Menu(id: UUID(), title: "One day", dayCount: 1, dateCreated: now, dateModified: now)
+    let single = Menu(id: UUID(), title: "Single", dayCount: 1, dateCreated: now, dateModified: now)
+    let earlyID = UUID()
+    let lateID = UUID()
+    try database.write { db in
+      for menu in [target, source, single] { try Menu.insert { menu }.execute(db) }
+      for step in [
+        PrepPlanStepRecord(id: earlyID, menuID: target.id, sortOrder: 0, session: "The day of", task: "Early",
+          timeOfDay: 480, workDayOffset: 1),
+        PrepPlanStepRecord(id: lateID, menuID: target.id, sortOrder: 1, session: "The day of", task: "Late",
+          timeOfDay: 840, workDayOffset: 1),
+        PrepPlanStepRecord(id: UUID(), menuID: source.id, sortOrder: 0, session: "The day of", task: "Middle", timeOfDay: 600),
+        PrepPlanStepRecord(id: UUID(), menuID: source.id, sortOrder: 1, session: "Flexible", task: "Untimed"),
+        PrepPlanStepRecord(id: UUID(), menuID: single.id, sortOrder: 0, session: "The day of", task: "Existing", timeOfDay: 840),
+      ] { try PrepPlanStepRecord.insert { step }.execute(db) }
+
+      try MenuRepository.addMenu(sourceMenuID: source.id, into: target.id, startDayOffset: 1, in: db, now: now, uuid: { UUID() })
+      let steps = try PrepPlanStepRepository.steps(for: target.id, in: db)
+      #expect(steps.map(\.task) == ["Early", "Middle", "Late", "Untimed"])
+      #expect(steps.map(\.sortOrder) == [0, 1, 2, 3])
+      #expect(steps[0].id == earlyID && steps[2].id == lateID)
+
+      try MenuRepository.addMenu(sourceMenuID: source.id, into: single.id, startDayOffset: 0, in: db, now: now, uuid: { UUID() })
+      #expect(try PrepPlanStepRepository.steps(for: single.id, in: db).map(\.task) == ["Existing", "Middle", "Untimed"])
+    }
+  }
+}

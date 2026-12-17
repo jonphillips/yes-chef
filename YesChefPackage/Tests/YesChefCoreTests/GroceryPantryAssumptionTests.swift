@@ -19,7 +19,7 @@ extension RecipeCoreTests {
             unit: "tablespoons",
             item: "olive oil",
             sortOrder: 0
-          )
+          ), fixes: .empty
         ),
         true
       )
@@ -32,7 +32,7 @@ extension RecipeCoreTests {
             originalText: "Salt and freshly ground black pepper",
             item: "Salt and freshly ground black pepper",
             sortOrder: 1
-          )
+          ), fixes: .empty
         ),
         true
       )
@@ -48,7 +48,7 @@ extension RecipeCoreTests {
             unit: "cup",
             item: "sugar",
             sortOrder: 2
-          )
+          ), fixes: .empty
         ),
         false
       )
@@ -69,7 +69,7 @@ extension RecipeCoreTests {
             item: "sugar",
             sortOrder: 0
           ),
-          pantryStaples: ["sugar"]
+          pantryStaples: ["sugar"], fixes: .empty
         ),
         true
       )

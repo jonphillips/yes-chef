@@ -34,6 +34,7 @@ public struct WorkbenchCompareAlignerClient: Sendable {
   public var align: @Sendable (
     _ working: RecipeDetailData?,
     _ candidates: [RecipeDetailData],
+    _ fixes: IngredientNameFixes,
     _ tier: ModelTier
   ) async throws -> WorkbenchAlignedComparison
 
@@ -41,6 +42,7 @@ public struct WorkbenchCompareAlignerClient: Sendable {
     align: @escaping @Sendable (
       _ working: RecipeDetailData?,
       _ candidates: [RecipeDetailData],
+      _ fixes: IngredientNameFixes,
       _ tier: ModelTier
     ) async throws -> WorkbenchAlignedComparison
   ) {
@@ -50,16 +52,17 @@ public struct WorkbenchCompareAlignerClient: Sendable {
   public func callAsFunction(
     working: RecipeDetailData?,
     candidates: [RecipeDetailData],
+    fixes: IngredientNameFixes,
     tier: ModelTier
   ) async throws -> WorkbenchAlignedComparison {
-    try await align(working, candidates, tier)
+    try await align(working, candidates, fixes, tier)
   }
 }
 
 extension WorkbenchCompareAlignerClient: DependencyKey {
-  public static let liveValue = WorkbenchCompareAlignerClient { working, candidates, tier in
+  public static let liveValue = WorkbenchCompareAlignerClient { working, candidates, fixes, tier in
     @Dependency(\.modelClient) var modelClient
-    let deterministic = WorkbenchCompare.ingredientComparison(working: working, candidates: candidates)
+    let deterministic = WorkbenchCompare.ingredientComparison(working: working, candidates: candidates, fixes: fixes)
     let call = ModelCall(
       surface: .workbench,
       task: .workbenchComparison,
@@ -88,9 +91,9 @@ extension WorkbenchCompareAlignerClient: DependencyKey {
     )
   }
 
-  public static let testValue = WorkbenchCompareAlignerClient { working, candidates, _ in
+  public static let testValue = WorkbenchCompareAlignerClient { working, candidates, fixes, _ in
     WorkbenchAlignedComparison(
-      comparison: WorkbenchCompare.ingredientComparison(working: working, candidates: candidates),
+      comparison: WorkbenchCompare.ingredientComparison(working: working, candidates: candidates, fixes: fixes),
       source: .aligned
     )
   }

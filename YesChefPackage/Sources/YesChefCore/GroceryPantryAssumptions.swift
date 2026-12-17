@@ -7,14 +7,14 @@ public enum GroceryPantryAssumptions {
     pantryItems.filter { $0.policy == .unlimited }.map(\.title)
   }
 
-  public static func isPantryStaple(_ line: IngredientLine, fixes: IngredientNameFixes = .empty) -> Bool {
+  public static func isPantryStaple(_ line: IngredientLine, fixes: IngredientNameFixes) -> Bool {
     isPantryStaple(line, pantryStaples: defaultStaples, fixes: fixes)
   }
 
   public static func isPantryStaple(
     _ line: IngredientLine,
     pantryStaples: [String],
-    fixes: IngredientNameFixes = .empty
+    fixes: IngredientNameFixes
   ) -> Bool {
     let pantryStapleSet = Set(pantryStaples.compactMap(fixes.canonicalName))
     if let canonicalName = line.canonicalIngredientName,

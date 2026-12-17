@@ -4,7 +4,7 @@ import Foundation
 import LLMClientKit
 import SQLiteData
 import Testing
-import YesChefCore
+@testable import YesChefCore
 
 extension RecipeCoreTests {
   @Suite
@@ -415,14 +415,55 @@ extension RecipeCoreTests {
     }
 
     @Test
+    func conversationPromptKeepsItsOriginalWording() {
+      let date = Date(timeIntervalSinceReferenceDate: 819_200_000)
+      let detail = RecipeDetailData(recipe: Recipe(
+        id: SampleUUIDSequence.uuid(31_502), title: "Lemon Pasta", dateCreated: date, dateModified: date
+      ))
+      let messages = [RecipeChatMessage(role: .user, text: "Add lemon"), RecipeChatMessage(role: .assistant, text: "Try zest")]
+      expectNoDifference(
+        RecipeAdjustmentClient.prompt(source: .conversation(selection: "Sauce", messages: messages), detail: detail),
+        """
+        Current recipe:
+        - Title: Lemon Pasta
+        Ingredients:
+        Instructions:
+
+        User-selected subject:
+        Sauce
+
+        Conversation so far:
+        User: Add lemon
+        Assistant: Try zest
+
+        Extract only the concrete recipe edit the user is asking to review.
+        """
+      )
+    }
+
+    @Test
+    func decidedBriefPromptRequestsEveryChange() {
+      let date = Date(timeIntervalSinceReferenceDate: 819_200_000)
+      let detail = RecipeDetailData(recipe: Recipe(
+        id: SampleUUIDSequence.uuid(31_503), title: "Lemon Pasta", dateCreated: date, dateModified: date
+      ))
+      let brief = "Add lemon. Reduce salt. Toast the garlic."
+      let prompt = RecipeAdjustmentClient.prompt(source: .decidedBrief(brief), detail: detail)
+      #expect(prompt.contains(brief))
+      #expect(prompt.contains("already decided"))
+      #expect(prompt.contains("every concrete change"))
+      #expect(prompt.contains("one operation per change"))
+      #expect(!prompt.contains("Conversation so far"))
+    }
+
+    @Test
     func liveClientThrowsOnTruncatedResponse() async throws {
       await #expect(throws: RecipeAdjustmentError.responseTruncated) {
         try await withDependencies {
           $0.modelClient = StubModelClient { _ in ModelResponse(text: "", stopReason: "length") }
         } operation: {
           try await RecipeAdjustmentClient.liveValue(
-            selection: "make it brighter",
-            messages: [],
+            source: .conversation(selection: "make it brighter", messages: []),
             detail: RecipeDetailData(
               recipe: Recipe(
                 id: SampleUUIDSequence.uuid(31_500),
@@ -445,8 +486,7 @@ extension RecipeCoreTests {
           $0.modelClient = StubModelClient { _ in ModelResponse(text: "partial", stopReason: "content_filter") }
         } operation: {
           try await RecipeAdjustmentClient.liveValue(
-            selection: "make it vegetarian",
-            messages: [],
+            source: .conversation(selection: "make it vegetarian", messages: []),
             detail: RecipeDetailData(
               recipe: Recipe(
                 id: SampleUUIDSequence.uuid(31_501),

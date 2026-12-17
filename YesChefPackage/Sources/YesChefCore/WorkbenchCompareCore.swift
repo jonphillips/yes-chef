@@ -63,7 +63,7 @@ public enum WorkbenchCompare {
   public static func ingredientComparison(
     working: RecipeDetailData?,
     candidates: [RecipeDetailData],
-    fixes: IngredientNameFixes = .empty
+    fixes: IngredientNameFixes
   ) -> IngredientComparison {
     var sources: [(role: IngredientMatrixColumn.Role, detail: RecipeDetailData)] = []
     if let working {

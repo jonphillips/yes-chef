@@ -46,8 +46,7 @@ extension HandoffReviewCoordinator {
     )
 
     let proposal = try await recipeAdjustmentClient(
-      selection: "",
-      messages: [RecipeChatMessage(role: .user, text: trimmedBrief)],
+      source: .decidedBrief(trimmedBrief),
       detail: detail,
       tier: resolvedTier.tier,
       tierResolution: resolvedTier.resolution

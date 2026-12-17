@@ -73,8 +73,7 @@ extension RecipeDetailModel {
           throw RecipeDetailError.missingRecipeForAdjustment
         }
         return try await recipeAdjustmentClient(
-          selection: selection,
-          messages: messages,
+          source: .conversation(selection: selection, messages: messages),
           detail: detail,
           tier: chatModel.activeTier,
           tierResolution: .callerProvided

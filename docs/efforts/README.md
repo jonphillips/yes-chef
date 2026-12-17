@@ -28,6 +28,5 @@ discoverable"):
 | Brief | Implements | Status |
 | --- | --- | --- |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
-| [bring-in-places-by-time.md](bring-in-places-by-time.md) | defect fix + three follow-ups | Ready |
 | [serve-with-edits-survive.md](serve-with-edits-survive.md) | ADR-0062 Amd 1 | Ready |
 

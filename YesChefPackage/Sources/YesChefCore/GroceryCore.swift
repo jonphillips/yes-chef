@@ -273,7 +273,7 @@ public enum GroceryRepository {
       canonicalName: canonicalName,
       quantityText: quantityText?.nonEmptyGroceryText,
       unit: unit?.nonEmptyGroceryText,
-      aisle: aisle?.nonEmptyGroceryText ?? GroceryStoreArea.seed(for: fixes.canonicalName(canonicalName))?.title,
+      aisle: aisle?.nonEmptyGroceryText ?? GroceryStoreArea.seed(for: canonicalName, fixes: fixes)?.title,
       notes: notes?.nonEmptyGroceryText,
       sortOrder: try nextItemSortOrder(groceryListID: groceryListID, in: db),
       dateCreated: now,

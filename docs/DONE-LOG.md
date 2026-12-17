@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-17 — Copied prep steps land in time order, plus three cleanups (`effort/bring-in-places-by-time`)
+
+- **Result:** Place copied and moved prep steps by time, retain import warnings and linked categories, require explicit name fixes, and frame decided adjustment briefs as decisions.
+- **Verification:** Ran against f419481 (pushed to origin/effort/bring-in-places-by-time). Passed: swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation test; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build. Failed: xcodebuild test-without-building -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO (exit 65). 956 package tests and 22 MCP tests passed. The signed app test run passed 207 tests. The unsigned app test host crashed during CloudKit initialization before connecting.
+- **Owed:** bring-in-places-by-time's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-17 — Pasted hand-off returns report JSON errors (`effort/handoff-paste-errors`)
 
 - **Result:** Separated joined hand-off headers before routing and surfaced JSON parser errors for malformed reader-feedback returns. Added regression coverage for corrected and malformed pastes and newer markers.
