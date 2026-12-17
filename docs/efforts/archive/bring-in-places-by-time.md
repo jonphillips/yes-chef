@@ -84,7 +84,7 @@ on these changes, and to extract every concrete change it lists, one op per chan
 ## Verify
 
 `scripts/check-drift.sh`, the generic iOS build, `swift test` for the package, and `YesChefTests`, because
-`HandoffReviewCoordinator` is app model code ([`verification.md`](../verification.md)).
+`HandoffReviewCoordinator` is app model code ([`verification.md`](../../verification.md)).
 
 ## Done when
 
