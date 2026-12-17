@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-17 — An edited Serve With suggestion survives regeneration (`effort/serve-with-edits-survive`)
+
+- **Result:** Suggested Serve With rows record edits and survive regeneration with their identity and order intact. Copies and bundles retain the timestamp, and the editor shows Suggested, edited.
+- **Verification:** Ran against f1302ca (pushed to origin/effort/serve-with-edits-survive). Passed: xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation test; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. 959 Core tests passed with 3 known issues. All 22 MCP tests and 207 YesChefTests passed. The generic iOS build, strict lint and check-drift passed.
+- **Owed:** serve-with-edits-survive's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-17 — Copied prep steps land in time order, plus three cleanups (`effort/bring-in-places-by-time`)
 
 - **Result:** Place copied and moved prep steps by time, retain import warnings and linked categories, require explicit name fixes, and frame decided adjustment briefs as decisions.

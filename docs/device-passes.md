@@ -39,13 +39,14 @@ Dev, on CloudKit Development.
 - **planning-handoff-and-calendar-prep:** TestFlight after the CloudKit deploy, iPad then iPhone. On Calendar choose Hand off Days for Dec 22–27 and copy the prompt → plan dishes, a new recipe and prep in ChatGPT. Paste and accept → the recipe appears in From Chat and dishes appear on their dates. Open Prep on Dec 23 → calendar and menu steps appear together. Check a step → it syncs to iPhone. Add a step and delete its dish → its steps disappear. In the Christmas menu hand off Menu and paste dishes and prep → both appear in the menu. ([brief](efforts/archive/planning-handoff-and-calendar-prep.md))
 - **handoff-paste-errors:** On iPad, in Browser capture a recipe with comments, choose Curate and Copy Prompt, then paste a return with a commentNumbers list missing its brackets → the alert identifies invalid JSON and its line and column without mentioning a contract marker. Fix the brackets and paste everything on one line → the tips appear for review. ([brief](efforts/archive/handoff-paste-errors.md))
 - **bring-in-places-by-time:** On iPad, in the Christmas menu (multi-day, timed prep), Add Menu a menu whose prep has a time on one of those days → the copied step sits at its time among that day's steps, not at the bottom. In an Adjust hand-off, paste a brief that lists three changes → the review shows all three. ([brief](efforts/archive/bring-in-places-by-time.md))
+- **serve-with-edits-survive:** TestFlight after the CloudKit deploy, iPhone then iPad. On a recipe with suggested Serve With items, edit a suggestion’s title → it reads Suggested, edited. Regenerate Serve With → the edited item keeps your words and unedited suggestions are replaced. Open the recipe on iPad → the edited item matches. ([brief](efforts/archive/serve-with-edits-survive.md))
 
 ## Held
 
-- **Serve With `editedAt` CloudKit deploy:** The architect imports `recipeServeWith editedAt` and
-  `sqlitedata_icloud_userModificationTime_editedAt` into Development with `cktool` and checks that the export differs only
-  by those fields. Jon deploys them to Production in the CloudKit Console before any TestFlight build containing
-  [serve-with-edits-survive](efforts/serve-with-edits-survive.md) uploads.
+- **Serve With `editedAt` CloudKit deploy:** Architect imports the two fields into Development with `cktool` → export differs only by those fields.
+  The fields are `recipeServeWith editedAt` and `sqlitedata_icloud_userModificationTime_editedAt`.
+  Jon deploys them in the CloudKit Console → Production contains both fields. Hold TestFlight uploads until this is done.
+  ([brief](efforts/archive/serve-with-edits-survive.md))
 
 - **Cockpit Find handoff — the two-app round trip ([ADR-0058](decisions/ADR-0058-cockpit-find-referral-transport.md), PRs [#322](https://github.com/jonphillips/yes-chef/pull/322) + [#325](https://github.com/jonphillips/yes-chef/pull/325)), no schema.** This is Cockpit's S-join, so it is owed **after Cockpit S-c2** (verdict drain) lands; until then, Yes
   Chef's half can only be seen in `AppLog.handoff`. On device:
