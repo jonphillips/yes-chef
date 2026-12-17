@@ -284,8 +284,7 @@ private struct MealCalendarNavigationToolbar: ToolbarContent {
           set: { if $0 != isChatOpen { chatButtonTapped() } }
         )
       ) {
-        Button("Make-ahead") { performHandoff(paste: false) }
-        Button("Complement") { performHandoff(paste: false, complement: true) }
+        Button("Hand off this day") { performHandoff(paste: false) }
       }
       Menu {
         Button {
@@ -307,16 +306,10 @@ private struct MealCalendarNavigationToolbar: ToolbarContent {
     }
   }
 
-  private func performHandoff(paste: Bool, complement: Bool = false) {
-    guard let sources = HandoffExportSource.mealPlanSources(on: model.selectedDate, rows: model.selectedDayRows) else {
-      handoffTransport.errorMessage = "No meals on this day to hand off."
-      handoffTransport.isShowingError = true
-      return
-    }
-    let source = complement ? sources.complement : sources.makeAhead
+  private func performHandoff(paste: Bool) {
+    let source = HandoffExportSource.calendarRange(from: model.selectedDate, to: model.selectedDate)
     if paste {
-      let results = UIPasteboard.general.string.map { [$0] } ?? []
-      Task { await handoffTransport.pastedResultsReceived(results, source: source) }
+      Task { await handoffTransport.pastedResultsReceived([UIPasteboard.general.string ?? ""], source: source) }
     } else {
       Task { await handoffTransport.copyPrompt(for: source) }
     }
@@ -862,10 +855,6 @@ private struct MealCalendarWeekCell: View {
   let action: () -> Void
   @State private var handoffTransport = HandoffInAppTransport()
 
-  private var handoffSources: HandoffExportSource.MealPlanSources? {
-    HandoffExportSource.mealPlanSources(on: summary.date, rows: summary.rows)
-  }
-
   var body: some View {
     ZStack(alignment: .topTrailing) {
       Button(action: action) {
@@ -879,7 +868,7 @@ private struct MealCalendarWeekCell: View {
                 .font(.title3.weight(.bold))
                 .foregroundStyle(isToday ? Color.accentColor : Color.primary)
             }
-            Spacer(minLength: handoffSources == nil ? 0 : 32)
+            Spacer(minLength: 32)
             if summary.hasGuests { Image(symbol: .guest).font(.caption).foregroundStyle(.secondary) }
           }
 
@@ -906,23 +895,19 @@ private struct MealCalendarWeekCell: View {
       }
       .buttonStyle(.plain)
 
-      if let sources = handoffSources {
-        Menu {
-          HandoffMenuActions(
-            handoffSource: sources.makeAhead,
-            complementHandoffSource: sources.complement,
-            transport: handoffTransport,
-            prepLabel: "Hand off · Make-ahead",
-            pastePrepLabel: "Paste · Make-ahead",
-            complementLabel: "Hand off · Complement",
-            pasteComplementLabel: "Paste · Complement"
-          )
-        } label: {
-          Label("Hand off", systemImage: HandoffSymbol.handOff)
+      Menu {
+        Button("Hand off this day") {
+          Task { await handoffTransport.copyPrompt(for: .calendarRange(from: summary.date, to: summary.date)) }
         }
-        .padding(8)
-        .accessibilityLabel("Hand off actions for \(summary.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))")
+        Button("Paste") {
+          Task { await handoffTransport.pastedResultsReceived([UIPasteboard.general.string ?? ""],
+            source: .calendarRange(from: summary.date, to: summary.date)) }
+        }
+      } label: {
+        Label("Hand off", systemImage: HandoffSymbol.handOff)
       }
+      .padding(8)
+      .accessibilityLabel("Hand off actions for \(summary.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))")
     }
     .handoffTransportAlert(handoffTransport)
     .onAppear { handoffTransport.toastCenter = toastCenter }

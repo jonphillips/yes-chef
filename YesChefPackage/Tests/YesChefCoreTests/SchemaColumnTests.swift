@@ -292,6 +292,7 @@ private let persistedTableModels = [
   persistedTableModel(MealGuest.self),
   persistedTableModel(IngredientNameFix.self),
   persistedTableModel(PrepPlanStepRecord.self),
+  persistedTableModel(CalendarPrepStepRecord.self),
   persistedTableModel(ChatThreadRecord.self),
   persistedTableModel(RecipeDeliberationLogEntry.self),
   persistedTableModel(RecipeRelatedRecipe.self),

@@ -313,7 +313,23 @@ extension MenuRepository {
       try GroceryItemSource.upsert { updated }.execute(db)
     }
     for item in candidates.looseItems {
-      try MealPlanItem.find(item.id).delete().execute(db)
+      if let newID = newItemIDsByCalendarItemID[item.id] {
+        let steps = try CalendarPrepStepRecord.where { $0.sourceDish.eq(item.id) }.fetchAll(db)
+        var order = try PrepPlanStepRepository.steps(for: menuID, in: db).count
+        for step in steps.sorted(by: { $0.sortOrder < $1.sortOrder }) {
+          let moved = PrepPlanStepRecord(
+            id: step.id, menuID: menuID, sortOrder: order, session: step.session, task: step.task,
+            serves: step.serves, makeAheadWindow: step.makeAheadWindow, timeOfDay: step.timeOfDay,
+            sourceDish: newID,
+            workDayOffset: step.workDate.flatMap { MenuPlacementDay.offset(of: $0, from: targetPlacement) },
+            completedAt: step.completedAt
+          )
+          try PrepPlanStepRecord.insert { moved }.execute(db)
+          try CalendarPrepRepository.delete(id: step.id, in: db)
+          order += 1
+        }
+        try MealPlanItem.find(item.id).delete().execute(db)
+      }
     }
     for placementID in deletedPlacementIDs {
       try MenuPlacement.find(placementID).delete().execute(db)

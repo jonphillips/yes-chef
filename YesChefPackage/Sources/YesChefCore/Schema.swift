@@ -1346,6 +1346,33 @@ public enum YesChefSchema {
       try #sql(#"CREATE INDEX "mealGuests_guestID" ON "mealGuests" ("guestID")"#).execute(db)
     }
 
+    migrator.registerMigration("Create calendar prep steps and planning handoff ranges") { db in
+      try #sql("""
+        CREATE TABLE "calendarPrepSteps" (
+          "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
+          "workDate" TEXT,
+          "sortOrder" INTEGER NOT NULL,
+          "session" TEXT NOT NULL,
+          "task" TEXT NOT NULL,
+          "serves" TEXT,
+          "makeAheadWindow" TEXT,
+          "timeOfDay" INTEGER,
+          "sourceDish" TEXT,
+          "completedAt" TEXT
+        ) STRICT
+        """).execute(db)
+      try #sql("""
+        CREATE INDEX "index_calendarPrepSteps_on_workDate_sortOrder"
+        ON "calendarPrepSteps" ("workDate", "sortOrder")
+        """).execute(db)
+      try #sql("""
+        ALTER TABLE "aiHandoffs" ADD COLUMN "rangeStart" TEXT
+        """).execute(db)
+      try #sql("""
+        ALTER TABLE "aiHandoffs" ADD COLUMN "rangeEnd" TEXT
+        """).execute(db)
+    }
+
     return migrator
   }
 }

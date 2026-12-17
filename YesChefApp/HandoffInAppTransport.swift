@@ -316,6 +316,7 @@ final class HandoffInAppTransport {
         try Recipe.find(sourceID).fetchOne(db)?.title
       case .menu:
         try Menu.find(sourceID).fetchOne(db)?.title
+      case .calendarRange: nil
       case .mealPlan:
         try MealPlanItem.find(sourceID).fetchOne(db)?.title
       case .workbench:
@@ -337,6 +338,7 @@ private extension AIHandoffSourceType {
     case .capture: "capture"
     case .recipe: "recipe"
     case .menu: "menu"
+    case .calendarRange: "calendar days"
     case .mealPlan: "meal-plan day"
     case .workbench: "workbench"
     }

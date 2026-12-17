@@ -454,6 +454,9 @@ extension RecipeRepository {
   }
 
   public static func archive(recipeID: Recipe.ID, in db: Database, now: Date) throws {
+    for item in try MealPlanItem.where({ $0.recipeID.eq(recipeID) }).fetchAll(db) {
+      try CalendarPrepRepository.delete(for: item.id, in: db)
+    }
     try #sql("DELETE FROM \"mealPlanItems\" WHERE \"recipeID\" = \(bind: recipeID)")
       .execute(db)
     try Recipe.find(recipeID).update {

@@ -42,37 +42,6 @@ final class HandoffReviewCoordinator {
     setPresentedReview(review)
   }
 
-  func reviewItems(for review: AIHandoffReview) -> [ChatApplyReviewItem] {
-    switch review {
-    case let .recipeItems(_, items):
-      items.flatMap { reviewItems(for: $0) }
-    case .recipeNew, .recipeUnfiled:
-      []
-    case let .menuComplement(review):
-      menuComplementReviewItems(for: review)
-    case let .menuPrepPlan(review):
-      menuPrepPlanReviewItems(for: review)
-    case let .recipeMakeAhead(review):
-      recipeMakeAheadReviewItems(for: review)
-    case let .recipeChefItUp(review):
-      recipeChefItUpReviewItems(for: review)
-    case let .recipeServeWith(review):
-      recipeServeWithReviewItems(for: review)
-    case .recipeAdjustmentBrief:
-      []
-    case let .mealPlanMakeAhead(review):
-      mealPlanMakeAheadReviewItems(for: review)
-    case let .mealPlanComplement(review):
-      mealPlanComplementReviewItems(for: review)
-    case let .workbenchCompare(review):
-      workbenchCompareReviewItems(for: review)
-    case .workbenchExperiments:
-      []
-    case let .workbenchDraft(review):
-      workbenchDraftReviewItems(for: review)
-    }
-  }
-
   private func menuPrepPlanReviewItems(
     for review: AIHandoffMenuPrepPlanReview
   ) -> [ChatApplyReviewItem] {
@@ -335,7 +304,13 @@ final class HandoffReviewCoordinator {
     let plan = parsed.plan
     guard !plan.steps.isEmpty else { throw AIHandoffMenuPrepPlanImportError.emptyPlan }
     try commitReviewWrite { db in
-      try MenuRepository.applyPrepPlan(plan, to: review.menuID, in: db, now: now, uuid: { uuid() })
+      var savedPlan = plan
+      if let day = review.scopedDayOffset {
+        let untouched = try PrepPlanStepRepository.steps(for: review.menuID, in: db)
+          .filter { $0.workDayOffset != day }.map(PrepPlanStep.init)
+        savedPlan.steps = untouched + plan.steps.map { var step = $0; step.workDayOffset = day; return step }
+      }
+      try MenuRepository.applyPrepPlan(savedPlan, to: review.menuID, in: db, now: now, uuid: { uuid() })
     }
   }
 
@@ -669,7 +644,7 @@ struct HandoffReviewSheet: View {
       switch review {
       case let .recipeUnfiled(id, recipeID, text):
         RecipeUnfiledReviewSheet(coordinator: coordinator, handoffID: id, recipeID: recipeID, text: text)
-      case .recipeNew:
+      case .recipeNew, .planningUnfiled:
         EmptyView()
       case let .workbenchExperiments(experimentsReview):
         WorkbenchExperimentsReviewSheet(
@@ -683,7 +658,7 @@ struct HandoffReviewSheet: View {
           review: briefReview,
           originalReview: review
         )
-      case .recipeItems, .menuPrepPlan, .menuComplement, .recipeMakeAhead, .recipeChefItUp, .recipeServeWith,
+      case .planningItems, .planningDishes, .calendarPrep, .planningLearnings, .recipeItems, .menuPrepPlan, .menuComplement, .recipeMakeAhead, .recipeChefItUp, .recipeServeWith,
            .mealPlanMakeAhead, .mealPlanComplement, .workbenchCompare, .workbenchDraft:
         standardReviewSheet
       }
@@ -995,4 +970,42 @@ extension DependencyValues {
     get { self[HandoffReviewCoordinator.self] }
     set { self[HandoffReviewCoordinator.self] = newValue }
   }
+}
+
+extension HandoffReviewCoordinator {
+  func reviewItems(for review: AIHandoffReview) -> [ChatApplyReviewItem] {
+    switch review {
+    case let .planningItems(_, items), let .recipeItems(_, items):
+      items.flatMap { reviewItems(for: $0) }
+    case let .planningDishes(review): planningDishReviewItems(review)
+    case let .calendarPrep(review): calendarPrepReviewItems(review)
+    case let .planningLearnings(review):
+      review.texts.isEmpty ? [] : [learningsReviewItem(sourceType: review.sourceType, sourceID: review.sourceID, learnings: review.texts)]
+    case .recipeNew, .recipeUnfiled, .planningUnfiled:
+      []
+    case let .menuComplement(review):
+      menuComplementReviewItems(for: review)
+    case let .menuPrepPlan(review):
+      menuPrepPlanReviewItems(for: review)
+    case let .recipeMakeAhead(review):
+      recipeMakeAheadReviewItems(for: review)
+    case let .recipeChefItUp(review):
+      recipeChefItUpReviewItems(for: review)
+    case let .recipeServeWith(review):
+      recipeServeWithReviewItems(for: review)
+    case .recipeAdjustmentBrief:
+      []
+    case let .mealPlanMakeAhead(review):
+      mealPlanMakeAheadReviewItems(for: review)
+    case let .mealPlanComplement(review):
+      mealPlanComplementReviewItems(for: review)
+    case let .workbenchCompare(review):
+      workbenchCompareReviewItems(for: review)
+    case .workbenchExperiments:
+      []
+    case let .workbenchDraft(review):
+      workbenchDraftReviewItems(for: review)
+    }
+  }
+
 }

@@ -141,6 +141,8 @@ enum HandoffExportSource: Sendable {
   case recipe(Recipe.ID)
   case recipeSection(Recipe.ID, PlaybookSectionKind)
   case recipeAdjustment(Recipe.ID, variationID: RecipeVariation.ID? = nil)
+  case calendarRange(from: Date, to: Date)
+  case menuPlanning(Menu.ID, dayOffset: Int? = nil, regenerate: Bool = false)
   case menu(Menu.ID, prepPlanIntent: AIHandoffPrepPlanIntent = .refine)
   case menuComplement(Menu.ID)
   case menuDay(Menu.ID, dayOffset: Int)
@@ -154,7 +156,7 @@ enum HandoffExportSource: Sendable {
     switch source {
     case let .recipe(recipe): self = .recipe(recipe.id)
     case let .menu(menu): self = .menu(menu.id)
-    case let .mealPlan(mealPlan): self = .mealPlan(mealPlan.id)
+    case let .mealPlan(mealPlan): self = .calendarRange(from: mealPlan.scheduledDate, to: mealPlan.scheduledDate)
     case let .workbench(workbench): self = .workbench(workbench.id, task: .compare)
     }
   }
@@ -174,10 +176,17 @@ extension HandoffExportSource {
     let taskType: AIHandoffTaskType
     let dayOffset: Int?
     let variationID: RecipeVariation.ID?
+    var rangeStart: Date? = nil
+    var rangeEnd: Date? = nil
   }
 
   func metadata(handoffID: AIHandoff.ID) -> Metadata {
     switch self {
+    case let .calendarRange(from, to):
+      Metadata(sourceType: .calendarRange, sourceID: handoffID, taskType: .planning, dayOffset: nil,
+        variationID: nil, rangeStart: Calendar.current.startOfDay(for: from), rangeEnd: Calendar.current.startOfDay(for: to))
+    case let .menuPlanning(menuID, day, _):
+      Metadata(sourceType: .menu, sourceID: menuID, taskType: .planning, dayOffset: day, variationID: nil)
     case let .recipe(recipeID):
       Metadata(sourceType: .recipe, sourceID: recipeID, taskType: .recipe, dayOffset: nil, variationID: nil)
     case let .recipeSection(recipeID, section):
@@ -223,6 +232,8 @@ extension HandoffExportSource {
 
   var unmatchedSubject: String {
     switch self {
+    case .calendarRange: "calendar days"
+    case .menuPlanning: "menu"
     case .recipeSection: "recipe section"
     case .recipe, .recipeAdjustment: "recipe"
     case .menu: "menu"
@@ -244,6 +255,9 @@ extension HandoffExportSource {
         && handoff.taskType == .readerFeedbackCuration
     default:
       let metadata = metadata(handoffID: handoff.id)
+      if case .calendarRange = self {
+        return handoff.sourceType == .calendarRange
+      }
       return handoff.sourceType == metadata.sourceType && handoff.sourceID == metadata.sourceID
     }
   }
@@ -256,6 +270,10 @@ extension HandoffExportSource {
         && handoff.taskType == .readerFeedbackCuration
     default:
       let metadata = metadata(handoffID: handoff.id)
+      if case .calendarRange = self {
+        return matches(handoff) && handoff.taskType == .planning && handoff.rangeStart == metadata.rangeStart
+          && handoff.rangeEnd == metadata.rangeEnd
+      }
       return handoff.matches(
         sourceType: metadata.sourceType,
         sourceID: metadata.sourceID,
@@ -269,7 +287,8 @@ extension HandoffExportSource {
   var prepPlanIntent: AIHandoffPrepPlanIntent {
     switch self {
     case let .menu(_, prepPlanIntent): prepPlanIntent
-    case .recipe, .recipeSection, .recipeAdjustment, .menuComplement, .menuDay, .menuDayComplement,
+    case let .menuPlanning(_, _, regenerate): regenerate ? .regenerate : .refine
+    case .calendarRange, .recipe, .recipeSection, .recipeAdjustment, .menuComplement, .menuDay, .menuDayComplement,
       .mealPlan, .mealPlanComplement, .readerFeedback, .workbench:
       .refine
     }
@@ -584,6 +603,8 @@ enum HandoffAppOperations {
     let metadata = source.metadata(handoffID: handoffID)
 
     switch source {
+    case .calendarRange, .menuPlanning:
+      handoff = try await planningHandoff(source: source, metadata: metadata, mode: mode, in: database, now: now, handoffID: handoffID)
     case let .menu(menuID, prepPlanIntent):
       guard let detail = try await database.read({ db in
         try MenuDetailRequest(menuID: menuID).fetch(db)
@@ -841,6 +862,38 @@ enum HandoffAppOperations {
     }
   }
 
+  private static func planningHandoff(
+    source: HandoffExportSource, metadata: HandoffExportSource.Metadata, mode: AIHandoffToken.PromptMode,
+    in database: any DatabaseWriter, now: Date, handoffID: UUID
+  ) async throws -> AIHandoff {
+    switch source {
+    case let .calendarRange(from, to):
+      let context = try await database.read { db in try CalendarRangeHandoffContext.load(from: from, to: to, in: db) }
+      let title = context.from == context.to ? context.from.formatted(date: .abbreviated, time: .omitted)
+        : "\(context.from.formatted(date: .abbreviated, time: .omitted)) – \(context.to.formatted(date: .abbreviated, time: .omitted))"
+      let prompt = AIHandoffToken.prompt(handoffID: handoffID, title: "Plan: \(title)", context: context.prompt(),
+        mode: mode, deliverableFormat: .planning)
+      return AIHandoff(id: handoffID, sourceType: .calendarRange, sourceID: handoffID, taskType: .planning,
+        rangeStart: context.from, rangeEnd: context.to, createdAt: now, exportedPrompt: prompt)
+    case let .menuPlanning(menuID, day, regenerate):
+      guard let detail = try await database.read({ db in try MenuDetailRequest(menuID: menuID).fetch(db) }) else {
+        throw HandoffIntentSurfaceError.sourceNotFound
+      }
+      let context = day.map { MenuChatContext(detail: detail).scoped(toDayOffset: $0) } ?? MenuChatContext(detail: detail)
+      let body = """
+      \(context.serialized())
+      \(regenerate ? "Generate a fresh prep plan." : "Refine the existing prep plan, preserving useful steps.")
+      \(CalendarRangeHandoffContext.deliverables(hasDishes: !context.items.isEmpty))
+      For menu dishes use Day N - <Meal slot>. Keep prep in this menu's plan.
+      """
+      let prompt = AIHandoffToken.prompt(handoffID: handoffID, title: "Plan: \(detail.menu.title)", context: body,
+        mode: mode, deliverableFormat: .planning)
+      return AIHandoff(id: handoffID, sourceType: .menu, sourceID: menuID, taskType: .planning,
+        dayOffset: day, createdAt: now, regenerates: regenerate, exportedPrompt: prompt)
+    default: throw HandoffIntentSurfaceError.sourceNotFound
+    }
+  }
+
   static func stageOnboardReview(
     source: HandoffExportSource,
     result: String,
@@ -854,6 +907,9 @@ enum HandoffAppOperations {
       sourceType: metadata.sourceType,
       sourceID: metadata.sourceID,
       taskType: metadata.taskType,
+      dayOffset: metadata.dayOffset,
+      rangeStart: metadata.rangeStart,
+      rangeEnd: metadata.rangeEnd,
       createdAt: now,
       regenerates: source.prepPlanIntent == .regenerate,
       exportedPrompt: ""

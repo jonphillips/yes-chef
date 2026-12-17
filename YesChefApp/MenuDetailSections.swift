@@ -274,15 +274,13 @@ private struct MenuDaySection: View {
         }
 
         Menu {
-          HandoffMenuActions(
-            handoffSource: .menuDay(menu.id, dayOffset: dayOffset),
-            complementHandoffSource: .menuDayComplement(menu.id, dayOffset: dayOffset),
-            transport: handoffTransport,
-            prepLabel: "Hand off · Prep",
-            pastePrepLabel: "Paste · Prep",
-            complementLabel: "Hand off · Complement",
-            pasteComplementLabel: "Paste · Complement"
-          )
+          Button("Hand off this day") {
+            Task { await handoffTransport.copyPrompt(for: .menuPlanning(menu.id, dayOffset: dayOffset)) }
+          }
+          Button("Paste") {
+            Task { await handoffTransport.pastedResultsReceived([UIPasteboard.general.string ?? ""],
+              source: .menuPlanning(menu.id, dayOffset: dayOffset)) }
+          }
         } label: {
           Label("Hand off", systemImage: HandoffSymbol.handOff)
             .labelStyle(.iconOnly)
