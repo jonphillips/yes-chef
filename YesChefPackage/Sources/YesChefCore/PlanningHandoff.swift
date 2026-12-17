@@ -178,6 +178,8 @@ public struct CalendarRangeHandoffContext: Equatable, Sendable {
     YC-NEW-RECIPE: Put a standalone schema.org Recipe JSON-LD object on its own after this label. Over the Yes Chef tools, stage each new recipe with stage_recipe instead.
     YC-DISHES: Separate blocks with a blank line. Begin with Recipe: <exact library title> or Note: <dish name>, then Day N - <Meal slot>, then an optional short note. Use library recipes when available.
     YC-PREP: Return the whole plan for loose dishes and unattached work, leaving menu dishes to their menus. Use Day N · <session>: headers, with Day 0 and below for work before Day 1. Write - task → serves, with optional Keeps: and Time: (HH:mm) lines.
+    \(MenuPrepPlanClient.makeAheadAndLeftoversGuidance)
+    \(MenuPrepPlanClient.timeOfDayGuidance)
     \(hasDishes ? "YC-LEARNINGS: Only new durable constraints or rejected ideas." : "")
     """
   }
@@ -194,13 +196,17 @@ public enum CalendarPrepReviewText {
     return MenuPrepPlan(steps: plan).editableReviewText(dayCount: max(2, count))
   }
 
-  public static func parse(_ text: String, from: Date, to: Date, rows: [MealPlanItemRowData]) -> ([CalendarPrepStep], [String]) {
+  public static func parse(_ text: String, from: Date, to: Date, rows: [MealPlanItemRowData],
+    originals: [CalendarPrepStep] = []) -> ([CalendarPrepStep], [String]) {
     let count = (Calendar.current.dateComponents([.day], from: from, to: to).day ?? 0) + 1
     let parsed = MenuPrepPlan().parsingEditableReviewText(text, dayCount: max(2, count))
     let candidates = rows.filter { !$0.isFromMenu }.map { PrepPlanDishMatchCandidate(id: $0.item.id, title: $0.displayTitle) }
+    var remaining = originals
     let steps = parsed.plan.steps.compactMap { step -> CalendarPrepStep? in
       guard step.workDayOffset.map({ $0 < count }) ?? true else { return nil }
-      let dish = PrepPlanDishMatcher.suggestedSourceDish(serves: step.serves, among: candidates)
+      let priorIndex = remaining.firstIndex { $0.session == step.session && $0.task == step.task && $0.serves == step.serves }
+      let prior = priorIndex.map { remaining.remove(at: $0) }
+      let dish = prior?.sourceDish ?? PrepPlanDishMatcher.suggestedSourceDish(serves: step.serves, among: candidates)
       let date = step.workDayOffset.map { PlanningHandoffParser.date(offset: $0, from: from) }
       return CalendarPrepStep(workDate: date ?? (dish == nil ? from : nil), session: step.session,
         task: step.task, serves: step.serves, makeAheadWindow: step.makeAheadWindow,

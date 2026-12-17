@@ -53,7 +53,8 @@ extension HandoffReviewCoordinator {
         guard let self else { return }
         try self.commitReviewWrite { db in
           let context = try CalendarRangeHandoffContext.load(from: review.from, to: review.to, in: db)
-          let (steps, unparsed) = CalendarPrepReviewText.parse(approved, from: review.from, to: review.to, rows: context.rows)
+          let (steps, unparsed) = CalendarPrepReviewText.parse(approved, from: review.from, to: review.to, rows: context.rows,
+            originals: review.steps)
           guard !steps.isEmpty, unparsed.isEmpty else { throw HandoffReviewError.unparsedStrategyText(unparsed) }
           try CalendarPrepRepository.replace(steps, from: review.from, to: review.to,
             looseItemIDs: Set(context.rows.filter { !$0.isFromMenu }.map(\.item.id)), in: db, uuid: { self.uuid() })

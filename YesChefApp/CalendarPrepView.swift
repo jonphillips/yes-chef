@@ -9,6 +9,8 @@ struct CalendarPrepFullScreen: View {
   @Environment(\.dismiss) private var dismiss
   @State private var model: CalendarPrepModel
   @State private var editor: PrepPlanStepEditorDraft?
+  @State private var menuLibrary = MenuLibraryModel()
+  @State private var recipeLibrary = RecipeLibraryModel()
 
   init(date: Date) { _model = State(initialValue: CalendarPrepModel(date: date)) }
 
@@ -22,7 +24,14 @@ struct CalendarPrepFullScreen: View {
         ForEach(model.sections) { section in
           Section(section.title) {
             ForEach(section.groups) { group in
-              if let title = group.title { Text(title).font(.headline) }
+              if let title = group.title, let first = group.entries.first,
+                case let .menu(_, _, menu) = first.source {
+                NavigationLink {
+                  MenuDetailView(model: menuLibrary, recipeModel: recipeLibrary, menuID: menu.id)
+                } label: {
+                  Text(title).font(.headline)
+                }
+              }
               ForEach(group.entries) { entry in
                 row(entry)
               }

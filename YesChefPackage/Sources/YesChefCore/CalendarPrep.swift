@@ -233,7 +233,7 @@ public enum CalendarPrepLayout {
     }
     let menuByID = Dictionary(uniqueKeysWithValues: menus.map { ($0.id, $0) })
     for placement in placements.sorted(by: { $0.startDate < $1.startDate }) {
-      guard placement.startDate <= upper, let menu = menuByID[placement.menuID] else { continue }
+      guard placement.startDate >= lower, placement.startDate <= upper, let menu = menuByID[placement.menuID] else { continue }
       let steps = menuSteps.filter { $0.menuID == menu.id }.sorted { $0.sortOrder < $1.sortOrder }
       let done = PrepPlanProgress.doneStepIDs(steps: steps, dayCount: menu.dayCount, placements: placements.filter { $0.menuID == menu.id },
         today: day, calendar: calendar)
