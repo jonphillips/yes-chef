@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-17 — Pasted hand-off returns report JSON errors (`effort/handoff-paste-errors`)
+
+- **Result:** Separated joined hand-off headers before routing and surfaced JSON parser errors for malformed reader-feedback returns. Added regression coverage for corrected and malformed pastes and newer markers.
+- **Verification:** Ran against 3886bad (pushed to origin/effort/handoff-paste-errors). Passed: xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: xcodebuild test-without-building -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO (exit 65). Core: 951 tests passed with 3 known issues. MCP: 22 tests passed. Strict lint, generic iOS build, and app test compilation passed. YesChefTests could not execute because the runner crashed before establishing connection (exit 65).
+- **Owed:** handoff-paste-errors's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-17 — One planning hand-off, a calendar prep plan, and Prep across the calendar (`effort/planning-handoff-and-calendar-prep`)
 
 - **Result:** Added calendar prep storage and a shared planning hand-off and review for calendar ranges and menus.

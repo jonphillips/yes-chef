@@ -60,7 +60,7 @@ with the marker accepted and the body intact. A `YC-CONTRACT: v4` marker still t
 ## Verify
 
 `scripts/check-drift.sh`, the generic iOS build, `swift test` for the package, and `YesChefTests`
-([`verification.md`](../verification.md)).
+([`verification.md`](../../verification.md)).
 
 ## Done when
 
