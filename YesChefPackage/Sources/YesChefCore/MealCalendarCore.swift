@@ -515,6 +515,47 @@ public enum MealCalendarRepository {
     try MealPlanItem.upsert { item }.execute(db)
   }
 
+  public static func reorderItems(
+    itemIDs: [MealPlanItem.ID],
+    destinationDay: Date,
+    destinationSlot: MealPlanItemSlot,
+    before: MealPlanItem.ID?,
+    in db: Database,
+    now: Date
+  ) throws {
+    guard !itemIDs.isEmpty else { return }
+    let calendar = Calendar.current
+    let allItems = try MealPlanItem.fetchAll(db)
+      .filter { calendar.isDate($0.scheduledDate, inSameDayAs: destinationDay) }
+    let byID = Dictionary(uniqueKeysWithValues: allItems.map { ($0.id, $0) })
+    let moved = try itemIDs.map { id in
+      guard let item = byID[id] else { throw MealCalendarRepositoryError.itemNotFound(id) }
+      return item
+    }
+    let movedIDs = Set(itemIDs)
+    guard movedIDs.count == itemIDs.count else { throw MealCalendarRepositoryError.invalidReorderDestination }
+    if let before {
+      guard let target = byID[before], target.mealSlot == destinationSlot, !movedIDs.contains(before)
+      else { throw MealCalendarRepositoryError.invalidReorderDestination }
+    }
+    let slots = Set(moved.map(\.mealSlot)).union([destinationSlot])
+    for slot in slots {
+      var items = allItems.filter { $0.mealSlot == slot && !movedIDs.contains($0.id) }
+        .sorted { $0.sortOrder == $1.sortOrder ? $0.id.uuidString < $1.id.uuidString : $0.sortOrder < $1.sortOrder }
+      if slot == destinationSlot {
+        let index = before.flatMap { id in items.firstIndex { $0.id == id } } ?? items.count
+        items.insert(contentsOf: moved, at: index)
+      }
+      for (order, item) in items.enumerated() where item.mealSlot != slot || item.sortOrder != order {
+        var updated = item
+        updated.mealSlot = slot
+        updated.sortOrder = order
+        updated.dateModified = now
+        try MealPlanItem.upsert { updated }.execute(db)
+      }
+    }
+  }
+
   public static func deleteItem(
     itemID: MealPlanItem.ID,
     in db: Database
@@ -539,6 +580,7 @@ public enum MealCalendarRepository {
 }
 
 public enum MealCalendarRepositoryError: Error, Equatable, Sendable {
+  case invalidReorderDestination
   case emptyMakeAheadStrategy
   case emptyTitle
   case itemNotFound(MealPlanItem.ID)

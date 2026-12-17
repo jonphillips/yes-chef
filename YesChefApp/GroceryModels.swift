@@ -337,29 +337,30 @@ final class GroceryLibraryModel {
     }
   }
 
-  func addSelectedMealRowsButtonTapped(_ rows: [MealPlanItemRowData]) {
-    Task { await selectMealRowsButtonTapped(rows) }
+  func selectCalendarRangeButtonTapped(from: Date, to: Date) {
+    Task {
+      do {
+        destination = .selectIngredients(try await calendarRangePresentation(from: from, to: to))
+      } catch {
+        errorMessage = String(describing: error)
+        isShowingError = true
+      }
+    }
   }
 
-  func selectMealRowsButtonTapped(_ rows: [MealPlanItemRowData]) async {
-    let recipeRows = rows.filter { $0.item.kind == .recipe && $0.item.recipeID != nil }
-    guard !recipeRows.isEmpty else { return }
-    let date = recipeRows.first?.item.scheduledDate
-    do {
-      let presentation = try await database.read { db in
-        GroceryIngredientSelectionPresentation(
-          context: GroceryIngredientSelectionContext(
-            source: .mealPlanRows(recipeRows.map(\.item.id)),
-            title: date?.formatted(.dateTime.month(.abbreviated).day()) ?? "Meal Plan",
-            subtitle: "Meal Calendar"
-          ),
-          choices: try GroceryIngredientChoiceRequest(recipeIDs: Set(recipeRows.compactMap(\.item.recipeID))).fetch(db)
-        )
-      }
-      destination = .selectIngredients(presentation)
-    } catch {
-      errorMessage = String(describing: error)
-      isShowingError = true
+  func calendarRangePresentation(from: Date, to: Date) async throws -> GroceryIngredientSelectionPresentation {
+    try await database.read { db in
+      let rows = try GroceryCalendarRange.rows(from: from, to: to, in: db)
+      let choices = try GroceryIngredientChoiceRequest(recipeIDs: Set(rows.compactMap(\.item.recipeID))).fetch(db)
+      let title = GroceryCalendarRange.title(from: from, to: to)
+      return GroceryIngredientSelectionPresentation(
+        context: .init(source: .calendarRange(from: from, to: to), title: title, subtitle: "Meal Calendar"),
+        choices: choices,
+        calendarRows: rows,
+        neededBy: GroceryCalendarRange.neededByDayOffsets(from: from, rows: rows, prepSteps: try PrepPlanStepRecord.fetchAll(db)),
+        coverage: GroceryCoverage.listTitles(for: rows, sources: try GroceryItemSource.fetchAll(db),
+          lists: try GroceryList.fetchAll(db), items: try GroceryItem.fetchAll(db))
+      )
     }
   }
 
@@ -625,8 +626,8 @@ private extension GroceryLibraryModel {
         try GroceryRepository.addMenuItem(itemID: itemID, groceryListID: groceryListID, in: db, now: now,
           uuid: { uuid() }, includedIngredientLineIDs: selectedIDs)
       }
-    case let .mealPlanRows(itemIDs):
-      try GroceryRepository.addMealPlanRows(mealRows.filter { itemIDs.contains($0.item.id) },
+    case .calendarRange:
+      try GroceryRepository.addMealPlanRows(mealRows,
         groceryListID: groceryListID, in: db, now: now, uuid: { uuid() }, includedIngredientLineIDs: selectedIDs)
     case let .menu(menuID):
       try GroceryRepository.addMenu(menuID: menuID, groceryListID: groceryListID, in: db, now: now,

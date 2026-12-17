@@ -180,11 +180,11 @@ private struct GrocerySourceMenu: View {
   var body: some View {
     Menu {
       Button {
-        model.addSelectedMealRowsButtonTapped(selectedMealRows)
+        model.selectCalendarRangeButtonTapped(from: selectedDate, to: selectedDate)
       } label: {
         Label(selectedDate.formatted(.dateTime.month(.abbreviated).day()), symbol: .calendar)
       }
-      .disabled(selectedMealRows.isEmpty)
+
 
       if !model.availableMenuRows.isEmpty {
         Section("Menus") {

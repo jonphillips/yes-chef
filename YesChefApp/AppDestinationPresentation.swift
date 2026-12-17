@@ -119,6 +119,9 @@ private struct GroceryDestinationsModifier: ViewModifier {
       }
       .sheet(item: gatedBinding($groceryModel.destination.selectIngredients, enabled: isPresentationEnabled), id: \.id) { presentation in
         NavigationStack {
+          if case let .calendarRange(from, to) = presentation.context.source {
+            GroceryCalendarRangeSheet(model: groceryModel, from: from, to: to, initial: presentation)
+          } else {
           GroceryIngredientSelectionView(
             model: groceryModel,
             context: presentation.context,
@@ -127,6 +130,7 @@ private struct GroceryDestinationsModifier: ViewModifier {
             pantryStaples: groceryModel.pantryStapleNames,
             tripPlanning: presentation.tripPlanning
           )
+          }
         }
       }
       .sheet(isPresented: gatedBinding($groceryModel.destination.help, enabled: isPresentationEnabled)) {

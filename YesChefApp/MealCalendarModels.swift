@@ -45,7 +45,7 @@ final class MealCalendarModel {
   /// Meal Calendar can push a day into groceries without owning a reference to the grocery model
   /// (the grocery model already reaches the other way, pulling meal rows into its review sheet).
   @ObservationIgnored
-  var onAddDayToGroceries: (@MainActor ([MealPlanItemRowData]) -> Void)?
+  var onAddDayToGroceries: (@MainActor (Date) -> Void)?
   @ObservationIgnored var onRecipeSelected: ((RecipeDetailPresentation) -> Void)?
 
   init(selectedDate: Date = Date(), toastCenter: AppToastCenter? = nil) {
@@ -121,7 +121,7 @@ final class MealCalendarModel {
   }
 
   func addSelectedDayToGroceriesButtonTapped() {
-    onAddDayToGroceries?(selectedDayRows)
+    onAddDayToGroceries?(selectedDate)
   }
 
   var itemRows: [MealPlanItemRowData] {
@@ -734,4 +734,39 @@ private func areMealPlanRowsInIncreasingOrderForCalendarModel(
     return titleComparison == .orderedAscending
   }
   return lhs.id.rawValue < rhs.id.rawValue
+}
+
+extension MealCalendarModel {
+  func reorderItems(_ ids: [MealPlanItemRowID], slot: MealPlanItemSlot, before: MealPlanItemRowID?) {
+    let rows = selectedDayRows
+    let moved = ids.compactMap { id in rows.first { $0.id == id && !$0.isFromMenu }?.item.id }
+    guard moved.count == ids.count else { return }
+    let target = before.flatMap { id -> MealPlanItem.ID? in
+      guard let index = rows.firstIndex(where: { $0.id == id }) else { return nil }
+      return rows[index...].first { !$0.isFromMenu && $0.item.mealSlot == slot && !moved.contains($0.item.id) }?.item.id
+    }
+    do {
+      try database.write { db in
+        try MealCalendarRepository.reorderItems(
+          itemIDs: moved, destinationDay: selectedDate, destinationSlot: slot, before: target, in: db, now: now
+        )
+      }
+    } catch {
+      errorMessage = String(describing: error)
+      isShowingError = true
+    }
+  }
+
+  @ObservationIgnored
+  @Fetch(GroceryItemListRequest(), animation: .default) private var groceryItems: [GroceryItemRowData] = []
+  @ObservationIgnored
+  @Fetch(GroceryListRequest(), animation: .default) private var groceryLists: [GroceryListRowData] = []
+
+  func groceryListTitles(for row: MealPlanItemRowData) -> [String] {
+    GroceryCoverage.listTitles(
+      for: [row], sources: groceryItems.flatMap(\.sources),
+      lists: groceryLists.map(\.list), items: groceryItems.map(\.item)
+    )[row.id] ?? []
+  }
+
 }

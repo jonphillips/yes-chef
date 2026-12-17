@@ -54,7 +54,7 @@ struct MealCalendarDayHeader: View {
         Button {
           model.addSelectedDayToGroceriesButtonTapped()
         } label: {
-          Label("Add Day to Groceries", symbol: .addToGroceries)
+          Label("Add Days to Groceries…", symbol: .addToGroceries)
         }
       } label: {
         Label("Day actions", systemImage: "ellipsis")

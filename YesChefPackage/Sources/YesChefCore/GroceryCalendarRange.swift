@@ -1,0 +1,76 @@
+import Foundation
+import SQLiteData
+
+public enum GroceryCalendarRange {
+  public static func title(from: Date, to: Date) -> String {
+    let format = Date.FormatStyle.dateTime.month(.abbreviated).day()
+    let first = from.formatted(format)
+    return Calendar.current.isDate(from, inSameDayAs: to) ? first : "\(first) – \(to.formatted(format))"
+  }
+
+  /// Lossless selection of recipe rows, retaining each placement's provenance.
+  public static func rows(from: Date, to: Date, in db: Database) throws -> [MealPlanItemRowData] {
+    let calendar = Calendar.current
+    let start = calendar.startOfDay(for: from)
+    let end = calendar.startOfDay(for: to)
+    return try MealCalendarProjection.rows(in: db).filter {
+      let day = calendar.startOfDay(for: $0.item.scheduledDate)
+      return day >= start && day <= end && $0.item.kind == .recipe && $0.item.recipeID != nil
+    }
+  }
+
+  /// Intentionally projects each recipe to its earliest needed day within the selected range.
+  public static func neededByDayOffsets(
+    from: Date,
+    rows: [MealPlanItemRowData],
+    prepSteps: [PrepPlanStepRecord]
+  ) -> [Recipe.ID: Int] {
+    let calendar = Calendar.current
+    let start = calendar.startOfDay(for: from)
+    var result: [Recipe.ID: Int] = [:]
+    for row in rows {
+      guard let recipeID = row.item.recipeID else { continue }
+      var needed = row.item.scheduledDate
+      if let item = row.menuItem, let placement = row.menuPlacement {
+        let dates = prepSteps.filter { $0.menuID == item.menuID && $0.sourceDish == item.id }
+          .compactMap(\.workDayOffset)
+          .compactMap { MenuPlacementDay.date(for: $0, from: placement) }
+        needed = dates.min() ?? needed
+      }
+      let offset = calendar.dateComponents([.day], from: start, to: calendar.startOfDay(for: needed)).day ?? 0
+      result[recipeID] = min(result[recipeID] ?? offset, offset)
+    }
+    return result
+  }
+}
+
+public enum GroceryCoverage {
+  /// Intentionally projects source rows to the titles of lists covering each calendar dish.
+  public static func listTitles(
+    for rows: [MealPlanItemRowData],
+    sources: [GroceryItemSource],
+    lists: [GroceryList],
+    items: [GroceryItem]
+  ) -> [MealPlanItemRowID: [String]] {
+    let listTitles = Dictionary(uniqueKeysWithValues: lists.map { ($0.id, $0.title) })
+    let titles = Dictionary(uniqueKeysWithValues: items.compactMap { item in
+      listTitles[item.groceryListID].map { (item.id, $0) }
+    })
+    let result = sources.reduce(into: [MealPlanItemRowID: Set<String>]()) { result, source in
+      guard let title = titles[source.groceryItemID] else { return }
+      for row in rows where matches(row, source: source) {
+        result[row.id, default: []].insert(title)
+      }
+    }
+    return result.mapValues { $0.sorted() }
+  }
+
+  public static func matches(_ row: MealPlanItemRowData, source: GroceryItemSource) -> Bool {
+    guard row.item.kind == .recipe else { return false }
+    if let item = row.menuItem, let placement = row.menuPlacement {
+      return source.menuItemID == item.id
+        && (source.menuPlacementID == nil || source.menuPlacementID == placement.id)
+    }
+    return source.mealPlanItemID == row.item.id
+  }
+}

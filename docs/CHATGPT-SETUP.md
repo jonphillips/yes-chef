@@ -77,7 +77,7 @@ If ChatGPT still shows an old tool list, check what the installed helper offers 
 
 ### Staging a recipe
 
-When `stage_recipe` is available, ask ChatGPT to send a recipe to Yes Chef. ChatGPT asks before staging it; the item then appears under **From Chat** in Create Recipe on the iPhone and iPad. Open it to review and save it, or discard it. In a chat that starts with the tools, use `search_recipes` to find recipes, `stage_recipe_return` to send labeled changes to an existing recipe, and `stage_menu` to stage a new menu. For a new recipe that should be linked into a menu, stage and save it first, refresh or search again, then stage the menu with its ref. With the plugin on, a hand-off pasted into any chat returns through `stage_handoff_return`. The **Yes Chef** Project remains the home for chats without the tools, and paste is the fallback when the helper is unavailable.
+When `stage_recipe` is available, ask ChatGPT to send a recipe to Yes Chef. ChatGPT asks before staging it; the item then appears under **From Chat** in Create Recipe on the iPhone and iPad. Open it to review and save it, or discard it. In a chat that starts with the tools, use `search_recipes` to find recipes, `stage_recipe_return` to send labeled changes to an existing recipe, and `stage_menu` to stage a new menu. For a new recipe that should be linked into a menu, stage and save it first, refresh or search again, then stage the menu with its ref. With the plugin on, a hand-off pasted into any chat returns through `stage_handoff_return`; a new recipe from that chat is staged with `stage_recipe`. The **Yes Chef** Project remains the home for chats without the tools, and paste is the fallback when the helper is unavailable.
 
 ## Smoke test
 

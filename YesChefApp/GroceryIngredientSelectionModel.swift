@@ -13,6 +13,7 @@ final class GroceryIngredientSelectionModel {
   let supportsFreshDay: Bool
   let freshDayOptions: [Int]
   private let menuPlacement: MenuPlacement?
+  private let calendarFrom: Date?
   private let linesByID: [IngredientLine.ID: LineInfo]
   private let lineIDsByName: [String: [IngredientLine.ID]]
   private let defaultFreshDayOffset: Int
@@ -30,11 +31,15 @@ final class GroceryIngredientSelectionModel {
   init(
     choices: [GroceryIngredientChoice],
     fixes: IngredientNameFixes,
-    planning: GroceryMenuTripPlanning?
+    planning: GroceryMenuTripPlanning?,
+    calendarFrom: Date? = nil,
+    calendarTo: Date? = nil,
+    calendarNeededBy: [Recipe.ID: Int] = [:],
+    rows: [MealPlanItemRowData] = []
   ) {
     let neededByRecipeID = planning.map {
       GroceryTripPlanning.neededByDayOffsets(menu: $0.menu, dishes: $0.dishes, prepSteps: $0.prepSteps)
-    } ?? [:]
+    } ?? calendarNeededBy
     let lines = choices.reduce(into: [IngredientLine.ID: LineInfo]()) { result, choice in
       result[choice.line.id] = LineInfo(
         canonicalName: fixes.canonicalName(choice.line.canonicalIngredientName),
@@ -48,12 +53,19 @@ final class GroceryIngredientSelectionModel {
       idsByName[name, default: []].append(id)
     }
     lineIDsByName = idsByName
-    supportsFreshDay = planning.map { $0.menu.dayCount > 1 } ?? false
-    freshDayOptions = planning.map { Array(0..<$0.menu.dayCount) } ?? [0]
+    self.calendarFrom = calendarFrom
+    let dayCount = calendarFrom.flatMap { start in calendarTo.map {
+      (Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: start), to: Calendar.current.startOfDay(for: $0)).day ?? 0) + 1
+    } } ?? 1
+    supportsFreshDay = planning.map { $0.menu.dayCount > 1 } ?? (dayCount > 1)
+    freshDayOptions = planning.map { Array(0..<$0.menu.dayCount) } ?? Array(0..<max(1, dayCount))
     menuPlacement = planning?.placement
     defaultFreshDayOffset = planning.flatMap {
       GroceryTripPlanning.defaultFreshDayOffset(menu: $0.menu, dishes: $0.dishes)
-    } ?? 0
+    } ?? max(0, (rows.compactMap { row in
+      calendarFrom.flatMap { Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: $0),
+        to: Calendar.current.startOfDay(for: row.item.scheduledDate)).day }
+    }.max() ?? 0) - 1)
     freshDayOffset = defaultFreshDayOffset
   }
 
@@ -84,6 +96,9 @@ final class GroceryIngredientSelectionModel {
   }
 
   func freshDayTitle(_ dayOffset: Int) -> String {
+    if let calendarFrom, let date = Calendar.current.date(byAdding: .day, value: dayOffset, to: calendarFrom) {
+      return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
     let day = "Day \(dayOffset + 1)"
     guard let placement = menuPlacement,
           let date = MenuPlacementDay.date(for: dayOffset, from: placement)

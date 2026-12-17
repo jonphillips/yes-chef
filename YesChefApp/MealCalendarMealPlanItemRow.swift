@@ -5,6 +5,7 @@ import YesChefCore
 
 struct MealPlanItemRowView: View {
   let row: MealPlanItemRowData
+  var isOnGroceryList = false
   let editAction: (() -> Void)?
   let deleteAction: (() -> Void)?
   let sourceAction: (() -> Void)?
@@ -72,6 +73,11 @@ struct MealPlanItemRowView: View {
         }
         if row.isFromMenu {
           menuSourceLabel
+        }
+        if isOnGroceryList {
+          Label("On a grocery list", symbol: .groceries)
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
         if let notes = row.displayNotes {
           Text(notes)
