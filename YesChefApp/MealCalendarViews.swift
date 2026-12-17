@@ -1000,17 +1000,20 @@ private struct MealPlanSlotSection: View {
       }
 
       VStack(spacing: 0) {
-        ForEach(rows) { row in
-          if isReorderable && !row.isFromMenu {
-            ForEach([row]) { draggable in
-              rowContent(draggable)
-            }
-            .reorderable(collectionID: mealSlot)
-          } else {
-            rowContent(row)
+        if isReorderable {
+          let parts = MealPlanItemRowData.partitionForDayAgenda(rows)
+          let lastID = parts.menu.last?.id ?? parts.loose.last?.id
+          ForEach(parts.loose) { row in
+            rowContent(row, lastID: lastID)
           }
-          if row.id != rows.last?.id {
-            Divider().padding(.leading, 72)
+          .reorderable(collectionID: mealSlot)
+
+          ForEach(parts.menu) { row in
+            rowContent(row, lastID: lastID)
+          }
+        } else {
+          ForEach(rows) { row in
+            rowContent(row, lastID: rows.last?.id)
           }
         }
       }
@@ -1023,7 +1026,7 @@ private struct MealPlanSlotSection: View {
     }
   }
 
-  private func rowContent(_ row: MealPlanItemRowData) -> some View {
+  private func rowContent(_ row: MealPlanItemRowData, lastID: MealPlanItemRowID?) -> some View {
     MealPlanItemRowView(
       row: row,
       isOnGroceryList: model.isOnGroceryList(row),
@@ -1032,6 +1035,11 @@ private struct MealPlanSlotSection: View {
       sourceAction: sourceAction(for: row),
       primaryAction: recipeAction(for: row)
     )
+    .overlay(alignment: .bottom) {
+      if row.id != lastID {
+        Divider().padding(.leading, 72)
+      }
+    }
   }
 
   private func recipeAction(for row: MealPlanItemRowData) -> (() -> Void)? {

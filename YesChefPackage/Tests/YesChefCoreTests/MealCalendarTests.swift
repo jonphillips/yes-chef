@@ -6,6 +6,57 @@ import YesChefCore
 
 extension RecipeCoreTests {
   @Suite
+  struct MealCalendarDayAgendaTests {
+    @Test
+    func dayAgendaGroupsLooseRowsBeforeMenuRowsInTheirOriginalOrder() {
+      let date = Date(timeIntervalSinceReferenceDate: 805_500_000)
+      let menuID = SampleUUIDSequence.uuid(5_700)
+      let placement = MenuPlacement(
+        id: SampleUUIDSequence.uuid(5_701),
+        menuID: menuID,
+        startDate: date,
+        dateCreated: date,
+        dateModified: date
+      )
+      func row(_ order: Int, fromMenu: Bool) -> MealPlanItemRowData {
+        let item = MealPlanItem(
+          id: SampleUUIDSequence.uuid(5_710 + order),
+          kind: .note,
+          title: "Dish \(order)",
+          scheduledDate: date,
+          mealSlot: .dinner,
+          sortOrder: order,
+          dateCreated: date,
+          dateModified: date
+        )
+        return MealPlanItemRowData(
+          item: item,
+          menuPlacement: fromMenu ? placement : nil,
+          menuItem: fromMenu ? MenuItem(
+            id: item.id,
+            menuID: menuID,
+            kind: .note,
+            title: item.title,
+            dayOffset: 0,
+            mealSlot: .dinner,
+            sortOrder: order,
+            dateCreated: date,
+            dateModified: date
+          ) : nil
+        )
+      }
+      let rows = [row(0, fromMenu: true), row(1, fromMenu: false), row(2, fromMenu: true), row(3, fromMenu: false)]
+      let parts = MealPlanItemRowData.partitionForDayAgenda(rows)
+
+      #expect(parts.loose.map(\.id) == [rows[1].id, rows[3].id])
+      #expect(parts.menu.map(\.id) == [rows[0].id, rows[2].id])
+      #expect(MealPlanItemRowData.partitionForDayAgenda([]).loose.isEmpty)
+      #expect(MealPlanItemRowData.partitionForDayAgenda([rows[0]]).loose.isEmpty)
+      #expect(MealPlanItemRowData.partitionForDayAgenda([rows[1]]).menu.isEmpty)
+    }
+  }
+
+  @Suite
   struct MealCalendarTests {
     @Test
     func placementDayArithmeticMatchesGregorianProjectionAcrossDST() throws {

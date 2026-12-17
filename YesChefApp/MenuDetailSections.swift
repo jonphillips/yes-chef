@@ -300,9 +300,10 @@ private struct MenuDaySection: View {
               row: row,
               onRecipeSelected: onRecipeSelected
             )
-            if row.id != rows.last?.id {
-              Divider()
-                .padding(.leading, 44)
+            .overlay(alignment: .bottom) {
+              if row.id != rows.last?.id {
+                Divider().padding(.leading, 44)
+              }
             }
           }
           .reorderable(collectionID: dayOffset)
