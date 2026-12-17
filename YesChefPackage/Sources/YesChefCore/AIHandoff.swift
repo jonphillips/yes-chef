@@ -633,16 +633,18 @@ public enum AIHandoffToken {
   }
 
   public static func stripping(from text: String) -> RoutedText? {
-    var lines = text.components(separatedBy: .newlines)
-    guard let firstLine = lines.first else { return nil }
-    let trimmedHeader = firstLine.trimmingCharacters(in: .whitespacesAndNewlines)
+    let lines = text.components(separatedBy: .newlines)
+    guard let headerIndex = lines.firstIndex(where: {
+      !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }) else { return nil }
+    let trimmedHeader = lines[headerIndex].trimmingCharacters(in: .whitespacesAndNewlines)
     guard trimmedHeader.hasPrefix(prefix) else { return nil }
 
     let rawID = trimmedHeader.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
     guard let handoffID = UUID(uuidString: String(rawID)) else { return nil }
 
-    lines.removeFirst()
-    return RoutedText(handoffID: handoffID, payload: lines.joined(separator: "\n"))
+    let payload = lines[lines.index(after: headerIndex)...].joined(separator: "\n")
+    return RoutedText(handoffID: handoffID, payload: payload)
   }
 }
 
@@ -821,11 +823,6 @@ public indirect enum AIHandoffReview: Equatable, Sendable {
 }
 
 public enum AIHandoffReturn {
-  public struct ReaderFeedbackReturn: Equatable, Sendable {
-    public var tips: [ReaderFeedbackTip]
-    public var unparsedLines: [String]
-  }
-
   public struct PlainTextReturn: Equatable, Sendable {
     public var deliverable: String
     public var learnings: [String]
@@ -881,45 +878,6 @@ public enum AIHandoffReturn {
 
   public static func mealPlanComplement(from text: String) -> MealPlanComplementHandoffParseResult {
     MealPlanComplementPlan.parsingHandoffText(splitting(text).deliverable)
-  }
-
-  public static func readerFeedback(from text: String, comments: [RawComment] = []) -> [ReaderFeedbackTip] {
-    readerFeedbackReturn(from: text, comments: comments).tips
-  }
-
-  public static func readerFeedbackReturn(
-    from text: String,
-    comments: [RawComment] = []
-  ) -> ReaderFeedbackReturn {
-    let deliverable = splitting(text).deliverable
-    if let tips = ReaderFeedbackCurationClient.parseJSONReturn(
-      deliverable,
-      comments: ReaderFeedbackCurationClient.preparedComments(comments)
-    ) {
-      return ReaderFeedbackReturn(tips: tips, unparsedLines: [])
-    }
-
-    var seen = Set<String>()
-    var tips: [ReaderFeedbackTip] = []
-    var unparsedLines: [String] = []
-
-    for rawLine in deliverable.components(separatedBy: .newlines) {
-      let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !line.isEmpty else { continue }
-      guard line.lowercased().hasPrefix("tip:") else {
-        unparsedLines.append(line)
-        continue
-      }
-      let tipText = String(line.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !tipText.isEmpty else {
-        unparsedLines.append(line)
-        continue
-      }
-      guard seen.insert(tipText.lowercased()).inserted else { continue }
-      tips.append(ReaderFeedbackTip(text: tipText))
-    }
-
-    return ReaderFeedbackReturn(tips: tips, unparsedLines: unparsedLines)
   }
 
   public static func plainText(from text: String) -> PlainTextReturn {
@@ -1008,6 +966,7 @@ public enum AIHandoffIntentImportError: Error, Equatable, LocalizedError, Custom
   case unparsedPlanText([String])
   case unparsedExperimentBlocks([String])
   case unparsedReaderFeedbackLines([String])
+  case unreadableReaderFeedbackJSON(String)
 
   public var errorDescription: String? {
     switch self {
@@ -1031,6 +990,8 @@ public enum AIHandoffIntentImportError: Error, Equatable, LocalizedError, Custom
       "Could not import these experiment blocks: \(blocks.joined(separator: " | "))"
     case let .unparsedReaderFeedbackLines(lines):
       "Could not read these reader-feedback lines. Each tip must begin with `Tip:`: \(lines.joined(separator: " | "))"
+    case let .unreadableReaderFeedbackJSON(detail):
+      "The returned tips aren't valid JSON (\(detail)). Ask the chat to send them again as strict JSON, or fix that spot and paste again."
     }
   }
 

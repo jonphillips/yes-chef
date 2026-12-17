@@ -38,12 +38,28 @@ public enum AIHandoffReturnContract {
   /// Removes the echoed version marker before the existing hand-off router sees the return payload.
   /// Missing or older markers remain importable, with the package warning carried to the review
   /// surface. A newer marker still fails because this build cannot safely decode its contract.
+  /// Lossless-or-loud. Separate joined headers before stripping the marker so the body survives.
   public static func strippingMarker(from text: String) throws -> Result {
+    let normalized = normalizingJoinedHeaders(in: text)
     do {
-      let result = try contractMarker.strippingMarker(from: text)
+      let result = try contractMarker.strippingMarker(from: normalized)
       return Result(text: result.text, warning: result.warning)
     } catch is HandoffContractError {
       throw AIHandoffReturnContractError.instructionsOutOfDate
+    }
+  }
+
+  private static func normalizingJoinedHeaders(in text: String) -> String {
+    let token = #"\A\s*YC-HANDOFF:[ \t]+[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}[ \t]+(?=\S)"#
+    let marker = #"(?m)^[ \t]*YC-CONTRACT:[ \t]*v[0-9]+(?:\.[0-9]+)?[ \t]+(?=\S)"#
+    return [token, marker].reduce(text) { result, pattern in
+      guard
+        let header = result.range(of: pattern, options: .regularExpression),
+        let separator = result[header].range(of: #"[ \t]+$"#, options: .regularExpression)
+      else { return result }
+      var separated = result
+      separated.replaceSubrange(separator, with: "\n")
+      return separated
     }
   }
 }

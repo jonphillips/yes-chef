@@ -219,11 +219,18 @@ extension ReaderFeedbackCurationClient: DependencyKey {
   /// `nil` means the text was not a JSON curation return, letting the hand-off importer retain
   /// compatibility with its older `Tip:` line contract.
   public static func parseJSONReturn(_ text: String, comments: [RawComment] = []) -> [ReaderFeedbackTip]? {
-    guard
-      let json = jsonSlice(text),
-      let data = normalizingTypographicJSONQuotes(in: json).data(using: .utf8),
-      let raw = try? JSONSerialization.jsonObject(with: data)
-    else { return nil }
+    guard jsonSlice(text) != nil else { return nil }
+    return try? parseJSONReturnReportingErrors(text, comments: comments)
+  }
+
+  /// Lossless-or-loud. Validate the returned JSON before reading tips or their comment references.
+  public static func parseJSONReturnReportingErrors(
+    _ text: String,
+    comments: [RawComment] = []
+  ) throws -> [ReaderFeedbackTip] {
+    let json = jsonSlice(text) ?? text.trimmingCharacters(in: .whitespacesAndNewlines)
+    let data = Data(normalizingTypographicJSONQuotes(in: json).utf8)
+    let raw = try JSONSerialization.jsonObject(with: data)
 
     let elements: [[String: Any]]
     if let object = raw as? [String: Any] {
@@ -246,6 +253,10 @@ extension ReaderFeedbackCurationClient: DependencyKey {
         backingComments: backingComments
       )
     }
+  }
+
+  static func jsonErrorDescription(_ error: any Error) -> String {
+    (error as NSError).userInfo[NSDebugDescriptionErrorKey] as? String ?? error.localizedDescription
   }
 
   private static func backingComments(
@@ -346,5 +357,67 @@ private extension RawComment {
   var cleanedForReaderFeedbackCuration: RawComment? {
     guard let text = text.cleanedReaderFeedbackText else { return nil }
     return RawComment(text: text, helpfulCount: helpfulCount)
+  }
+}
+
+extension AIHandoffReturn {
+  public struct ReaderFeedbackReturn: Equatable, Sendable {
+    public var tips: [ReaderFeedbackTip]
+    public var unparsedLines: [String]
+    public var jsonError: String? = nil
+  }
+
+  public static func readerFeedback(from text: String, comments: [RawComment] = []) -> [ReaderFeedbackTip] {
+    readerFeedbackReturn(from: text, comments: comments).tips
+  }
+
+  public static func readerFeedbackReturn(
+    from text: String,
+    comments: [RawComment] = []
+  ) -> ReaderFeedbackReturn {
+    let deliverable = splitting(text).deliverable
+    if let tips = ReaderFeedbackCurationClient.parseJSONReturn(
+      deliverable,
+      comments: ReaderFeedbackCurationClient.preparedComments(comments)
+    ) {
+      return ReaderFeedbackReturn(tips: tips, unparsedLines: [])
+    }
+
+    let trimmed = deliverable.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed.first == "[" || trimmed.first == "{" {
+      do {
+        let tips = try ReaderFeedbackCurationClient.parseJSONReturnReportingErrors(
+          trimmed,
+          comments: ReaderFeedbackCurationClient.preparedComments(comments)
+        )
+        return ReaderFeedbackReturn(tips: tips, unparsedLines: [])
+      } catch {
+        return ReaderFeedbackReturn(
+          tips: [], unparsedLines: [], jsonError: ReaderFeedbackCurationClient.jsonErrorDescription(error)
+        )
+      }
+    }
+
+    var seen = Set<String>()
+    var tips: [ReaderFeedbackTip] = []
+    var unparsedLines: [String] = []
+
+    for rawLine in deliverable.components(separatedBy: .newlines) {
+      let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !line.isEmpty else { continue }
+      guard line.lowercased().hasPrefix("tip:") else {
+        unparsedLines.append(line)
+        continue
+      }
+      let tipText = String(line.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !tipText.isEmpty else {
+        unparsedLines.append(line)
+        continue
+      }
+      guard seen.insert(tipText.lowercased()).inserted else { continue }
+      tips.append(ReaderFeedbackTip(text: tipText))
+    }
+
+    return ReaderFeedbackReturn(tips: tips, unparsedLines: unparsedLines)
   }
 }
