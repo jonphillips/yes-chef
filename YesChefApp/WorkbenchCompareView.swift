@@ -220,6 +220,7 @@ struct WorkbenchCompareView: View {
     await alignmentModel.ingredientsSegmentAppeared(
       working: workingDetail,
       candidates: candidateDetails,
+      fixes: IngredientNameFixes(rows: nameFixRows),
       tier: tier
     )
   }
@@ -228,6 +229,7 @@ struct WorkbenchCompareView: View {
     await alignmentModel.refreshButtonTapped(
       working: workingDetail,
       candidates: candidateDetails,
+      fixes: IngredientNameFixes(rows: nameFixRows),
       tier: tier
     )
   }

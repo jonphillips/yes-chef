@@ -77,7 +77,7 @@ public enum GroceryStoreArea: Hashable, Sendable {
     return .custom(titleCased(normalizedValue))
   }
 
-  public static func seed(for canonicalName: String?, fixes: IngredientNameFixes = .empty) -> Self? {
+  public static func seed(for canonicalName: String?, fixes: IngredientNameFixes) -> Self? {
     guard let canonicalName = fixes.canonicalName(canonicalName) else { return nil }
     if let area = seedAreas[canonicalName] {
       return area

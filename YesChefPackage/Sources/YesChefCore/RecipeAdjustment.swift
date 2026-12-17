@@ -880,9 +880,13 @@ private func newVariationStep(
 }
 
 public struct RecipeAdjustmentClient: Sendable {
+  public enum Source: Sendable {
+    case conversation(selection: String, messages: [RecipeChatMessage])
+    case decidedBrief(String)
+  }
+
   public var extract: @Sendable (
-    _ selection: String,
-    _ messages: [RecipeChatMessage],
+    _ source: Source,
     _ detail: RecipeDetailData,
     _ tier: ModelTier,
     _ tierResolution: ModelCallTierResolution
@@ -890,8 +894,7 @@ public struct RecipeAdjustmentClient: Sendable {
 
   public init(
     extract: @escaping @Sendable (
-      _ selection: String,
-      _ messages: [RecipeChatMessage],
+      _ source: Source,
       _ detail: RecipeDetailData,
       _ tier: ModelTier,
       _ tierResolution: ModelCallTierResolution
@@ -901,27 +904,35 @@ public struct RecipeAdjustmentClient: Sendable {
   }
 
   public func callAsFunction(
-    selection: String,
-    messages: [RecipeChatMessage],
+    source: Source,
     detail: RecipeDetailData,
     tier: ModelTier,
     tierResolution: ModelCallTierResolution
   ) async throws -> RecipeAdjustmentProposal {
-    try await extract(selection, messages, detail, tier, tierResolution)
+    try await extract(source, detail, tier, tierResolution)
+  }
+}
+
+private extension RecipeAdjustmentClient.Source {
+  var contextLayers: ModelCallContextLayers {
+    switch self {
+    case .conversation: [.recipe, .selection, .conversation]
+    case .decidedBrief: [.recipe]
+    }
   }
 }
 
 extension RecipeAdjustmentClient: DependencyKey {
-  public static let liveValue = RecipeAdjustmentClient { selection, messages, detail, tier, tierResolution in
+  public static let liveValue = RecipeAdjustmentClient { source, detail, tier, tierResolution in
     @Dependency(\.modelClient) var modelClient
     let call = ModelCall(
       surface: .recipe,
       task: .recipeAdjustment,
       tierResolution: tierResolution,
-      contextLayers: [.recipe, .selection, .conversation],
+      contextLayers: source.contextLayers,
       tier: tier,
-      system: instructions,
-      prompt: prompt(selection: selection, messages: messages, detail: detail),
+      system: instructions(for: source),
+      prompt: prompt(source: source, detail: detail),
       // Same ceiling as WorkbenchDraftRecipe: reasoning models share this budget between thinking and
       // output, and the extractor must have enough room to emit complete strict JSON instead of a
       // partial delta. Billing is for tokens used, so the high ceiling avoids truncation without
@@ -947,11 +958,20 @@ extension RecipeAdjustmentClient: DependencyKey {
     return proposal
   }
 
-  public static let testValue = RecipeAdjustmentClient { _, _, _, _, _ in RecipeAdjustmentProposal() }
+  public static let testValue = RecipeAdjustmentClient { _, _, _, _ in RecipeAdjustmentProposal() }
 
-  static let instructions = """
-    You extract a proposed edit to one existing recipe from a cooking conversation.
+  static func instructions(for source: Source) -> String {
+    let introduction: String
+    switch source {
+    case .conversation:
+      introduction = "You extract a proposed edit to one existing recipe from a cooking conversation."
+    case .decidedBrief:
+      introduction = "You extract the changes the cook has already decided on for one existing recipe."
+    }
+    return "\(introduction)\n\n\(sharedInstructions)"
+  }
 
+  private static let sharedInstructions = """
     Return ONLY strict JSON:
     {"summary":"brief rationale","ingredientOps":[{"op":"add","line":"new ingredient line","sectionName":"optional existing section name or null"},{"op":"remove","baseIngredientID":"uuid-or-null","originalText":null},{"op":"substitute","baseIngredientID":"uuid-or-null","originalText":null,"line":"replacement ingredient line"},{"op":"scale","baseIngredientID":"uuid-or-null","originalText":null,"line":"full replacement ingredient line"}],"methodNote":"optional prose note","methodStepReplacements":[{"baseStepID":"uuid-or-null","stepNumber":1,"originalText":null,"replacementText":"full replacement step text"}]}.
 
@@ -965,7 +985,25 @@ extension RecipeAdjustmentClient: DependencyKey {
     null methodNote when there is no concrete edit to review.
     """
 
-  static func prompt(selection: String, messages: [RecipeChatMessage], detail: RecipeDetailData) -> String {
+  static func prompt(source: Source, detail: RecipeDetailData) -> String {
+    switch source {
+    case let .conversation(selection, messages):
+      conversationPrompt(selection: selection, messages: messages, detail: detail)
+    case let .decidedBrief(brief):
+      """
+      Current recipe:
+      \(adjustmentContext(detail))
+
+      Decided revision brief:
+      \(brief)
+
+      The cook has already decided on these changes. Extract every concrete change listed in the brief,
+      one operation per change, leaving nothing out.
+      """
+    }
+  }
+
+  private static func conversationPrompt(selection: String, messages: [RecipeChatMessage], detail: RecipeDetailData) -> String {
     let conversation = messages.isEmpty
       ? "(No conversation yet.)"
       : messages.map { "\($0.role.adjustmentPromptLabel): \($0.text)" }.joined(separator: "\n")

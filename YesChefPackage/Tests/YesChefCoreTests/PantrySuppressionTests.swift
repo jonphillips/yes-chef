@@ -22,7 +22,7 @@ extension RecipeCoreTests {
         policy: .unlimited
       )
 
-      let evaluation = PantrySuppression.evaluate(list: [row], policies: [policy])
+      let evaluation = PantrySuppression.evaluate(list: [row], policies: [policy], fixes: .empty)
 
       expectNoDifference(evaluation.shown.map(\.id), [])
       expectNoDifference(evaluation.assumedInPantry.map(\.id), [row.id])
@@ -52,7 +52,7 @@ extension RecipeCoreTests {
         pantryItem(id: SampleUUIDSequence.uuid(52_103), title: "black pepper", policy: .unlimited),
       ]
 
-      let evaluation = PantrySuppression.evaluate(list: [saltAndPepper, saltAndSaffron], policies: policies)
+      let evaluation = PantrySuppression.evaluate(list: [saltAndPepper, saltAndSaffron], policies: policies, fixes: .empty)
 
       expectNoDifference(evaluation.assumedInPantry.map(\.id), [saltAndPepper.id])
       expectNoDifference(evaluation.shown.map(\.id), [saltAndSaffron.id])
@@ -84,8 +84,8 @@ extension RecipeCoreTests {
         policy: .threshold(quantity: 0.5, unit: "cup")
       )
 
-      let underEvaluation = PantrySuppression.evaluate(list: [under], policies: [policy])
-      let overEvaluation = PantrySuppression.evaluate(list: [over], policies: [policy])
+      let underEvaluation = PantrySuppression.evaluate(list: [under], policies: [policy], fixes: .empty)
+      let overEvaluation = PantrySuppression.evaluate(list: [over], policies: [policy], fixes: .empty)
 
       expectNoDifference(underEvaluation.assumedInPantry.map(\.id), [under.id])
       expectNoDifference(underEvaluation.needsReview.map(\.id), [])
@@ -126,7 +126,7 @@ extension RecipeCoreTests {
         policy: .threshold(quantity: 0.5, unit: "cup")
       )
 
-      let evaluation = PantrySuppression.evaluate(list: [soySauce], policies: [policy])
+      let evaluation = PantrySuppression.evaluate(list: [soySauce], policies: [policy], fixes: .empty)
 
       expectNoDifference(evaluation.assumedInPantry.map(\.id), [])
       expectNoDifference(evaluation.needsReview.map(\.id), [soySauce.id])
@@ -148,7 +148,7 @@ extension RecipeCoreTests {
         policy: .threshold(quantity: 0.5, unit: "cup")
       )
 
-      let evaluation = PantrySuppression.evaluate(list: [row], policies: [policy])
+      let evaluation = PantrySuppression.evaluate(list: [row], policies: [policy], fixes: .empty)
 
       expectNoDifference(evaluation.shown.map(\.id), [])
       expectNoDifference(evaluation.assumedInPantry.map(\.id), [])
@@ -167,7 +167,7 @@ extension RecipeCoreTests {
         title: "Kosher salt",
         policy: .unlimited
       )
-      let evaluation = PantrySuppression.evaluate(list: [row], policies: [policy])
+      let evaluation = PantrySuppression.evaluate(list: [row], policies: [policy], fixes: .empty)
 
       let addBackEvaluation = PantrySuppression.addBack(itemID: row.id, to: evaluation)
 

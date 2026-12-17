@@ -90,7 +90,7 @@ public enum CanonicalIngredient {
   /// compound line is assumed when every part is — without enumerating every spelling of the pair.
   public static func compoundParts(
     _ canonicalName: String,
-    fixes: IngredientNameFixes = .empty
+    fixes: IngredientNameFixes
   ) -> [String]? {
     let parts = canonicalName.components(separatedBy: " and ")
     guard parts.count > 1 else { return nil }

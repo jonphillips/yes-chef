@@ -197,7 +197,7 @@ extension RecipeCoreTests {
         expectNoDifference(line.canonicalName, "olive oil")
         expectNoDifference(item.canonicalName, "anchovies")
         expectNoDifference(
-          GroceryPantryAssumptions.isPantryStaple(line, pantryStaples: ["olive oil"]),
+          GroceryPantryAssumptions.isPantryStaple(line, pantryStaples: ["olive oil"], fixes: .empty),
           true
         )
       }

@@ -93,8 +93,8 @@ extension RecipeCoreTests {
     func seededAreasRoundTripIntoStoreWalkSections() throws {
       let listID = SampleUUIDSequence.uuid(87_101)
       let now = Date(timeIntervalSinceReferenceDate: 879_100_000)
-      let condiments = try #require(GroceryStoreArea.seed(for: "olive oil"))
-      let meat = try #require(GroceryStoreArea.seed(for: "salmon"))
+      let condiments = try #require(GroceryStoreArea.seed(for: "olive oil", fixes: .empty))
+      let meat = try #require(GroceryStoreArea.seed(for: "salmon", fixes: .empty))
       let rows = [
         GroceryItemRowData(
           item: GroceryItem(
@@ -128,10 +128,10 @@ extension RecipeCoreTests {
 
     @Test
     func seedsCommonCanonicalNames() {
-      expectNoDifference(GroceryStoreArea.seed(for: "avocado"), .produce)
-      expectNoDifference(GroceryStoreArea.seed(for: "milk"), .dairy)
-      expectNoDifference(GroceryStoreArea.seed(for: "chicken thighs"), .meatAndSeafood)
-      expectNoDifference(GroceryStoreArea.seed(for: "all-purpose flour"), .baking)
+      expectNoDifference(GroceryStoreArea.seed(for: "avocado", fixes: .empty), .produce)
+      expectNoDifference(GroceryStoreArea.seed(for: "milk", fixes: .empty), .dairy)
+      expectNoDifference(GroceryStoreArea.seed(for: "chicken thighs", fixes: .empty), .meatAndSeafood)
+      expectNoDifference(GroceryStoreArea.seed(for: "all-purpose flour", fixes: .empty), .baking)
     }
 
     @Test
@@ -155,18 +155,18 @@ extension RecipeCoreTests {
 
       for (title, expectedArea) in expectedAreas {
         let canonicalName = try #require(CanonicalIngredient.baseName(title))
-        expectNoDifference(GroceryStoreArea.seed(for: canonicalName), expectedArea)
+        expectNoDifference(GroceryStoreArea.seed(for: canonicalName, fixes: .empty), expectedArea)
       }
     }
 
     @Test
     func produceFallbackExcludesCompoundDepartmentWords() {
-      expectNoDifference(GroceryStoreArea.seed(for: "garlic powder"), .spices)
-      expectNoDifference(GroceryStoreArea.seed(for: "onion powder"), .spices)
-      expectNoDifference(GroceryStoreArea.seed(for: "smoked paprika"), .spices)
-      expectNoDifference(GroceryStoreArea.seed(for: "chili powder"), .spices)
-      expectNoDifference(GroceryStoreArea.seed(for: "tomato paste"), .cannedAndDry)
-      expectNoDifference(GroceryStoreArea.seed(for: "tomato sauce"), .cannedAndDry)
+      expectNoDifference(GroceryStoreArea.seed(for: "garlic powder", fixes: .empty), .spices)
+      expectNoDifference(GroceryStoreArea.seed(for: "onion powder", fixes: .empty), .spices)
+      expectNoDifference(GroceryStoreArea.seed(for: "smoked paprika", fixes: .empty), .spices)
+      expectNoDifference(GroceryStoreArea.seed(for: "chili powder", fixes: .empty), .spices)
+      expectNoDifference(GroceryStoreArea.seed(for: "tomato paste", fixes: .empty), .cannedAndDry)
+      expectNoDifference(GroceryStoreArea.seed(for: "tomato sauce", fixes: .empty), .cannedAndDry)
     }
 
     @Test

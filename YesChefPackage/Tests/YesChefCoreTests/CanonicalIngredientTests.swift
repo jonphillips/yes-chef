@@ -33,10 +33,10 @@ extension RecipeCoreTests {
     @Test
     func compoundPartsSplitOnAnd() {
       expectNoDifference(
-        CanonicalIngredient.compoundParts("salt and freshly cracked black pepper"),
+        CanonicalIngredient.compoundParts("salt and freshly cracked black pepper", fixes: .empty),
         ["salt", "black pepper"]
       )
-      expectNoDifference(CanonicalIngredient.compoundParts("black pepper"), nil)
+      expectNoDifference(CanonicalIngredient.compoundParts("black pepper", fixes: .empty), nil)
     }
 
     @Test
@@ -98,7 +98,7 @@ extension RecipeCoreTests {
               originalText: title,
               item: title,
               sortOrder: offset
-            )
+            ), fixes: .empty
           ),
           true
         )
@@ -113,7 +113,7 @@ extension RecipeCoreTests {
             originalText: "olive oil, divided",
             item: nil,
             sortOrder: 0
-          )
+          ), fixes: .empty
         ),
         true
       )

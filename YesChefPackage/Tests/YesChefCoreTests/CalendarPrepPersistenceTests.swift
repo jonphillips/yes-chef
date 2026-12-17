@@ -79,3 +79,40 @@ extension RecipeCoreTests {
     }
   }
 }
+
+extension RecipeCoreTests {
+  @Test
+  func bringInPlacesCalendarPrepByTimeAndPreservesItsIdentity() throws {
+    @Dependency(\.defaultDatabase) var database
+    let start = Calendar.current.startOfDay(for: Date(timeIntervalSinceReferenceDate: 819_000_000))
+    let day = PlanningHandoffParser.date(offset: 1, from: start)
+    let menu = Menu(id: UUID(), title: "Three days", dayCount: 3, dateCreated: start, dateModified: start)
+    let placement = MenuPlacement(id: UUID(), menuID: menu.id, startDate: start, dateCreated: start, dateModified: start)
+    let dish = MealPlanItem(id: UUID(), kind: .note, title: "Soup", scheduledDate: day, mealSlot: .dinner,
+      sortOrder: 0, dateCreated: start, dateModified: start)
+    let movedID = UUID()
+    try database.write { db in
+      try Menu.insert { menu }.execute(db)
+      try MenuPlacement.insert { placement }.execute(db)
+      try MealPlanItem.insert { dish }.execute(db)
+      for step in [
+        PrepPlanStepRecord(id: UUID(), menuID: menu.id, sortOrder: 0, session: "Day of", task: "Early",
+          timeOfDay: 480, workDayOffset: 1),
+        PrepPlanStepRecord(id: UUID(), menuID: menu.id, sortOrder: 1, session: "Day of", task: "Late",
+          timeOfDay: 840, workDayOffset: 1),
+      ] { try PrepPlanStepRecord.insert { step }.execute(db) }
+      try CalendarPrepStepRecord.insert {
+        CalendarPrepStepRecord(id: movedID, workDate: day, sortOrder: 0, session: "Day of", task: "Middle",
+          timeOfDay: 720, sourceDish: dish.id, completedAt: start)
+      }.execute(db)
+      _ = try MenuRepository.bringIn(menuID: menu.id, in: db, now: start, uuid: { UUID() })
+      let steps = try PrepPlanStepRepository.steps(for: menu.id, in: db)
+      #expect(steps.map(\.task) == ["Early", "Middle", "Late"])
+      #expect(steps[1].id == movedID)
+      #expect(steps[1].completedAt == start)
+      #expect(steps[1].sourceDish != dish.id)
+      #expect(try CalendarPrepStepRecord.find(movedID).fetchOne(db) == nil)
+      #expect(try MealPlanItem.find(dish.id).fetchOne(db) == nil)
+    }
+  }
+}

@@ -24,7 +24,7 @@ public enum PantrySuppression {
   public static func evaluate(
     list: [GroceryItemRowData],
     policies: [PantryItem],
-    fixes: IngredientNameFixes = .empty
+    fixes: IngredientNameFixes
   ) -> Evaluation {
     let policiesByCanonicalName: [String: PantryItem] = Dictionary(
       grouping: policies.compactMap { item -> (String, PantryItem)? in

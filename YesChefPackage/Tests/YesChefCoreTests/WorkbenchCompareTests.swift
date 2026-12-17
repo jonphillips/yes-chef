@@ -19,7 +19,7 @@ extension RecipeCoreTests {
         items: ["chuck roast", "ancho chiles", "onion", "tomatoes"]
       )
 
-      let comparison = WorkbenchCompare.ingredientComparison(working: working, candidates: [candidate])
+      let comparison = WorkbenchCompare.ingredientComparison(working: working, candidates: [candidate], fixes: .empty)
 
       // Working pinned first, candidates follow.
       expectNoDifference(comparison.columns.map(\.role), [.working, .candidate])
@@ -57,7 +57,7 @@ extension RecipeCoreTests {
         items: ["frozen spinach", "ancho chiles"]
       )
 
-      let comparison = WorkbenchCompare.ingredientComparison(working: working, candidates: [candidate])
+      let comparison = WorkbenchCompare.ingredientComparison(working: working, candidates: [candidate], fixes: .empty)
 
       // fresh/frozen and dried/(plain) collapse to one base row each — the difference is in the cells.
       expectNoDifference(comparison.rows.map(\.label), ["Spinach", "Ancho chile"])
@@ -79,7 +79,7 @@ extension RecipeCoreTests {
         items: ["tomatoes", "crushed tomatoes", "onion"]
       )
 
-      let comparison = WorkbenchCompare.ingredientComparison(working: nil, candidates: [candidate])
+      let comparison = WorkbenchCompare.ingredientComparison(working: nil, candidates: [candidate], fixes: .empty)
 
       // No working recipe: only the candidate column, unpinned.
       expectNoDifference(comparison.columns.map(\.role), [.candidate])
@@ -99,7 +99,7 @@ extension RecipeCoreTests {
         headerTexts: ["For the consommé"]
       )
 
-      let comparison = WorkbenchCompare.ingredientComparison(working: working, candidates: [])
+      let comparison = WorkbenchCompare.ingredientComparison(working: working, candidates: [], fixes: .empty)
 
       expectNoDifference(comparison.rows.map(\.label), ["Chuck roast"])
       #expect(!comparison.hasOtherLines)

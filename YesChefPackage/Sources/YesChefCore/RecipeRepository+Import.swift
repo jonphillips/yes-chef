@@ -278,10 +278,11 @@ extension RecipeRepository {
       try Recipe.find(recipeID).delete().execute(db)
     }
 
+    let remainingCategoryIDs = Set(try RecipeCategory.fetchAll(db).map(\.categoryID))
     var deletedCategoryCount = 0
+    // Batch-created means the category's creation date belongs to the imported batch.
     for category in linkedCategories where importDates.contains(category.dateCreated) {
-      let remainingLinks = try RecipeCategory.fetchAll(db).filter { $0.categoryID == category.id }
-      guard remainingLinks.isEmpty else { continue }
+      guard !remainingCategoryIDs.contains(category.id) else { continue }
       try Category.find(category.id).delete().execute(db)
       deletedCategoryCount += 1
     }

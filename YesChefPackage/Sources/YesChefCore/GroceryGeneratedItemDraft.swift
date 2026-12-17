@@ -8,7 +8,7 @@ struct GroceryGeneratedItemDraft {
   var aisle: String?
   var notes: String?
 
-  init(line: IngredientLine, scale: Double = 1.0, fixes: IngredientNameFixes = .empty) {
+  init(line: IngredientLine, scale: Double = 1.0, fixes: IngredientNameFixes) {
     self.title = fixes.displayName(line.groceryItemTitle)
     self.canonicalName = line.canonicalIngredientName ?? CanonicalIngredient.baseName(line.groceryItemTitle)
     self.fixedName = fixes.canonicalName(self.canonicalName)
@@ -26,7 +26,7 @@ struct GroceryGeneratedItemDraft {
       self.quantityText = line.groceryQuantityText
     }
     self.unit = line.unit?.nonEmptyGroceryText
-    self.aisle = GroceryStoreArea.seed(for: fixedName)?.title
+    self.aisle = GroceryStoreArea.seed(for: canonicalName, fixes: fixes)?.title
     self.notes = line.groceryNotes
   }
 

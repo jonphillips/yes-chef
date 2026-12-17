@@ -640,3 +640,33 @@ private struct LibraryEntityCounts: Equatable {
     )
   }
 }
+
+extension RecipeCoreTests {
+  @Test
+  func rollbackDeletesOnlyUnlinkedBatchCreatedCategories() throws {
+    @Dependency(\.defaultDatabase) var database
+    let now = Date(timeIntervalSinceReferenceDate: 803_100_000)
+    let imported = Recipe(id: UUID(), title: "Imported", dateCreated: now, dateModified: now)
+    let survivor = Recipe(id: UUID(), title: "Survivor", dateCreated: now, dateModified: now)
+    let unlinked = Category(id: UUID(), name: "Unlinked", sortOrder: 0, dateCreated: now)
+    let shared = Category(id: UUID(), name: "Shared", sortOrder: 1, dateCreated: now)
+    try database.write { db in
+      for recipe in [imported, survivor] { try Recipe.insert { recipe }.execute(db) }
+      try RecipeImportRef.insert {
+        RecipeImportRef(id: UUID(), recipeID: imported.id, normalizedTitle: "imported", dateCreated: now)
+      }.execute(db)
+      for category in [unlinked, shared] { try Category.insert { category }.execute(db) }
+      for link in [
+        RecipeCategory(id: UUID(), recipeID: imported.id, categoryID: unlinked.id),
+        RecipeCategory(id: UUID(), recipeID: imported.id, categoryID: shared.id),
+        RecipeCategory(id: UUID(), recipeID: survivor.id, categoryID: shared.id),
+      ] { try RecipeCategory.insert { link }.execute(db) }
+      let result = try RecipeRepository.rollbackImportedRecipes(recipeIDs: [imported.id], in: db)
+      #expect(result.categories == 1)
+      #expect(try Category.find(unlinked.id).fetchOne(db) == nil)
+      #expect(try Category.find(shared.id).fetchOne(db) != nil)
+      #expect(try Recipe.find(survivor.id).fetchOne(db) != nil)
+      #expect(try RecipeCategory.where { $0.categoryID.eq(shared.id) }.fetchAll(db).map(\.recipeID) == [survivor.id])
+    }
+  }
+}

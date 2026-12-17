@@ -47,8 +47,8 @@ extension MenuRepository {
       try MenuItem.insert { item }.execute(db)
       copiedItemIDs[source.id] = item.id
     }
-    let nextStepOrder = (try PrepPlanStepRepository.steps(for: targetMenuID, in: db).map(\.sortOrder).max() ?? -1) + 1
-    for (stepIndex, source) in sourceSteps.enumerated() {
+    var copiedSteps: [PrepPlanStepRecord] = []
+    for source in sourceSteps {
       let workDayOffset: Int?
       if let sourceOffset = source.workDayOffset {
         workDayOffset = sourceOffset + dayShift
@@ -61,14 +61,13 @@ extension MenuRepository {
       } else {
         workDayOffset = nil
       }
-      try PrepPlanStepRecord.insert {
-        PrepPlanStepRecord(
-          id: uuid(), menuID: targetMenuID, sortOrder: nextStepOrder + stepIndex, session: source.session,
-          task: source.task, serves: source.serves, makeAheadWindow: source.makeAheadWindow, timeOfDay: source.timeOfDay,
-          sourceDish: source.sourceDish.flatMap { copiedItemIDs[$0] }, workDayOffset: workDayOffset
-        )
-      }.execute(db)
+      copiedSteps.append(PrepPlanStepRecord(
+        id: uuid(), menuID: targetMenuID, sortOrder: 0, session: source.session,
+        task: source.task, serves: source.serves, makeAheadWindow: source.makeAheadWindow, timeOfDay: source.timeOfDay,
+        sourceDish: source.sourceDish.flatMap { copiedItemIDs[$0] }, workDayOffset: workDayOffset
+      ))
     }
+    try PrepPlanStepRepository.insertPlaced(copiedSteps, into: targetMenuID, in: db)
     return copiedItemIDs
   }
 
@@ -315,18 +314,18 @@ extension MenuRepository {
     for item in candidates.looseItems {
       if let newID = newItemIDsByCalendarItemID[item.id] {
         let steps = try CalendarPrepStepRecord.where { $0.sourceDish.eq(item.id) }.fetchAll(db)
-        var order = try PrepPlanStepRepository.steps(for: menuID, in: db).count
-        for step in steps.sorted(by: { $0.sortOrder < $1.sortOrder }) {
-          let moved = PrepPlanStepRecord(
-            id: step.id, menuID: menuID, sortOrder: order, session: step.session, task: step.task,
+        let movedSteps = steps.sorted(by: { $0.sortOrder < $1.sortOrder }).map { step in
+          PrepPlanStepRecord(
+            id: step.id, menuID: menuID, sortOrder: 0, session: step.session, task: step.task,
             serves: step.serves, makeAheadWindow: step.makeAheadWindow, timeOfDay: step.timeOfDay,
             sourceDish: newID,
             workDayOffset: step.workDate.flatMap { MenuPlacementDay.offset(of: $0, from: targetPlacement) },
             completedAt: step.completedAt
           )
-          try PrepPlanStepRecord.insert { moved }.execute(db)
+        }
+        try PrepPlanStepRepository.insertPlaced(movedSteps, into: menuID, in: db)
+        for step in steps {
           try CalendarPrepRepository.delete(id: step.id, in: db)
-          order += 1
         }
         try MealPlanItem.find(item.id).delete().execute(db)
       }

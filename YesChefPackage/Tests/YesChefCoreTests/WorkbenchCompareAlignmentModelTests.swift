@@ -29,12 +29,12 @@ struct WorkbenchCompareAlignmentModelTests {
     let key = CompareAlignmentKey(working: working, candidates: [candidate])
 
     let state = await withDependencies {
-      $0.workbenchCompareAligner = WorkbenchCompareAlignerClient { _, _, _ in
+      $0.workbenchCompareAligner = WorkbenchCompareAlignerClient { _, _, _, _ in
         throw TestError.failure
       }
     } operation: {
       let model = await MainActor.run { WorkbenchCompareAlignmentModel() }
-      await model.ingredientsSegmentAppeared(working: working, candidates: [candidate], tier: .onDevice)
+      await model.ingredientsSegmentAppeared(working: working, candidates: [candidate], fixes: .empty, tier: .onDevice)
       return await MainActor.run {
         (
           model.cachedOutcome(for: key),
@@ -56,10 +56,10 @@ struct WorkbenchCompareAlignmentModelTests {
     let working = detail(recipeID: uuid("77777777-7777-7777-7777-777777777777"), lineText: "1 cup tomatoes")
     let candidate = detail(recipeID: uuid("88888888-8888-8888-8888-888888888888"), lineText: "2 cups tomatoes")
     let key = CompareAlignmentKey(working: working, candidates: [candidate])
-    let deterministic = WorkbenchCompare.ingredientComparison(working: working, candidates: [candidate])
+    let deterministic = WorkbenchCompare.ingredientComparison(working: working, candidates: [candidate], fixes: .empty)
 
     let state = await withDependencies {
-      $0.workbenchCompareAligner = WorkbenchCompareAlignerClient { _, _, _ in
+      $0.workbenchCompareAligner = WorkbenchCompareAlignerClient { _, _, _, _ in
         WorkbenchAlignedComparison(
           comparison: deterministic,
           source: .fallback(.malformed)
@@ -67,8 +67,8 @@ struct WorkbenchCompareAlignmentModelTests {
       }
     } operation: {
       let model = await MainActor.run { WorkbenchCompareAlignmentModel() }
-      await model.ingredientsSegmentAppeared(working: working, candidates: [candidate], tier: .onDevice)
-      await model.ingredientsSegmentAppeared(working: working, candidates: [candidate], tier: .onDevice)
+      await model.ingredientsSegmentAppeared(working: working, candidates: [candidate], fixes: .empty, tier: .onDevice)
+      await model.ingredientsSegmentAppeared(working: working, candidates: [candidate], fixes: .empty, tier: .onDevice)
       return await MainActor.run {
         (
           model.cachedOutcome(for: key),
@@ -98,13 +98,13 @@ struct WorkbenchCompareAlignmentModelTests {
 
     let state = await withDependencies {
       $0.compareAlignmentCache = harness.client()
-      $0.workbenchCompareAligner = WorkbenchCompareAlignerClient { _, _, _ in
+      $0.workbenchCompareAligner = WorkbenchCompareAlignerClient { _, _, _, _ in
         await alignerCalls.increment()
         return alignedOutcome(working: working, candidate: candidate, label: "Fresh Tomato")
       }
     } operation: {
       let model = await MainActor.run { WorkbenchCompareAlignmentModel() }
-      await model.ingredientsSegmentAppeared(working: working, candidates: [candidate], tier: .onDevice)
+      await model.ingredientsSegmentAppeared(working: working, candidates: [candidate], fixes: .empty, tier: .onDevice)
       return await MainActor.run {
         (
           model.cachedOutcome(for: key),
@@ -133,13 +133,13 @@ struct WorkbenchCompareAlignmentModelTests {
 
     let state = await withDependencies {
       $0.compareAlignmentCache = harness.client()
-      $0.workbenchCompareAligner = WorkbenchCompareAlignerClient { _, _, _ in
+      $0.workbenchCompareAligner = WorkbenchCompareAlignerClient { _, _, _, _ in
         await alignerCalls.increment()
         return alignedOutcome(working: working, candidate: candidate, label: "Fresh Tomato")
       }
     } operation: {
       let model = await MainActor.run { WorkbenchCompareAlignmentModel() }
-      await model.ingredientsSegmentAppeared(working: working, candidates: [candidate], tier: .onDevice)
+      await model.ingredientsSegmentAppeared(working: working, candidates: [candidate], fixes: .empty, tier: .onDevice)
       return await MainActor.run {
         (
           model.currentOutcome,
@@ -160,20 +160,20 @@ struct WorkbenchCompareAlignmentModelTests {
     let candidate = detail(recipeID: uuid("cccccccc-cccc-cccc-cccc-cccccccccccc"), lineText: "2 cups tomatoes")
     let harness = CacheHarness()
     let alignerCalls = LockedCounter()
-    let deterministic = WorkbenchCompare.ingredientComparison(working: working, candidates: [candidate])
+    let deterministic = WorkbenchCompare.ingredientComparison(working: working, candidates: [candidate], fixes: .empty)
     let fallback = WorkbenchAlignedComparison(comparison: deterministic, source: .fallback(.malformed))
 
     await withDependencies {
       $0.compareAlignmentCache = harness.client()
-      $0.workbenchCompareAligner = WorkbenchCompareAlignerClient { _, _, _ in
+      $0.workbenchCompareAligner = WorkbenchCompareAlignerClient { _, _, _, _ in
         await alignerCalls.increment()
         return fallback
       }
     } operation: {
       let firstModel = await MainActor.run { WorkbenchCompareAlignmentModel() }
       let secondModel = await MainActor.run { WorkbenchCompareAlignmentModel() }
-      await firstModel.ingredientsSegmentAppeared(working: working, candidates: [candidate], tier: .onDevice)
-      await secondModel.ingredientsSegmentAppeared(working: working, candidates: [candidate], tier: .onDevice)
+      await firstModel.ingredientsSegmentAppeared(working: working, candidates: [candidate], fixes: .empty, tier: .onDevice)
+      await secondModel.ingredientsSegmentAppeared(working: working, candidates: [candidate], fixes: .empty, tier: .onDevice)
     }
 
     #expect(await alignerCalls.value == 2)
@@ -193,14 +193,14 @@ struct WorkbenchCompareAlignmentModelTests {
 
     let state = await withDependencies {
       $0.compareAlignmentCache = harness.client()
-      $0.workbenchCompareAligner = WorkbenchCompareAlignerClient { _, _, _ in
+      $0.workbenchCompareAligner = WorkbenchCompareAlignerClient { _, _, _, _ in
         await alignerCalls.increment()
         return refreshed
       }
     } operation: {
       let model = await MainActor.run { WorkbenchCompareAlignmentModel() }
-      await model.ingredientsSegmentAppeared(working: working, candidates: [candidate], tier: .onDevice)
-      await model.refreshButtonTapped(working: working, candidates: [candidate], tier: .frontier(.openai))
+      await model.ingredientsSegmentAppeared(working: working, candidates: [candidate], fixes: .empty, tier: .onDevice)
+      await model.refreshButtonTapped(working: working, candidates: [candidate], fixes: .empty, tier: .frontier(.openai))
       return await MainActor.run {
         (
           model.cachedOutcome(for: key),

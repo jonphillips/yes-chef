@@ -576,6 +576,24 @@ public enum PrepPlanStepRepository {
     try Menu.find(menuID).update { $0.dateModified = #bind(now) }.execute(db)
   }
 
+  static func insertPlaced(_ records: [PrepPlanStepRecord], into menuID: Menu.ID, in db: Database) throws {
+    guard !records.isEmpty else { return }
+    var placed = try steps(for: menuID, in: db)
+    let existingIDs = Set(placed.map(\.id))
+    let dayCount = try Menu.find(menuID).fetchOne(db)?.dayCount ?? 1
+    for record in records {
+      let index = PrepPlanPlacement.insertionIndex(of: record, into: placed, dayCount: dayCount, fallbackIndex: placed.count)
+      placed.insert(record, at: index)
+    }
+    for index in placed.indices where !existingIDs.contains(placed[index].id) {
+      placed[index].sortOrder = index
+    }
+    try writeSortOrder(placed, in: db)
+    for step in placed where !existingIDs.contains(step.id) {
+      try PrepPlanStepRecord.insert { step }.execute(db)
+    }
+  }
+
   public static func update(
     id: PrepPlanStepRecord.ID,
     session: String,

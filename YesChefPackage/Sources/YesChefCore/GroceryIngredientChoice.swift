@@ -14,13 +14,9 @@ public struct GroceryIngredientChoice: Identifiable, Equatable, Sendable {
 
   public var id: IngredientLine.ID { line.id }
 
-  public var isAssumedPantryStaple: Bool {
-    GroceryPantryAssumptions.isPantryStaple(line)
-  }
-
   public func isAssumedPantryStaple(
     pantryStaples: [String],
-    fixes: IngredientNameFixes = .empty
+    fixes: IngredientNameFixes
   ) -> Bool {
     GroceryPantryAssumptions.isPantryStaple(line, pantryStaples: pantryStaples, fixes: fixes)
   }
