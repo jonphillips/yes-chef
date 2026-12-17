@@ -6,7 +6,7 @@ days (loose dishes and placed-menu dishes) to groceries with the two-trip split 
 dishes are already on a grocery list and start those unchecked; and let ChatGPT stage a new recipe from any hand-off
 chat.
 
-Implements: [ADR-0073](../decisions/ADR-0073-the-calendar-plans-by-range.md) D2–D5. Read it first. Origin: Jon,
+Implements: [ADR-0073](../../decisions/ADR-0073-the-calendar-plans-by-range.md) D2–D5. Read it first. Origin: Jon,
 2026-12-16, planning Christmas week on the calendar. **No persistent model change.** Four slices, one PR, built in
 order. S4 builds on S3's sheet; S1 and S2 stand alone. If one blocks, ask in the PR and carry on with the others.
 
@@ -124,7 +124,7 @@ order. S4 builds on S3's sheet; S1 and S2 stand alone. If one blocks, ask in the
 ## Verify
 
 `scripts/check-drift.sh`, the generic iOS build, `swift test` for the package and for `YesChefMCP`, and `YesChefTests`
-([`verification.md`](../verification.md)). Then reinstall the helper per `CHATGPT-SETUP.md` § After a helper update;
+([`verification.md`](../../verification.md)). Then reinstall the helper per `CHATGPT-SETUP.md` § After a helper update;
 note in the PR if Codex can't, and the architect does it on merge.
 
 ## Done when

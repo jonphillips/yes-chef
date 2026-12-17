@@ -27,7 +27,6 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [calendar-reorder-and-range-groceries.md](calendar-reorder-and-range-groceries.md) | ADR-0073 D2–D5 | Dispatched |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
 | [planning-handoff-and-calendar-prep.md](planning-handoff-and-calendar-prep.md) | ADR-0073 D6–D8 | Designed |
 
