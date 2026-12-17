@@ -93,7 +93,7 @@ public enum PlanningHandoffParser {
       else { unparsed.append(block); continue }
       let recipe = kind == "recipe" ? recipes.first { !$0.archived && $0.title.caseInsensitiveCompare(title) == .orderedSame } : nil
       let notes = lines.dropFirst(2).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-      dishes.append(PlanningDish(title: title, recipeID: recipe?.id, dayOffset: day - 1, mealSlot: slot,
+      dishes.append(PlanningDish(title: recipe?.title ?? title, recipeID: recipe?.id, dayOffset: day - 1, mealSlot: slot,
         notes: notes.isEmpty ? nil : notes,
         warning: kind == "recipe" && recipe == nil ? "No library recipe matches \(title). It will be added as a note." : nil))
     }
@@ -185,6 +185,12 @@ public struct CalendarRangeHandoffContext: Equatable, Sendable {
   }
 }
 
+public struct CalendarPrepParseResult: Equatable, Sendable {
+  public var steps: [CalendarPrepStep]
+  public var unparsed: [String]
+  public var warnings: [String]
+}
+
 public enum CalendarPrepReviewText {
   public static func render(_ steps: [CalendarPrepStep], from: Date, to: Date) -> String {
     let count = (Calendar.current.dateComponents([.day], from: from, to: to).day ?? 0) + 1
@@ -197,21 +203,46 @@ public enum CalendarPrepReviewText {
   }
 
   public static func parse(_ text: String, from: Date, to: Date, rows: [MealPlanItemRowData],
-    originals: [CalendarPrepStep] = []) -> ([CalendarPrepStep], [String]) {
+    originals: [CalendarPrepStep] = []
+  ) -> CalendarPrepParseResult {
     let count = (Calendar.current.dateComponents([.day], from: from, to: to).day ?? 0) + 1
     let parsed = MenuPrepPlan().parsingEditableReviewText(text, dayCount: max(2, count))
+    guard parsed.outOfRangeDayCount == 0,
+      !parsed.plan.steps.contains(where: { $0.workDayOffset.map { $0 >= count } ?? false })
+    else {
+      return .init(steps: [], unparsed: [text], warnings: ["A prep day is outside the selected range."])
+    }
     let candidates = rows.filter { !$0.isFromMenu }.map { PrepPlanDishMatchCandidate(id: $0.item.id, title: $0.displayTitle) }
+    let menuRows = rows.filter(\.isFromMenu)
     var remaining = originals
-    let steps = parsed.plan.steps.compactMap { step -> CalendarPrepStep? in
-      guard step.workDayOffset.map({ $0 < count }) ?? true else { return nil }
+    var warnings: [String] = []
+    let steps = parsed.plan.steps.map { step -> CalendarPrepStep in
       let priorIndex = remaining.firstIndex { $0.session == step.session && $0.task == step.task && $0.serves == step.serves }
       let prior = priorIndex.map { remaining.remove(at: $0) }
       let dish = prior?.sourceDish ?? PrepPlanDishMatcher.suggestedSourceDish(serves: step.serves, among: candidates)
+      if dish == nil, let row = menuRows.first(where: {
+        guard let serves = step.serves else { return false }
+        return serves.localizedCaseInsensitiveContains($0.displayTitle)
+      }) {
+        warnings.append("Kept unattached. \(row.displayTitle) belongs to \(row.menu?.title ?? "a menu").")
+      }
       let date = step.workDayOffset.map { PlanningHandoffParser.date(offset: $0, from: from) }
       return CalendarPrepStep(workDate: date ?? (dish == nil ? from : nil), session: step.session,
         task: step.task, serves: step.serves, makeAheadWindow: step.makeAheadWindow,
         timeOfDay: step.timeOfDay, sourceDish: dish)
     }
-    return (steps, parsed.unparsedLines + (parsed.outOfRangeDayCount > 0 ? ["A prep day is outside the range."] : []))
+    return .init(steps: steps, unparsed: parsed.unparsedLines, warnings: warnings)
+  }
+}
+
+public extension AIHandoffReturn {
+  static func menuPrepEvidence(
+    proposed: MenuPrepPlan, current: MenuPrepPlan, intent: AIHandoffPrepPlanIntent, outOfRangeDayCount: Int
+  ) -> [String] {
+    let baseline = intent == .refine ? current : MenuPrepPlan()
+    return omittedCurrentPrepStepEvidence(proposedPlan: proposed, currentPlan: baseline)
+      + droppedSourceDishEvidence(proposedPlan: proposed, currentPlan: baseline)
+      + (outOfRangeDayCount > 0
+        ? ["\(outOfRangeDayCount) prep plan day header(s) fell outside this menu and were left Flexible."] : [])
   }
 }

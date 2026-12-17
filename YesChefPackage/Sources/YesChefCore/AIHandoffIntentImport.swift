@@ -188,44 +188,43 @@ private enum AIHandoffReviewStager {
       switch label {
       case "YC-DISHES:":
         var (dishes, unparsed) = PlanningHandoffParser.dishes(text, dayCount: dayCount, recipes: try Recipe.fetchAll(db))
+        if dishes.isEmpty, !unparsed.isEmpty {
+          items.append(.planningUnfiled(handoffID: handoff.id, text: label + "\n" + text))
+          continue
+        }
         if menu != nil, let day = handoff.dayOffset {
           dishes = dishes.map { var dish = $0; dish.dayOffset = day; return dish }
         }
-        items.append(.planningDishes(.init(handoffID: handoff.id, scope: scope, dishes: dishes, unparsed: unparsed)))
+        if let menu {
+          let suggestions = dishes.map { dish in
+            MenuComplementSuggestion(kind: dish.recipeID == nil ? .note : .recipe, title: dish.title,
+              body: dish.notes, dayOffset: dish.dayOffset, mealSlot: dish.mealSlot)
+          }
+          items.append(.menuComplement(.init(handoffID: handoff.id, menuID: menu.id,
+            plan: .init(items: suggestions), unparsedBlocks: unparsed, warnings: dishes.compactMap(\.warning))))
+        } else {
+          items.append(.planningDishes(.init(handoffID: handoff.id, scope: scope, dishes: dishes, unparsed: unparsed)))
+        }
       case "YC-PREP:":
         let parsed = MenuPrepPlan().parsingEditableReviewText(text, dayCount: menu == nil ? max(2, dayCount) : dayCount)
         if let from, let to {
-          let candidates = looseRows.map { PrepPlanDishMatchCandidate(id: $0.item.id, title: $0.displayTitle) }
-          var warnings: [String] = []
-          let steps = parsed.plan.steps.compactMap { step -> CalendarPrepStep? in
-            if let offset = step.workDayOffset, offset + 1 > dayCount {
-              warnings.append("Prep outside the selected range: \(step.task)")
-              return nil
-            }
-            let dish = PrepPlanDishMatcher.suggestedSourceDish(serves: step.serves, among: candidates)
-            if dish == nil, let row = menuRows.first(where: {
-              guard let serves = step.serves else { return false }
-              return serves.localizedCaseInsensitiveContains($0.displayTitle)
-            }) {
-              warnings.append("Kept unattached. \(row.displayTitle) belongs to \(row.menu?.title ?? "a menu").")
-            }
-            let date = step.workDayOffset.map { PlanningHandoffParser.date(offset: $0, from: from) }
-            return CalendarPrepStep(workDate: date ?? (dish == nil ? from : nil), session: step.session,
-              task: step.task, serves: step.serves, makeAheadWindow: step.makeAheadWindow,
-              timeOfDay: step.timeOfDay, sourceDish: dish)
-          }
+          let parsed = CalendarPrepReviewText.parse(text, from: from, to: to, rows: looseRows + menuRows)
           let ids = Set(looseRows.map(\.item.id))
           let count = try CalendarPrepRepository.scopedSteps(from: from, to: to, looseItemIDs: ids, in: db).count
           items.append(.calendarPrep(.init(handoffID: handoff.id, from: from, to: to, looseItemIDs: ids,
-            steps: steps, unparsed: parsed.unparsedLines, warnings: warnings, replacementCount: count)))
+            steps: parsed.steps, unparsed: parsed.unparsed, warnings: parsed.warnings, replacementCount: count)))
         } else if let menu {
           let current = try PrepPlanStepRepository.steps(for: menu.id, in: db)
           var plan = parsed.plan
           if let day = handoff.dayOffset {
             plan.steps = plan.steps.map { var step = $0; step.workDayOffset = day; return step }
           }
+          let baseline = MenuPrepPlan(steps: current.filter { handoff.dayOffset == nil || $0.workDayOffset == handoff.dayOffset }
+            .map(PrepPlanStep.init))
+          let evidence = AIHandoffReturn.menuPrepEvidence(proposed: plan, current: baseline,
+            intent: handoff.prepPlanIntent, outOfRangeDayCount: parsed.outOfRangeDayCount)
           items.append(.menuPrepPlan(.init(handoffID: handoff.id, menuID: menu.id, plan: plan,
-            learnings: [], unparsedPlanLines: parsed.unparsedLines, advisoryNotes: [],
+            learnings: [], unparsedPlanLines: parsed.unparsedLines, advisoryNotes: evidence,
             prepPlanIntent: handoff.prepPlanIntent,
             replacementStepCount: current.filter { handoff.dayOffset == nil || $0.workDayOffset == handoff.dayOffset }.count,
             dayCount: menu.dayCount, scopedDayOffset: handoff.dayOffset)))
@@ -240,6 +239,8 @@ private enum AIHandoffReviewStager {
         if let anchor {
           items.append(.planningLearnings(.init(handoffID: handoff.id, sourceType: anchor.0, sourceID: anchor.1,
             texts: AIHandoffReturn.learnings(from: text).learnings)))
+        } else {
+          items.append(.planningUnfiled(handoffID: handoff.id, text: label + "\n" + text))
         }
       default:
         items.append(.planningUnfiled(handoffID: handoff.id, text: label.isEmpty ? text : label + "\n" + text))
@@ -259,23 +260,8 @@ private enum AIHandoffReviewStager {
       let steps = try PrepPlanStepRepository.steps(for: menu.id, in: db)
       let currentPlan = MenuPrepPlan(steps: steps.map(PrepPlanStep.init))
       let returned = AIHandoffReturn.menuPrepPlan(from: payload, currentPlan: currentPlan, dayCount: menu.dayCount)
-      let baseline: MenuPrepPlan
-      switch handoff.prepPlanIntent {
-      case .refine:
-        baseline = currentPlan
-      case .regenerate:
-        baseline = MenuPrepPlan()
-      }
-      let advisoryNotes = AIHandoffReturn.omittedCurrentPrepStepEvidence(
-        proposedPlan: returned.plan,
-        currentPlan: baseline
-      ) + AIHandoffReturn.droppedSourceDishEvidence(
-        proposedPlan: returned.plan,
-        currentPlan: baseline
-      )
-      + (returned.outOfRangeDayCount > 0
-        ? ["\(returned.outOfRangeDayCount) prep plan day header(s) fell outside this menu and were left Flexible."]
-        : [])
+      let advisoryNotes = AIHandoffReturn.menuPrepEvidence(proposed: returned.plan, current: currentPlan,
+        intent: handoff.prepPlanIntent, outOfRangeDayCount: returned.outOfRangeDayCount)
       guard !returned.plan.steps.isEmpty || !returned.learnings.isEmpty else {
         throw AIHandoffIntentImportError.emptyPlan
       }

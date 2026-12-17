@@ -332,7 +332,8 @@ struct MealCalendarDayAgendaView: View {
       if showsHeader {
         MealCalendarDayHeader(
           model: model,
-          cookSession: cookSessionAction
+          cookSession: cookSessionAction,
+          onMenuSelected: onMenuSelected
         )
       }
 

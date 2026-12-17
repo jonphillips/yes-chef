@@ -664,3 +664,73 @@ struct HandoffSectionRoutingTests {
     }
   }
 }
+
+extension HandoffSectionRoutingTests {
+  @Test @MainActor
+  func unfiledPlanningTextReachesReviewAfterOtherItems() throws {
+    let coordinator = HandoffReviewCoordinator()
+    let id = UUID()
+    let unfiled = AIHandoffReview.planningUnfiled(handoffID: id, text: "Keep this preamble")
+    let ordinary = AIHandoffReview.menuComplement(.init(handoffID: id, menuID: UUID(),
+      plan: .init(), unparsedBlocks: []))
+    coordinator.present(.planningItems(handoffID: id, items: [unfiled, ordinary]))
+    #expect(coordinator.pendingRecipeReviews == [unfiled])
+    let item = try #require(coordinator.reviewItems(for: unfiled).first)
+    #expect(item.summary == "Keep this preamble")
+    if let review = coordinator.review { coordinator.discard(review) }
+    coordinator.reviewSheetDidDismiss()
+    #expect(coordinator.review == unfiled)
+  }
+
+  @Test @MainActor
+  func calendarPrepRejectsOutOfRangeDayOnSave() async throws {
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+    } operation: {
+      let coordinator = HandoffReviewCoordinator()
+      let day = Calendar.current.startOfDay(for: .now)
+      @Dependency(\.defaultDatabase) var database
+      let handoff = AIHandoff(id: UUID(), sourceType: .calendarRange, sourceID: UUID(), taskType: .planning,
+        rangeStart: day, rangeEnd: day, createdAt: day, exportedPrompt: "")
+      let staged = try await database.read { db in
+        try AIHandoffIntentImport.stageOnboardReview(handoff: handoff, result: "YC-PREP:\nMorning:\n- Chop", in: db)
+      }
+      let item = try #require(coordinator.reviewItems(for: staged.review).first)
+      do {
+        try await item.commit("Day 2 · Morning:\n- Chop")
+        Issue.record("An out-of-range prep day must block saving")
+      } catch HandoffReviewError.unparsedStrategyText {}
+      let saved = try await database.read { db in try CalendarPrepStepRecord.fetchAll(db) }
+      #expect(saved.isEmpty)
+    }
+  }
+}
+
+extension HandoffSectionRoutingTests {
+  @Test @MainActor
+  func planningMenuRecipeReviewSavesARecipeOnItsScopedDay() async throws {
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = Date(timeIntervalSinceReferenceDate: 819_000_000)
+      $0.uuid = .incrementing
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      let day = Date.now
+      let menu = Menu(id: UUID(), title: "Holiday", dayCount: 3, dateCreated: day, dateModified: day)
+      let recipe = Recipe(id: UUID(), title: "Soup", dateCreated: day, dateModified: day)
+      try await database.write { db in
+        try Menu.insert { menu }.execute(db)
+        try Recipe.insert { recipe }.execute(db)
+      }
+      let review = AIHandoffMenuComplementReview(handoffID: UUID(), menuID: menu.id,
+        plan: .init(items: [.init(kind: .recipe, title: "Soup", dayOffset: 2, mealSlot: .dinner)]), unparsedBlocks: [])
+      let coordinator = HandoffReviewCoordinator()
+      let item = try #require(coordinator.reviewItems(for: .menuComplement(review)).first)
+      try await item.commit(item.unmodifiedApprovedText)
+      let saved = try await database.read { db in try MenuItem.where { $0.menuID.eq(menu.id) }.fetchAll(db) }
+      #expect(saved.first?.recipeID == recipe.id)
+      #expect(saved.first?.dayOffset == 2)
+      #expect(saved.first?.kind == .recipe)
+    }
+  }
+}

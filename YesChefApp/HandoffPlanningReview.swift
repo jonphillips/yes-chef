@@ -43,7 +43,8 @@ extension HandoffReviewCoordinator {
   }
 
   func calendarPrepReviewItems(_ review: AIHandoffCalendarPrepReview) -> [ChatApplyReviewItem] {
-    let text = CalendarPrepReviewText.render(review.steps, from: review.from, to: review.to)
+    let text = ([CalendarPrepReviewText.render(review.steps, from: review.from, to: review.to)] + review.unparsed)
+      .filter { !$0.isEmpty }.joined(separator: "\n")
     return [ChatApplyReviewItem(
       title: "Review calendar prep", summary: text, presentation: .sheet, editableTitle: "Prep plan",
       editableText: text, supportingEvidenceTitle: "Replacing \(review.replacementCount) steps",
@@ -53,10 +54,12 @@ extension HandoffReviewCoordinator {
         guard let self else { return }
         try self.commitReviewWrite { db in
           let context = try CalendarRangeHandoffContext.load(from: review.from, to: review.to, in: db)
-          let (steps, unparsed) = CalendarPrepReviewText.parse(approved, from: review.from, to: review.to, rows: context.rows,
+          let parsed = CalendarPrepReviewText.parse(approved, from: review.from, to: review.to, rows: context.rows,
             originals: review.steps)
-          guard !steps.isEmpty, unparsed.isEmpty else { throw HandoffReviewError.unparsedStrategyText(unparsed) }
-          try CalendarPrepRepository.replace(steps, from: review.from, to: review.to,
+          guard !parsed.steps.isEmpty, parsed.unparsed.isEmpty else {
+            throw HandoffReviewError.unparsedStrategyText(parsed.unparsed)
+          }
+          try CalendarPrepRepository.replace(parsed.steps, from: review.from, to: review.to,
             looseItemIDs: Set(context.rows.filter { !$0.isFromMenu }.map(\.item.id)), in: db, uuid: { self.uuid() })
         }
       }

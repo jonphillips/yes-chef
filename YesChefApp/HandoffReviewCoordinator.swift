@@ -644,7 +644,9 @@ struct HandoffReviewSheet: View {
       switch review {
       case let .recipeUnfiled(id, recipeID, text):
         RecipeUnfiledReviewSheet(coordinator: coordinator, handoffID: id, recipeID: recipeID, text: text)
-      case .recipeNew, .planningUnfiled:
+      case let .planningUnfiled(id, text):
+        PlanningUnfiledReviewSheet(coordinator: coordinator, handoffID: id, text: text)
+      case .recipeNew:
         EmptyView()
       case let .workbenchExperiments(experimentsReview):
         WorkbenchExperimentsReviewSheet(
@@ -931,6 +933,7 @@ private struct WorkbenchExperimentsReviewSheet: View {
 enum HandoffReviewError: LocalizedError, CustomStringConvertible {
   case emptyLearnings
   case emptyDeliverable
+  case unfiledPlanningText
   case unparsedStrategyText([String])
   case variationNeedsRepair([String])
   case invalidVariationReview
@@ -943,6 +946,8 @@ enum HandoffReviewError: LocalizedError, CustomStringConvertible {
       "Add at least one learning before saving."
     case .emptyDeliverable:
       "Add at least one make-ahead item before saving."
+    case .unfiledPlanningText:
+      "The text could not be filed here. Edit it or choose another destination."
     case let .unparsedStrategyText(lines):
       "Could not save these make-ahead strategy lines: \(lines.joined(separator: " | "))"
     case let .variationNeedsRepair(anchors):
@@ -981,7 +986,11 @@ extension HandoffReviewCoordinator {
     case let .calendarPrep(review): calendarPrepReviewItems(review)
     case let .planningLearnings(review):
       review.texts.isEmpty ? [] : [learningsReviewItem(sourceType: review.sourceType, sourceID: review.sourceID, learnings: review.texts)]
-    case .recipeNew, .recipeUnfiled, .planningUnfiled:
+    case let .planningUnfiled(_, text):
+      [ChatApplyReviewItem(title: "Unfiled planning text", summary: text, presentation: .sheet,
+        editableTitle: "Returned text", editableText: text, commitTitle: "Review Text",
+        committingTitle: "Reviewing…", committedTitle: "Reviewed", commit: { _ in })]
+    case .recipeNew, .recipeUnfiled:
       []
     case let .menuComplement(review):
       menuComplementReviewItems(for: review)
@@ -1008,4 +1017,26 @@ extension HandoffReviewCoordinator {
     }
   }
 
+}
+
+extension HandoffReviewCoordinator {
+  func fileUnlabeledPlanning(_ text: String, label: String, handoffID: UUID) async throws {
+    let stored = pendingHandoff
+    let staged = try await database.read { db in
+      guard let handoff = try AIHandoffRepository.handoff(id: handoffID, in: db) ?? stored else {
+        throw AIHandoffIntentImportError.handoffNotFound(handoffID)
+      }
+      return try AIHandoffIntentImport.stageOnboardReview(handoff: handoff, result: label + "\n" + text, in: db)
+    }
+    if case .planningUnfiled = staged.review { throw HandoffReviewError.unfiledPlanningText }
+    if case .recipeNew = staged.review {
+      await presentStaged(staged, preservingQueue: true)
+    } else if case let .planningItems(_, items) = staged.review {
+      if items.allSatisfy({ if case .planningUnfiled = $0 { true } else { false } }) {
+        throw HandoffReviewError.unfiledPlanningText
+      }
+      pendingRecipeReviews.insert(contentsOf: items, at: 0)
+    }
+    review = nil
+  }
 }

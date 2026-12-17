@@ -67,13 +67,14 @@ struct CalendarPrepTests {
         return
       }
       #expect(items.count == 2)
-      guard case let .planningDishes(dishes) = items[0], case let .menuPrepPlan(prep) = items[1] else {
+      guard case let .menuComplement(dishes) = items[0], case let .menuPrepPlan(prep) = items[1] else {
         Issue.record("Expected dishes and prep")
         return
       }
-      #expect(dishes.dishes.first?.recipeID == recipeID)
-      #expect(dishes.dishes.first?.dayOffset == 1)
-      #expect(dishes.unparsed.isEmpty)
+      #expect(dishes.plan.items.first?.kind == .recipe)
+      #expect(dishes.plan.items.first?.title == "Soup")
+      #expect(dishes.plan.items.first?.dayOffset == 1)
+      #expect(dishes.unparsedBlocks.isEmpty)
       #expect(prep.scopedDayOffset == 1)
       #expect(prep.plan.steps.first?.workDayOffset == 1)
     }

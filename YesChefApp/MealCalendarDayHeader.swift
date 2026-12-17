@@ -6,7 +6,9 @@ import YesChefCore
 struct MealCalendarDayHeader: View {
   let model: MealCalendarModel
   var cookSession: (() -> Void)?
+  var onMenuSelected: ((CoreMenu.ID) -> Void)?
   @State private var showingPrep = false
+  @State private var pendingMenuID: CoreMenu.ID?
   @State private var showingRange = false
   @State private var transport = HandoffInAppTransport()
 
@@ -28,7 +30,17 @@ struct MealCalendarDayHeader: View {
         }
       }
     }
-    .fullScreenCover(isPresented: $showingPrep) { CalendarPrepFullScreen(date: model.selectedDate) }
+    .fullScreenCover(isPresented: $showingPrep, onDismiss: {
+      if let id = pendingMenuID {
+        pendingMenuID = nil
+        onMenuSelected?(id)
+      }
+    }) {
+      CalendarPrepFullScreen(date: model.selectedDate) { id in
+        pendingMenuID = id
+        showingPrep = false
+      }
+    }
     .sheet(isPresented: $showingRange) { PlanningRangeSheet(date: model.selectedDate, transport: transport) }
     .handoffTransportAlert(transport)
   }

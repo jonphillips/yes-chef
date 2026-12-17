@@ -13,8 +13,8 @@ extension HandoffReviewCoordinator {
         presentation: .sheet,
         editableTitle: "Complement",
         editableText: originalEditableText,
-        supportingEvidenceTitle: review.unparsedBlocks.isEmpty ? nil : "Couldn't parse these returned blocks",
-        supportingEvidenceRows: review.unparsedBlocks,
+        supportingEvidenceTitle: review.unparsedBlocks.isEmpty && review.warnings.isEmpty ? nil : "Review notes",
+        supportingEvidenceRows: review.unparsedBlocks + review.warnings,
         commitTitle: "Add to Menu",
         committingTitle: "Adding to Menu…",
         committedTitle: "Added to Menu",
@@ -57,8 +57,21 @@ extension HandoffReviewCoordinator {
   }
 
   private func commitMenuComplement(_ suggestion: MenuComplementSuggestion, to menuID: Menu.ID) throws {
-    _ = try database.write { db in
-      try MenuRepository.addComplementItem(suggestion, to: menuID, in: db, now: now, uuid: { uuid() })
+    try database.write { db in
+      if suggestion.kind == .recipe {
+        let recipe = try Recipe.fetchAll(db).first {
+          !$0.archived && $0.title.caseInsensitiveCompare(suggestion.title) == .orderedSame
+        }
+        if let recipe {
+          _ = try MenuRepository.addRecipeItem(menuID: menuID, recipeID: recipe.id, dayOffset: suggestion.dayOffset,
+            mealSlot: suggestion.mealSlot, notes: suggestion.body, in: db, now: now, uuid: { uuid() })
+          return
+        }
+        _ = try MenuRepository.addNoteItem(menuID: menuID, title: suggestion.title, notes: suggestion.body,
+          dayOffset: suggestion.dayOffset, mealSlot: suggestion.mealSlot, in: db, now: now, uuid: { uuid() })
+      } else {
+        _ = try MenuRepository.addComplementItem(suggestion, to: menuID, in: db, now: now, uuid: { uuid() })
+      }
     }
   }
 

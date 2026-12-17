@@ -65,6 +65,12 @@ extension HandoffReviewCoordinator {
       } else {
         self.review = .recipeItems(handoffID: id, items: ordinary)
       }
+    } else if case let .planningItems(id, items) = review {
+      let ordinary = items.filter { if case .planningUnfiled = $0 { false } else { true } }
+      pendingRecipeReviews = items.filter { if case .planningUnfiled = $0 { true } else { false } }
+      self.review = ordinary.isEmpty
+        ? (pendingRecipeReviews.isEmpty ? nil : pendingRecipeReviews.removeFirst())
+        : .planningItems(handoffID: id, items: ordinary)
     } else {
       self.review = review
     }

@@ -9,10 +9,12 @@ struct CalendarPrepFullScreen: View {
   @Environment(\.dismiss) private var dismiss
   @State private var model: CalendarPrepModel
   @State private var editor: PrepPlanStepEditorDraft?
-  @State private var menuLibrary = MenuLibraryModel()
-  @State private var recipeLibrary = RecipeLibraryModel()
+  var onMenuSelected: (CoreMenu.ID) -> Void
 
-  init(date: Date) { _model = State(initialValue: CalendarPrepModel(date: date)) }
+  init(date: Date, onMenuSelected: @escaping (CoreMenu.ID) -> Void) {
+    _model = State(initialValue: CalendarPrepModel(date: date))
+    self.onMenuSelected = onMenuSelected
+  }
 
   var body: some View {
     NavigationStack {
@@ -26,10 +28,8 @@ struct CalendarPrepFullScreen: View {
             ForEach(section.groups) { group in
               if let title = group.title, let first = group.entries.first,
                 case let .menu(_, _, menu) = first.source {
-                NavigationLink {
-                  MenuDetailView(model: menuLibrary, recipeModel: recipeLibrary, menuID: menu.id)
-                } label: {
-                  Text(title).font(.headline)
+                Button { onMenuSelected(menu.id) } label: {
+                  Label(title, systemImage: "chevron.right").font(.headline)
                 }
               }
               ForEach(group.entries) { entry in
