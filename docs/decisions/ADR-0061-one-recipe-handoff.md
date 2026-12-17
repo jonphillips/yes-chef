@@ -76,7 +76,8 @@ asks first when a variation is showing (ADR-0042 Amd 1 OQ3).
 
 The menu, meal-plan day, workbench, and capture hand-offs are out of scope. The meal-plan day has the same
 two-door shape (**Make-ahead** / **Complement**), and this pattern would fit it. That's a later amendment,
-taken only if the recipe version holds up on device.
+taken only if the recipe version holds up on device. *Taken up by [ADR-0073](ADR-0073-the-calendar-plans-by-range.md)
+D6 (2026-12-16), for a range of calendar days or a menu.*
 
 ### D1a — The section `•••` becomes an **Edit** button, and Clear moves to the bottom of the editor
 

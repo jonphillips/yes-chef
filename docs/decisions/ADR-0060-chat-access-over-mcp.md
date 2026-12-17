@@ -355,7 +355,8 @@ This narrows D3's claim rule for `.ycreturn` items. `json` recipe items are unch
 - **The opening of the instructions names both tools,** so the first 512 characters still stand alone
   (ADR-0007 D1). A conversation with a `YC-HANDOFF:` line finalizes through `stage_handoff_return`. That
   includes a riff into a new recipe, so its handoff is closed. `stage_recipe` is for conversations with no
-  token.
+  token. *Narrowed by [ADR-0073](ADR-0073-the-calendar-plans-by-range.md) D5 (2026-12-16): a new recipe that the
+  hand-off's prompt doesn't list as `YC-NEW-RECIPE:` goes through `stage_recipe`, even in a hand-off chat.*
 - **If the tool fails or times out,** the model prints the return block for Jon to paste. That's D6's
   existing rule, extended.
 - **What this changes for Jon:** with the plugin on, a handoff pasted into **any** ChatGPT chat returns

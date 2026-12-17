@@ -80,10 +80,8 @@ the same minute. Revisit if a duplicate menu ever shows up: claim first and rest
 ADR-0062 protects linked rows only. An edit now protects the row too. The design question for the brief: how a row
 records "edited", without misusing provenance as "touched".
 
-**A calendar day gets a real plan (decided 2026-11-05, not scheduled).** Replaces the make-ahead note that saves the whole
-strategy as one block of text. Jon chose a new date-keyed synced table that shares Menu's bands and views, and expects light
-use, so keep it cheap. The design and the questions for a brief are in
-[ADR-0034 Amendment 1](decisions/ADR-0034-prep-plan-work-session-timeline.md#amendment-1--a-calendar-day-gets-a-real-plan-2026-11-05).
+**A calendar day gets a real plan** is now [ADR-0073](decisions/ADR-0073-the-calendar-plans-by-range.md) D7, briefed in
+[`planning-handoff-and-calendar-prep`](efforts/planning-handoff-and-calendar-prep.md) (Designed, after Christmas 2026).
 
 **"Up to date" can't see inbound records that never arrived (found 2026-10-27, PROD-CUTOVER Step 4 audit).**
 The iPhone read "Up to date" while missing 199 `ingredientLines` that the iPad had. Sync status counts only a
