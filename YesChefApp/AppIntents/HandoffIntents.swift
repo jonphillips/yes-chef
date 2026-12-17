@@ -155,7 +155,7 @@ enum HandoffExportSource: Sendable {
   init(_ source: HandoffSource) {
     switch source {
     case let .recipe(recipe): self = .recipe(recipe.id)
-    case let .menu(menu): self = .menu(menu.id)
+    case let .menu(menu): self = .menuPlanning(menu.id)
     case let .mealPlan(mealPlan): self = .calendarRange(from: mealPlan.scheduledDate, to: mealPlan.scheduledDate)
     case let .workbench(workbench): self = .workbench(workbench.id, task: .compare)
     }
