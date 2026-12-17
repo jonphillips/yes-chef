@@ -27,5 +27,6 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
+| [handoff-paste-errors.md](handoff-paste-errors.md) | hand-off return error messages (bug fix) | Ready |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
 
