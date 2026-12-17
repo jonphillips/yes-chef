@@ -252,13 +252,13 @@ extension RecipeCoreTests {
     try database.write { db in
       for menu in [target, source, single] { try Menu.insert { menu }.execute(db) }
       for step in [
-        PrepPlanStepRecord(id: earlyID, menuID: target.id, sortOrder: 0, session: "Day of", task: "Early",
+        PrepPlanStepRecord(id: earlyID, menuID: target.id, sortOrder: 0, session: "The day of", task: "Early",
           timeOfDay: 480, workDayOffset: 1),
-        PrepPlanStepRecord(id: lateID, menuID: target.id, sortOrder: 1, session: "Day of", task: "Late",
+        PrepPlanStepRecord(id: lateID, menuID: target.id, sortOrder: 1, session: "The day of", task: "Late",
           timeOfDay: 840, workDayOffset: 1),
-        PrepPlanStepRecord(id: UUID(), menuID: source.id, sortOrder: 0, session: "Day of", task: "Middle", timeOfDay: 600),
+        PrepPlanStepRecord(id: UUID(), menuID: source.id, sortOrder: 0, session: "The day of", task: "Middle", timeOfDay: 600),
         PrepPlanStepRecord(id: UUID(), menuID: source.id, sortOrder: 1, session: "Flexible", task: "Untimed"),
-        PrepPlanStepRecord(id: UUID(), menuID: single.id, sortOrder: 0, session: "Day of", task: "Existing", timeOfDay: 840),
+        PrepPlanStepRecord(id: UUID(), menuID: single.id, sortOrder: 0, session: "The day of", task: "Existing", timeOfDay: 840),
       ] { try PrepPlanStepRecord.insert { step }.execute(db) }
 
       try MenuRepository.addMenu(sourceMenuID: source.id, into: target.id, startDayOffset: 1, in: db, now: now, uuid: { UUID() })
