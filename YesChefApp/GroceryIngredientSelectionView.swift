@@ -91,7 +91,10 @@ struct GroceryIngredientSelectionView: View {
         Button("Add") {
           let splitAdd = tripModel.splitAdd
           var currentContext = context
-          if let tripName { currentContext.tripListTitle = tripName.wrappedValue }
+          if let tripName {
+            let trimmed = tripName.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            currentContext.tripListTitle = trimmed.isEmpty ? context.title : trimmed
+          }
           if model.confirmIngredientSelectionButtonTapped(
             context: currentContext,
             selectedIngredientLineIDs: allSelectedLineIDs,
@@ -211,16 +214,25 @@ struct GroceryIngredientSelectionView: View {
     })
   }
 
+  /// Lines whose dish is only in covered rows live in their **Already on a list** sections.
+  private func isInUncoveredRow(_ choice: GroceryIngredientChoice) -> Bool {
+    calendarRows.isEmpty || calendarRows.contains {
+      $0.item.recipeID == choice.recipe.id && (coverage[$0.id] ?? []).isEmpty
+    }
+  }
+
   private var regularChoices: [GroceryIngredientChoice] {
     choices.filter { choice in
-      (calendarRows.isEmpty || calendarRows.contains {
-        $0.item.recipeID == choice.recipe.id && (coverage[$0.id] ?? []).isEmpty
-      }) && !choice.isAssumedPantryStaple(pantryStaples: pantryStaples, fixes: model.ingredientFixes)
+      isInUncoveredRow(choice)
+        && !choice.isAssumedPantryStaple(pantryStaples: pantryStaples, fixes: model.ingredientFixes)
     }
   }
 
   private var pantryStapleChoices: [GroceryIngredientChoice] {
-    choices.filter { $0.isAssumedPantryStaple(pantryStaples: pantryStaples, fixes: model.ingredientFixes) }
+    choices.filter { choice in
+      isInUncoveredRow(choice)
+        && choice.isAssumedPantryStaple(pantryStaples: pantryStaples, fixes: model.ingredientFixes)
+    }
   }
 
   private var canSplitIntoTrips: Bool {
@@ -234,12 +246,19 @@ struct GroceryIngredientSelectionView: View {
     regularChoices.filter { tripModel.trip(for: $0.line.id) == trip }
   }
 
+  private var isEverythingSelected: Bool {
+    selectedIngredientLineIDs.isSuperset(of: choices.filter(isInUncoveredRow).map(\.line.id))
+      && coveredRows.allSatisfy { row in
+        (coveredSelections[row.id] ?? []).isSuperset(of: choices.filter { $0.recipe.id == row.item.recipeID }.map(\.line.id))
+      }
+  }
+
   private var selectionToggleTitle: String {
-    allSelectedLineIDs.isEmpty ? "All" : "Clear"
+    isEverythingSelected ? "Clear" : "All"
   }
 
   private func selectionToggleButtonTapped() {
-    if !allSelectedLineIDs.isEmpty {
+    if isEverythingSelected {
       selectedIngredientLineIDs.removeAll()
       coveredSelections.removeAll()
     } else {

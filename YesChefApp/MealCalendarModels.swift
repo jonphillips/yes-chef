@@ -118,11 +118,10 @@ final class MealCalendarModel {
     rows(on: selectedDate)
   }
 
-  /// True only when the grocery entry point is wired and the selected day has at least one recipe
-  /// row worth shopping — note-only days have nothing to add.
+  /// True when the grocery entry point is wired. The sheet picks a range, so a day with no
+  /// recipes can still start one.
   var canAddSelectedDayToGroceries: Bool {
     onAddDayToGroceries != nil
-      && selectedDayRows.contains { $0.item.kind == .recipe && $0.item.recipeID != nil }
   }
 
   func addSelectedDayToGroceriesButtonTapped() {

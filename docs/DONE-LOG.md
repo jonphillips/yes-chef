@@ -13,7 +13,7 @@ Newest first.
 
 - **Result:** Added day-agenda drag reordering, range grocery selection with dated trips and per-dish list coverage, and standalone recipe staging from hand-off chats. Built ADR-0073 D2–D5 without a schema change.
 - **Verification:** Ran against 7a34da8 (pushed to origin/effort/calendar-reorder-and-range-groceries). Passed: xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation test; swift test --package-path YesChefMCP; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache; swift test --package-path YesChefPackage. Failed: none. 932 Core tests passed with 3 known issues, 22 MCP tests and 202 app tests passed. Strict lint, generic iOS build, and check-drift passed. Reinstall the helper from fresh main after merge per CHATGPT-SETUP.md, then refresh the ChatGPT plugin.
-- **Owed:** calendar-reorder-and-range-groceries, one PR: S1 stage_recipe from any chat, S2 drag a day's dishes into order, S3 Add Days to Groceries for a range, S4 "on a list" from the grocery rows.'s device gate, in [device-passes.md](device-passes.md).
+- **Owed:** calendar-reorder-and-range-groceries's device gate, in [device-passes.md](device-passes.md).
 
 ---
 ## 2026-12-15 — Hand-offs carry the Recipe contract's own words (`effort/one-recipe-contract-text`)

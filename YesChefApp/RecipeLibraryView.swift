@@ -52,8 +52,8 @@ struct AppContainer: View {
     let groceryModel = GroceryLibraryModel(toastCenter: toastCenter)
     let menuModel = MenuLibraryModel(toastCenter: toastCenter)
     // Both surfaces route into the root-owned grocery sheet without either feature model holding the other.
-    mealCalendarModel.onAddDayToGroceries = { [weak groceryModel] rows in
-      groceryModel?.selectCalendarRangeButtonTapped(from: rows, to: rows)
+    mealCalendarModel.onAddDayToGroceries = { [weak groceryModel] date in
+      groceryModel?.selectCalendarRangeButtonTapped(from: date, to: date)
     }
     menuModel.onAddMenuDayToGroceries = { [weak groceryModel] menuID, dayOffset in
       groceryModel?.selectMenuDayButtonTapped(menuID: menuID, dayOffset: dayOffset)

@@ -46,10 +46,6 @@ struct GroceryDetailView: View {
   let mealCalendarModel: MealCalendarModel
   var showsListPicker: Bool
 
-  private var selectedMealRows: [MealPlanItemRowData] {
-    mealCalendarModel.selectedDayRows.filter { $0.item.kind == .recipe && $0.item.recipeID != nil }
-  }
-
   var body: some View {
     @Bindable var model = model
     let displaySections = model.selectedDisplaySections
@@ -126,7 +122,6 @@ struct GroceryDetailView: View {
 
               GrocerySourceMenu(
                 model: model,
-                selectedMealRows: selectedMealRows,
                 selectedDate: mealCalendarModel.selectedDate
               )
 
@@ -174,7 +169,6 @@ struct GroceryDetailView: View {
 
 private struct GrocerySourceMenu: View {
   let model: GroceryLibraryModel
-  let selectedMealRows: [MealPlanItemRowData]
   let selectedDate: Date
 
   var body: some View {
@@ -184,7 +178,6 @@ private struct GrocerySourceMenu: View {
       } label: {
         Label(selectedDate.formatted(.dateTime.month(.abbreviated).day()), symbol: .calendar)
       }
-
 
       if !model.availableMenuRows.isEmpty {
         Section("Menus") {
