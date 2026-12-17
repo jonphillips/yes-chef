@@ -59,16 +59,16 @@ public struct AppHelpPage: Equatable, Sendable {
     title: "How Groceries Work",
     sections: [
       Section(heading: "Adding ingredients", bullets: [
-        "**Add Ingredients** adds a day or menu to this list. Pick which lines to add. **Add Day to Groceries** on a menu or Calendar day adds one day.",
+        "**Add Ingredients** adds a day or menu. Pick the lines to add.",
         "**Add Days to Groceries** takes every recipe in a range of days, including menu dishes. Dishes already on a list start unchecked under **Already on a list**, and show a cart on the calendar. Clearing purchased items clears the cart.",
-        "Chat can add items to the default list without review. They appear when Yes Chef opens; long-press one to see **From Chat**.",
+        "Chat adds to the default list. Open Yes Chef to see items; long-press for **From Chat**.",
         "Lines matching a pantry item set to **Always have it** start unchecked under **Skipped Pantry Staples**. Check one to buy it anyway.",
-        "Turn on **Split into two trips** to send lines to **Advance** or **Fresh**. Tap a line's tag to switch it; the app remembers. Lines a dish needs before the Fresh trip go on Advance."
+        "**Split into two trips** uses **Advance** and **Fresh**. Tap a tag to switch. Earlier needs go on Advance."
       ]),
       Section(heading: "Merging", bullets: [
-        "Matching ingredients become one item with amounts added when units allow. Notes and areas don't keep items apart.",
-        "Use **Same As…** when two names mean one ingredient; fixes are in **List Actions › Name Fixes**.",
-        "**List Actions › Consolidate List** merges again after a fix. **Select Items** moves lines to another list and merges there.",
+        "Matching ingredients merge when units allow, regardless of notes or areas.",
+        "Use **Same As…** for synonyms. Find fixes in **List Actions › Name Fixes**.",
+        "**Consolidate List** merges after a fix. **Select Items** moves and merges lines.",
         "Long-press an item to see where it came from, or remove one recipe's share."
       ]),
       Section(heading: "Pantry", bullets: [

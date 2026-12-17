@@ -25,9 +25,8 @@ struct GroceryCalendarRangeSheet: View {
       Form {
         DatePicker("From", selection: $from, displayedComponents: .date)
         DatePicker("To", selection: $to, in: from...max(from, endLimit), displayedComponents: .date)
-        TextField("Trip name", text: $tripName)
       }
-      .frame(height: 150)
+      .frame(height: 110)
       GroceryIngredientSelectionView(
         model: model,
         context: context,
@@ -36,7 +35,8 @@ struct GroceryCalendarRangeSheet: View {
         pantryStaples: model.pantryStapleNames,
         calendarRows: presentation.calendarRows,
         neededBy: presentation.neededBy,
-        coverage: presentation.coverage
+        coverage: presentation.coverage,
+        tripName: $tripName
       )
       .id(presentation.context)
     }

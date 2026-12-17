@@ -31,6 +31,11 @@ final class MealCalendarModel {
   @ObservationIgnored
   @Fetch(MealGuestsRequest(), animation: .default) var guestRows: [MealGuestsRow] = []
 
+  @ObservationIgnored
+  @Fetch(GroceryItemListRequest(), animation: .default) private var groceryItems: [GroceryItemRowData] = []
+  @ObservationIgnored
+  @Fetch(GroceryListRequest(), animation: .default) private var groceryLists: [GroceryListRowData] = []
+
   private var optimisticItemRowsByID: [MealPlanItem.ID: MealPlanItemRowData] = [:]
   private var optimisticDeletedItemIDs: Set<MealPlanItem.ID> = []
 
@@ -756,11 +761,6 @@ extension MealCalendarModel {
       isShowingError = true
     }
   }
-
-  @ObservationIgnored
-  @Fetch(GroceryItemListRequest(), animation: .default) private var groceryItems: [GroceryItemRowData] = []
-  @ObservationIgnored
-  @Fetch(GroceryListRequest(), animation: .default) private var groceryLists: [GroceryListRowData] = []
 
   func groceryListTitles(for row: MealPlanItemRowData) -> [String] {
     GroceryCoverage.listTitles(

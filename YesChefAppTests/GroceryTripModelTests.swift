@@ -38,7 +38,7 @@ struct GroceryTripModelTests {
       }
       let rows = try await database.read { db in try MealCalendarRequest().fetch(db) }
       let model = GroceryLibraryModel()
-      model.selectCalendarRangeButtonTapped(from: rows[0].item.scheduledDate, to: rows[0].item.scheduledDate)
+      await model.selectCalendarRangeButtonTapped(from: rows[0].item.scheduledDate, to: rows[0].item.scheduledDate).value
       if case .selectIngredients = model.destination {
         #expect(true)
       } else {

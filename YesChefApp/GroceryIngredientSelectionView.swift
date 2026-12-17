@@ -5,6 +5,7 @@ struct GroceryIngredientSelectionView: View {
   @Environment(\.dismiss) private var dismiss
   @State private var selectedIngredientLineIDs: Set<IngredientLine.ID>
   @State private var tripModel: GroceryIngredientSelectionModel
+  @State private var coveredSelections: [MealPlanItemRowID: Set<IngredientLine.ID>] = [:]
 
   let model: GroceryLibraryModel
   let context: GroceryIngredientSelectionContext
@@ -13,6 +14,7 @@ struct GroceryIngredientSelectionView: View {
   let pantryStaples: [String]
   let coverage: [MealPlanItemRowID: [String]]
   let calendarRows: [MealPlanItemRowData]
+  let tripName: Binding<String>?
 
   init(
     model: GroceryLibraryModel,
@@ -23,7 +25,8 @@ struct GroceryIngredientSelectionView: View {
     tripPlanning: GroceryMenuTripPlanning? = nil,
     calendarRows: [MealPlanItemRowData] = [],
     neededBy: [Recipe.ID: Int] = [:],
-    coverage: [MealPlanItemRowID: [String]] = [:]
+    coverage: [MealPlanItemRowID: [String]] = [:],
+    tripName: Binding<String>? = nil
   ) {
     self.model = model
     self.context = context
@@ -32,6 +35,7 @@ struct GroceryIngredientSelectionView: View {
     self.pantryStaples = pantryStaples
     self.coverage = coverage
     self.calendarRows = calendarRows
+    self.tripName = tripName
     let dates: (Date?, Date?) = if case let .calendarRange(from, to) = context.source { (from, to) } else { (nil, nil) }
     _tripModel = State(initialValue: GroceryIngredientSelectionModel(
       choices: choices,
@@ -43,7 +47,9 @@ struct GroceryIngredientSelectionView: View {
         choices
           .filter { choice in
             !choice.isAssumedPantryStaple(pantryStaples: pantryStaples, fixes: model.ingredientFixes)
-              && !calendarRows.contains { $0.item.recipeID == choice.recipe.id && !(coverage[$0.id] ?? []).isEmpty }
+              && (calendarRows.isEmpty || calendarRows.contains {
+                $0.item.recipeID == choice.recipe.id && (coverage[$0.id] ?? []).isEmpty
+              })
           }
           .map(\.line.id)
       )
@@ -51,7 +57,7 @@ struct GroceryIngredientSelectionView: View {
   }
 
   private var isAddDisabled: Bool {
-    selectedIngredientLineIDs.isEmpty || (tripModel.isSplitIntoTrips && !tripModel.didLoadTrips)
+    allSelectedLineIDs.isEmpty || (tripModel.isSplitIntoTrips && !tripModel.didLoadTrips)
   }
 
   var body: some View {
@@ -84,13 +90,16 @@ struct GroceryIngredientSelectionView: View {
       ToolbarItem(placement: .confirmationAction) {
         Button("Add") {
           let splitAdd = tripModel.splitAdd
+          var currentContext = context
+          if let tripName { currentContext.tripListTitle = tripName.wrappedValue }
           if model.confirmIngredientSelectionButtonTapped(
-            context: context,
-            selectedIngredientLineIDs: selectedIngredientLineIDs,
+            context: currentContext,
+            selectedIngredientLineIDs: allSelectedLineIDs,
             mealRows: mealRows,
             choices: choices,
             tripByLineID: splitAdd?.tripByLineID,
-            switches: splitAdd?.switches ?? [:]
+            switches: splitAdd?.switches ?? [:],
+            calendarSelections: calendarSelections
           ) {
             dismiss()
           }
@@ -112,6 +121,9 @@ struct GroceryIngredientSelectionView: View {
       if canSplitIntoTrips {
         Section {
           Toggle("Split into two trips", isOn: $tripModel.isSplitIntoTrips)
+          if tripModel.isSplitIntoTrips, let tripName {
+            TextField("Trip name", text: tripName)
+          }
           if tripModel.isSplitIntoTrips && tripModel.supportsFreshDay {
             Picker("Fresh trip on", selection: $tripModel.freshDayOffset) {
               ForEach(tripModel.freshDayOptions, id: \.self) { dayOffset in
@@ -127,11 +139,20 @@ struct GroceryIngredientSelectionView: View {
       } else if !regularChoices.isEmpty {
         choiceSection(title: "Ingredients", choices: regularChoices)
       }
-      ForEach(coveredRecipes, id: \.self) { recipeID in
-        let rows = calendarRows.filter { $0.item.recipeID == recipeID }
-        let titles = Set(rows.flatMap { coverage[$0.id] ?? [] }).sorted().joined(separator: ", ")
-        choiceSection(title: "Already on a list · \(rows.first?.displayTitle ?? "") · \(titles)",
-          choices: choices.filter { $0.recipe.id == recipeID })
+      ForEach(coveredRows) { row in
+        let titles = (coverage[row.id] ?? []).joined(separator: ", ")
+        GroceryIngredientChoiceSection(
+          title: "Already on a list · \(row.displayTitle) · \(titles)",
+          choices: choices.filter { $0.recipe.id == row.item.recipeID },
+          selectedIngredientLineIDs: Binding(
+            get: { coveredSelections[row.id] ?? [] },
+            set: { coveredSelections[row.id] = $0 }
+          ),
+          showsRecipeTitle: false,
+          scale: context.displayScale,
+          tripByLineID: tripModel.isSplitIntoTrips ? tripModel.tripByLineID : nil,
+          switchTrip: tripModel.isSplitIntoTrips ? { tripModel.switchTrip(for: $0) } : nil
+        )
       }
       if !pantryStapleChoices.isEmpty {
         choiceSection(title: "Skipped Pantry Staples", choices: pantryStapleChoices, showsTripTags: tripModel.isSplitIntoTrips)
@@ -173,15 +194,28 @@ struct GroceryIngredientSelectionView: View {
     )
   }
 
-  private var coveredRecipes: [Recipe.ID] {
-    Array(Set(calendarRows.filter { !(coverage[$0.id] ?? []).isEmpty }.compactMap(\.item.recipeID)))
-      .sorted { $0.uuidString < $1.uuidString }
+  private var coveredRows: [MealPlanItemRowData] {
+    calendarRows.filter { !(coverage[$0.id] ?? []).isEmpty }
+  }
+
+  private var allSelectedLineIDs: Set<IngredientLine.ID> {
+    coveredSelections.values.reduce(into: selectedIngredientLineIDs) { $0.formUnion($1) }
+  }
+
+  private var calendarSelections: [MealPlanItemRowID: Set<IngredientLine.ID>]? {
+    guard !calendarRows.isEmpty else { return nil }
+    return Dictionary(uniqueKeysWithValues: calendarRows.map { row in
+      let selected = (coverage[row.id] ?? []).isEmpty ? selectedIngredientLineIDs : coveredSelections[row.id] ?? []
+      let lines = Set(choices.filter { $0.recipe.id == row.item.recipeID }.map(\.line.id))
+      return (row.id, selected.intersection(lines))
+    })
   }
 
   private var regularChoices: [GroceryIngredientChoice] {
-    choices.filter {
-      !coveredRecipes.contains($0.recipe.id)
-        && !$0.isAssumedPantryStaple(pantryStaples: pantryStaples, fixes: model.ingredientFixes)
+    choices.filter { choice in
+      (calendarRows.isEmpty || calendarRows.contains {
+        $0.item.recipeID == choice.recipe.id && (coverage[$0.id] ?? []).isEmpty
+      }) && !choice.isAssumedPantryStaple(pantryStaples: pantryStaples, fixes: model.ingredientFixes)
     }
   }
 
@@ -201,14 +235,18 @@ struct GroceryIngredientSelectionView: View {
   }
 
   private var selectionToggleTitle: String {
-    selectedIngredientLineIDs.count == choices.count ? "Clear" : "All"
+    allSelectedLineIDs.isEmpty ? "All" : "Clear"
   }
 
   private func selectionToggleButtonTapped() {
-    if selectedIngredientLineIDs.count == choices.count {
+    if !allSelectedLineIDs.isEmpty {
       selectedIngredientLineIDs.removeAll()
+      coveredSelections.removeAll()
     } else {
       selectedIngredientLineIDs = Set(choices.map(\.line.id))
+      for row in coveredRows {
+        coveredSelections[row.id] = Set(choices.filter { $0.recipe.id == row.item.recipeID }.map(\.line.id))
+      }
     }
   }
 }
