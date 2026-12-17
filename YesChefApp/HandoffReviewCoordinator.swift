@@ -986,11 +986,7 @@ extension HandoffReviewCoordinator {
     case let .calendarPrep(review): calendarPrepReviewItems(review)
     case let .planningLearnings(review):
       review.texts.isEmpty ? [] : [learningsReviewItem(sourceType: review.sourceType, sourceID: review.sourceID, learnings: review.texts)]
-    case let .planningUnfiled(_, text):
-      [ChatApplyReviewItem(title: "Unfiled planning text", summary: text, presentation: .sheet,
-        editableTitle: "Returned text", editableText: text, commitTitle: "Review Text",
-        committingTitle: "Reviewing…", committedTitle: "Reviewed", commit: { _ in })]
-    case .recipeNew, .recipeUnfiled:
+    case .recipeNew, .recipeUnfiled, .planningUnfiled:
       []
     case let .menuComplement(review):
       menuComplementReviewItems(for: review)

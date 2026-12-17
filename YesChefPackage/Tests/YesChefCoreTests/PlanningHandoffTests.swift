@@ -194,3 +194,30 @@ extension AIHandoffTests {
     }
   }
 }
+
+extension AIHandoffTests {
+  @Test func resolvedComplementLinksALiveRecipeOrFallsBackToANote() throws {
+    @Dependency(\.defaultDatabase) var database
+    let day = planningDay()
+    let menu = Menu(id: UUID(), title: "Holiday", dayCount: 2, dateCreated: day, dateModified: day)
+    let live = Recipe(id: UUID(), title: "Soup", dateCreated: day, dateModified: day)
+    let archived = Recipe(id: UUID(), title: "Old stew", archived: true, dateCreated: day, dateModified: day)
+    try database.write { db in
+      try Menu.insert { menu }.execute(db)
+      try Recipe.insert { live }.execute(db)
+      try Recipe.insert { archived }.execute(db)
+      let linked = try MenuRepository.addResolvedComplementItem(
+        .init(kind: .recipe, title: "soup", dayOffset: 1, mealSlot: .dinner), to: menu.id, in: db, now: day, uuid: { UUID() })
+      let fallback = try MenuRepository.addResolvedComplementItem(
+        .init(kind: .recipe, title: "Old stew", dayOffset: 0, mealSlot: .lunch), to: menu.id, in: db, now: day, uuid: { UUID() })
+      let soup = try #require(try MenuItem.find(linked).fetchOne(db))
+      #expect(soup.kind == .recipe)
+      #expect(soup.recipeID == live.id)
+      #expect(soup.dayOffset == 1)
+      let stew = try #require(try MenuItem.find(fallback).fetchOne(db))
+      #expect(stew.kind == .note)
+      #expect(stew.recipeID == nil)
+      #expect(stew.title == "Old stew")
+    }
+  }
+}

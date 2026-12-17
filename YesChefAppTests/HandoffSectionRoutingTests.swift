@@ -675,8 +675,6 @@ extension HandoffSectionRoutingTests {
       plan: .init(), unparsedBlocks: []))
     coordinator.present(.planningItems(handoffID: id, items: [unfiled, ordinary]))
     #expect(coordinator.pendingRecipeReviews == [unfiled])
-    let item = try #require(coordinator.reviewItems(for: unfiled).first)
-    #expect(item.summary == "Keep this preamble")
     if let review = coordinator.review { coordinator.discard(review) }
     coordinator.reviewSheetDidDismiss()
     #expect(coordinator.review == unfiled)

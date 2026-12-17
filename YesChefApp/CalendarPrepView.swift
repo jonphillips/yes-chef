@@ -29,8 +29,13 @@ struct CalendarPrepFullScreen: View {
               if let title = group.title, let first = group.entries.first,
                 case let .menu(_, _, menu) = first.source {
                 Button { onMenuSelected(menu.id) } label: {
-                  Label(title, systemImage: "chevron.right").font(.headline)
+                  HStack {
+                    Text(title).font(.headline)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                  }
                 }
+                .tint(.primary)
               }
               ForEach(group.entries) { entry in
                 row(entry)
