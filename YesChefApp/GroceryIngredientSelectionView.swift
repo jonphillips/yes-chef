@@ -14,7 +14,7 @@ struct GroceryIngredientSelectionView: View {
   let pantryStaples: [String]
   let coverage: [MealPlanItemRowID: [String]]
   let calendarRows: [MealPlanItemRowData]
-  let tripName: Binding<String>?
+  let range: GroceryCalendarRangeModel?
 
   init(
     model: GroceryLibraryModel,
@@ -26,7 +26,7 @@ struct GroceryIngredientSelectionView: View {
     calendarRows: [MealPlanItemRowData] = [],
     neededBy: [Recipe.ID: Int] = [:],
     coverage: [MealPlanItemRowID: [String]] = [:],
-    tripName: Binding<String>? = nil
+    range: GroceryCalendarRangeModel? = nil
   ) {
     self.model = model
     self.context = context
@@ -35,35 +35,27 @@ struct GroceryIngredientSelectionView: View {
     self.pantryStaples = pantryStaples
     self.coverage = coverage
     self.calendarRows = calendarRows
-    self.tripName = tripName
+    self.range = range
     let dates: (Date?, Date?) = if case let .calendarRange(from, to) = context.source { (from, to) } else { (nil, nil) }
     _tripModel = State(initialValue: GroceryIngredientSelectionModel(
       choices: choices,
       fixes: model.ingredientFixes,
       planning: tripPlanning, calendarFrom: dates.0, calendarTo: dates.1, calendarNeededBy: neededBy, rows: calendarRows
     ))
-    _selectedIngredientLineIDs = State(
-      initialValue: Set(
-        choices
-          .filter { choice in
-            !choice.isAssumedPantryStaple(pantryStaples: pantryStaples, fixes: model.ingredientFixes)
-              && (calendarRows.isEmpty || calendarRows.contains {
-                $0.item.recipeID == choice.recipe.id && (coverage[$0.id] ?? []).isEmpty
-              })
-          }
-          .map(\.line.id)
-      )
-    )
+    _selectedIngredientLineIDs = State(initialValue: GroceryCalendarSelection.initialLines(
+      choices: choices, rows: calendarRows, coverage: coverage, pantryStaples: pantryStaples, fixes: model.ingredientFixes
+    ))
   }
 
   private var isAddDisabled: Bool {
-    allSelectedLineIDs.isEmpty || (tripModel.isSplitIntoTrips && !tripModel.didLoadTrips)
+    let pendingRange = range.map { $0.presentation.context.source != .calendarRange(from: $0.from, to: $0.to) } ?? false
+    return pendingRange || allSelectedLineIDs.isEmpty || (tripModel.isSplitIntoTrips && !tripModel.didLoadTrips)
   }
 
   var body: some View {
     // Keep the empty state outside the List; replacing the last row in place can raise a batch-update error.
     Group {
-      if choices.isEmpty {
+      if choices.isEmpty && range == nil {
         ContentUnavailableView {
           Label("No Shoppable Ingredients", symbol: .groceries)
         }
@@ -91,8 +83,8 @@ struct GroceryIngredientSelectionView: View {
         Button("Add") {
           let splitAdd = tripModel.splitAdd
           var currentContext = context
-          if let tripName {
-            let trimmed = tripName.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+          if let range {
+            let trimmed = range.tripName.trimmingCharacters(in: .whitespacesAndNewlines)
             currentContext.tripListTitle = trimmed.isEmpty ? context.title : trimmed
           }
           if model.confirmIngredientSelectionButtonTapped(
@@ -121,11 +113,20 @@ struct GroceryIngredientSelectionView: View {
 
   private var ingredientList: some View {
     List {
+      if let range {
+        Section {
+          DatePicker("From", selection: Binding(get: { range.from }, set: { range.fromChanged($0) }),
+            displayedComponents: .date)
+          DatePicker("To", selection: Binding(get: { range.to }, set: { range.toChanged($0) }),
+            in: range.from...(Calendar.current.date(byAdding: .day, value: 30, to: range.from) ?? range.from),
+            displayedComponents: .date)
+        }
+      }
       if canSplitIntoTrips {
         Section {
           Toggle("Split into two trips", isOn: $tripModel.isSplitIntoTrips)
-          if tripModel.isSplitIntoTrips, let tripName {
-            TextField("Trip name", text: tripName)
+          if tripModel.isSplitIntoTrips, let range {
+            TextField("Trip name", text: Binding(get: { range.tripName }, set: { range.tripName = $0 }))
           }
           if tripModel.isSplitIntoTrips && tripModel.supportsFreshDay {
             Picker("Fresh trip on", selection: $tripModel.freshDayOffset) {
@@ -207,11 +208,10 @@ struct GroceryIngredientSelectionView: View {
 
   private var calendarSelections: [MealPlanItemRowID: Set<IngredientLine.ID>]? {
     guard !calendarRows.isEmpty else { return nil }
-    return Dictionary(uniqueKeysWithValues: calendarRows.map { row in
-      let selected = (coverage[row.id] ?? []).isEmpty ? selectedIngredientLineIDs : coveredSelections[row.id] ?? []
-      let lines = Set(choices.filter { $0.recipe.id == row.item.recipeID }.map(\.line.id))
-      return (row.id, selected.intersection(lines))
-    })
+    return GroceryCalendarSelection.linesByRow(
+      rows: calendarRows, choices: choices, coverage: coverage,
+      selected: selectedIngredientLineIDs, coveredSelections: coveredSelections
+    )
   }
 
   /// Lines whose dish is only in covered rows live in their **Already on a list** sections.

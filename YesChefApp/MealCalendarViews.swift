@@ -1026,7 +1026,7 @@ private struct MealPlanSlotSection: View {
   private func rowContent(_ row: MealPlanItemRowData) -> some View {
     MealPlanItemRowView(
       row: row,
-      isOnGroceryList: !model.groceryListTitles(for: row).isEmpty,
+      isOnGroceryList: model.isOnGroceryList(row),
       editAction: row.isFromMenu ? nil : { model.editButtonTapped(itemID: row.item.id) },
       deleteAction: row.isFromMenu ? nil : { model.deleteButtonTapped(itemID: row.item.id) },
       sourceAction: sourceAction(for: row),

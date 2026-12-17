@@ -47,6 +47,7 @@ final class GroceryLibraryModel {
   @Fetch(MenuListRequest(), animation: .default) var menuRows: [MenuRowData] = []
 
   var destination: Destination?
+  var calendarRange: GroceryCalendarRangeModel?
   var selectedListID: CoreGroceryList.ID? {
     didSet {
       if oldValue != selectedListID { doneSelectingButtonTapped() }
@@ -341,7 +342,9 @@ final class GroceryLibraryModel {
   func selectCalendarRangeButtonTapped(from: Date, to: Date) -> Task<Void, Never> {
     Task {
       do {
-        destination = .selectIngredients(try await calendarRangePresentation(from: from, to: to))
+        let presentation = try await calendarRangePresentation(from: from, to: to)
+        calendarRange = GroceryCalendarRangeModel(groceries: self, from: from, to: to, presentation: presentation)
+        destination = .selectIngredients(presentation)
       } catch {
         errorMessage = String(describing: error)
         isShowingError = true

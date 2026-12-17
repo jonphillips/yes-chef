@@ -525,8 +525,14 @@ public enum MealCalendarRepository {
   ) throws {
     guard !itemIDs.isEmpty else { return }
     let calendar = Calendar.current
-    let allItems = try MealPlanItem.fetchAll(db)
-      .filter { calendar.isDate($0.scheduledDate, inSameDayAs: destinationDay) }
+    let start = calendar.startOfDay(for: destinationDay)
+    let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
+    let allItems = try MealPlanItem
+      .where { $0.scheduledDate.gte(start) && $0.scheduledDate.lt(end) }
+      .fetchAll(db)
+    let recipeIDs = Set(allItems.compactMap(\.recipeID))
+    let recipes = Dictionary(uniqueKeysWithValues: try Recipe.fetchAll(db)
+      .filter { recipeIDs.contains($0.id) }.map { ($0.id, $0) })
     let byID = Dictionary(uniqueKeysWithValues: allItems.map { ($0.id, $0) })
     let moved = try itemIDs.map { id in
       guard let item = byID[id] else { throw MealCalendarRepositoryError.itemNotFound(id) }
@@ -541,7 +547,11 @@ public enum MealCalendarRepository {
     let slots = Set(moved.map(\.mealSlot)).union([destinationSlot])
     for slot in slots {
       var items = allItems.filter { $0.mealSlot == slot && !movedIDs.contains($0.id) }
-        .sorted { $0.sortOrder == $1.sortOrder ? $0.id.uuidString < $1.id.uuidString : $0.sortOrder < $1.sortOrder }
+        .sorted { lhs, rhs in
+          let left = MealPlanItemRowData(item: lhs, recipe: lhs.recipeID.flatMap { recipes[$0] })
+          let right = MealPlanItemRowData(item: rhs, recipe: rhs.recipeID.flatMap { recipes[$0] })
+          return areMealPlanRowsInIncreasingOrder(left, right)
+        }
       if slot == destinationSlot {
         let index = before.flatMap { id in items.firstIndex { $0.id == id } } ?? items.count
         items.insert(contentsOf: moved, at: index)

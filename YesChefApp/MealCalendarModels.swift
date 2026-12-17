@@ -32,9 +32,7 @@ final class MealCalendarModel {
   @Fetch(MealGuestsRequest(), animation: .default) var guestRows: [MealGuestsRow] = []
 
   @ObservationIgnored
-  @Fetch(GroceryItemListRequest(), animation: .default) private var groceryItems: [GroceryItemRowData] = []
-  @ObservationIgnored
-  @Fetch(GroceryListRequest(), animation: .default) private var groceryLists: [GroceryListRowData] = []
+  @Fetch(GroceryCoverageRequest(), animation: .default) private var groceryCoverage = GroceryCoverageIndex(sources: [])
 
   private var optimisticItemRowsByID: [MealPlanItem.ID: MealPlanItemRowData] = [:]
   private var optimisticDeletedItemIDs: Set<MealPlanItem.ID> = []
@@ -761,11 +759,8 @@ extension MealCalendarModel {
     }
   }
 
-  func groceryListTitles(for row: MealPlanItemRowData) -> [String] {
-    GroceryCoverage.listTitles(
-      for: [row], sources: groceryItems.flatMap(\.sources),
-      lists: groceryLists.map(\.list), items: groceryItems.map(\.item)
-    )[row.id] ?? []
+  func isOnGroceryList(_ row: MealPlanItemRowData) -> Bool {
+    groceryCoverage.contains(row)
   }
 
 }

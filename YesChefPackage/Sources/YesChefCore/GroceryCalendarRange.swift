@@ -74,3 +74,43 @@ public enum GroceryCoverage {
     return source.mealPlanItemID == row.item.id
   }
 }
+
+public struct GroceryCoverageIndex: Equatable, Sendable {
+  private struct Placement: Hashable, Sendable {
+    let item: MenuItem.ID
+    let placement: MenuPlacement.ID
+  }
+
+  private var calendarItems: Set<MealPlanItem.ID> = []
+  private var placements: Set<Placement> = []
+  private var wholeMenus: Set<MenuItem.ID> = []
+
+  public init(sources: [GroceryItemSource]) {
+    for source in sources {
+      if let id = source.mealPlanItemID { calendarItems.insert(id) }
+      if let id = source.menuItemID {
+        if let placement = source.menuPlacementID {
+          placements.insert(Placement(item: id, placement: placement))
+        } else {
+          wholeMenus.insert(id)
+        }
+      }
+    }
+  }
+
+  public func contains(_ row: MealPlanItemRowData) -> Bool {
+    guard row.item.kind == .recipe else { return false }
+    if let item = row.menuItem, let placement = row.menuPlacement {
+      return wholeMenus.contains(item.id) || placements.contains(Placement(item: item.id, placement: placement.id))
+    }
+    return calendarItems.contains(row.item.id)
+  }
+}
+
+public struct GroceryCoverageRequest: FetchKeyRequest {
+  public init() {}
+
+  public func fetch(_ db: Database) throws -> GroceryCoverageIndex {
+    GroceryCoverageIndex(sources: try GroceryItemSource.fetchAll(db))
+  }
+}

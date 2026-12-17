@@ -149,3 +149,34 @@ final class GroceryIngredientSelectionModel {
     placementsByLineID = merged
   }
 }
+
+enum GroceryCalendarSelection {
+  static func initialLines(
+    choices: [GroceryIngredientChoice],
+    rows: [MealPlanItemRowData],
+    coverage: [MealPlanItemRowID: [String]],
+    pantryStaples: [String],
+    fixes: IngredientNameFixes
+  ) -> Set<IngredientLine.ID> {
+    Set(choices.filter { choice in
+      !choice.isAssumedPantryStaple(pantryStaples: pantryStaples, fixes: fixes)
+        && (rows.isEmpty || rows.contains {
+          $0.item.recipeID == choice.recipe.id && (coverage[$0.id] ?? []).isEmpty
+        })
+    }.map(\.line.id))
+  }
+
+  static func linesByRow(
+    rows: [MealPlanItemRowData],
+    choices: [GroceryIngredientChoice],
+    coverage: [MealPlanItemRowID: [String]],
+    selected: Set<IngredientLine.ID>,
+    coveredSelections: [MealPlanItemRowID: Set<IngredientLine.ID>]
+  ) -> [MealPlanItemRowID: Set<IngredientLine.ID>] {
+    Dictionary(uniqueKeysWithValues: rows.map { row in
+      let selection = (coverage[row.id] ?? []).isEmpty ? selected : coveredSelections[row.id] ?? []
+      let lines = Set(choices.filter { $0.recipe.id == row.item.recipeID }.map(\.line.id))
+      return (row.id, selection.intersection(lines))
+    })
+  }
+}
