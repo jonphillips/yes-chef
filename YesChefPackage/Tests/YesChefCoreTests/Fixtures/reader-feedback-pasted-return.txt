@@ -1,0 +1,11 @@
+YC-HANDOFF: 5D7A4A74-D38B-4CFB-94DE-8E97763E8B49
+YC-CONTRACT: v3
+[
+  {“text”: “Salt the eggplant before roasting.”, “kind”: “consensusDistilled”, “supportCount”: 6, “commentNumbers”: 4, 8, 12, 21, 23, 36},
+  {“text”: “Toast the spices before adding liquid.”, “kind”: “consensusDistilled”, “supportCount”: 2, “commentNumbers”: 1, 2},
+  {“text”: “Reserve some cooking water.”, “kind”: “consensusDistilled”, “supportCount”: 2, “commentNumbers”: 3, 5},
+  {“text”: “Use a wider pan to reduce the sauce.”, “kind”: “consensusDistilled”, “supportCount”: 2, “commentNumbers”: 6, 7},
+  {“text”: “Finish with lemon just before serving.”, “kind”: “consensusDistilled”, “supportCount”: 2, “commentNumbers”: 9, 10},
+  {“text”: “Chill the dough overnight.”, “kind”: “consensusDistilled”, “supportCount”: 2, “commentNumbers”: 11, 13},
+  {“text”: “Let the rice rest with the lid on.”, “kind”: “singularPreserved”, “supportCount”: 1, “commentNumbers”: [14]}
+]

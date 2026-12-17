@@ -69,6 +69,7 @@ let package = Package(
         .copy("Fixtures/find-referral-v1.json"),
         .copy("Fixtures/find-verdict-v1.json"),
         .copy("Fixtures/ingredient-parser-misses.tsv"),
+        .copy("Fixtures/reader-feedback-pasted-return.txt"),
       ]
     ),
   ]
