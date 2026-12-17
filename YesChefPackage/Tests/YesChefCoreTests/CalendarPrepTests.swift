@@ -36,6 +36,48 @@ struct CalendarPrepTests {
     try database.close()
   }
 
+  @Test func menuDayPlanningReturnResolvesRecipeAndScopesPrep() throws {
+    let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".sqlite").path
+    let database = try withDependencies {
+      $0.context = .live
+    } operation: {
+      var dependencies = DependencyValues()
+      try dependencies.bootstrapDatabase(path: path)
+      return dependencies.defaultDatabase
+    }
+    let now = Date.now
+    let menuID = UUID()
+    let recipeID = UUID()
+    try database.write { db in
+      try Menu.insert { Menu(id: menuID, title: "Holiday", dayCount: 3, dateCreated: now, dateModified: now) }.execute(db)
+      try Recipe.insert { Recipe(id: recipeID, title: "Soup", dateCreated: now, dateModified: now) }.execute(db)
+      let handoff = AIHandoff(id: UUID(), sourceType: .menu, sourceID: menuID, taskType: .planning,
+        dayOffset: 1, createdAt: now, exportedPrompt: "")
+      let result = try AIHandoffIntentImport.stageOnboardReview(handoff: handoff, result: """
+        YC-DISHES:
+        Recipe: soup
+        Day 1 - Dinner
+
+        YC-PREP:
+        Day 1 · Morning:
+        - Make stock → Soup
+        """, in: db)
+      guard case let .planningItems(_, items) = result.review else {
+        Issue.record("Expected planning review")
+        return
+      }
+      #expect(items.count == 2)
+      guard case let .planningDishes(dishes) = items[0], case let .menuPrepPlan(prep) = items[1] else {
+        Issue.record("Expected dishes and prep")
+        return
+      }
+      #expect(dishes.dishes.first?.recipeID == recipeID)
+      #expect(prep.scopedDayOffset == 1)
+      #expect(prep.plan.steps.first?.workDayOffset == 1)
+    }
+    try database.close()
+  }
+
   @Test func planningDishesRejectOutsideDays() {
     let (dishes, unparsed) = PlanningHandoffParser.dishes("Note: Soup\nDay 4 - Dinner", dayCount: 3, recipes: [])
     #expect(dishes.isEmpty)
