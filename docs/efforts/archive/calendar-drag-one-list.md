@@ -5,7 +5,7 @@ Summary: Fix the calendar day's drag-to-reorder, where every row doubles in heig
 becomes one reorderable list of its loose dishes, with the meal's menu dishes listed after them, and divider lines
 move inside the rows. No schema change.
 
-Implements: [ADR-0073](../decisions/ADR-0073-the-calendar-plans-by-range.md) D2 as amended by Amendment 1-A1. Origin: Jon,
+Implements: [ADR-0073](../../decisions/ADR-0073-the-calendar-plans-by-range.md) D2 as amended by Amendment 1-A1. Origin: Jon,
 2026-12-17, on device: dragging a dish on the calendar day "works okay", but rows double in height as soon as the drag
 starts, so the drop target is hard to find. **No persistent model change.** One slice, one PR.
 
@@ -43,7 +43,7 @@ there. No UI automation.
 ## Verify
 
 `scripts/check-drift.sh`, the generic iOS build, `swift test` for the package, and `YesChefTests`
-([`verification.md`](../verification.md)).
+([`verification.md`](../../verification.md)).
 
 ## Done when
 

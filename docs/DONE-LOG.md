@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-17 — A calendar meal reorders as one list (`effort/calendar-drag-one-list`)
+
+- **Result:** Grouped loose calendar dishes into one reorderable list per meal, followed by menu dishes. Moved dividers inside calendar and menu rows and covered the stable day-agenda partition.
+- **Verification:** Ran against 84674d8 (pushed to origin/effort/calendar-drag-one-list). Passed: xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation -only-testing:YesChefTests test; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build. Failed: none. 935 package tests passed with 3 known issues, 22 MCP tests and 205 app tests passed. The generic iOS build, test build, and strict lint passed.
+- **Owed:** calendar-drag-one-list device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-16 — Calendar reorder, range groceries, and on a list (`effort/calendar-reorder-and-range-groceries`)
 
 - **Result:** Added day-agenda drag reordering, range grocery selection with dated trips and per-dish list coverage, and standalone recipe staging from hand-off chats. Built ADR-0073 D2–D5 without a schema change.
