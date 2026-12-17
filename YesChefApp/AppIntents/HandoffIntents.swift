@@ -881,6 +881,7 @@ enum HandoffAppOperations {
       }
       let context = day.map { MenuChatContext(detail: detail).scoped(toDayOffset: $0) } ?? MenuChatContext(detail: detail)
       let body = """
+      \(day.map { MenuDayHandoffScope.complementInstruction(dayOffset: $0) } ?? "")
       \(context.serialized())
       \(regenerate ? "Generate a fresh prep plan." : "Refine the existing prep plan, preserving useful steps.")
       \(CalendarRangeHandoffContext.deliverables(hasDishes: !context.items.isEmpty))

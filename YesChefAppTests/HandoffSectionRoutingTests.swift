@@ -29,11 +29,6 @@ struct HandoffSectionRoutingTests {
   }
 
   @Test
-  func emptyDayHasNoHandoffSources() {
-    #expect(HandoffExportSource.mealPlanSources(on: .distantPast, rows: []) == nil)
-  }
-
-  @Test
   func recipeSectionReturnMatchesTheRecipeButScopesToItsOwnSection() {
     let recipeID = UUID(uuidString: "00000000-0000-0000-0000-000000003901")!
     let otherRecipeID = UUID(uuidString: "00000000-0000-0000-0000-000000003921")!

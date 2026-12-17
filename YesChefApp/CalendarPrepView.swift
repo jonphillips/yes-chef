@@ -51,7 +51,7 @@ struct CalendarPrepFullScreen: View {
       }
       .sheet(item: $editor) { draft in
         PrepPlanStepEditorSheet(draft: draft, itemRows: [], dayCount: 1, placementStartDate: nil,
-          calendarDishes: model.data.dishes) { model.save($0) }
+          calendarDishes: model.nearbyDishes) { model.save($0) }
       }
       .alert("Could Not Save Prep", isPresented: Binding(
         get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }

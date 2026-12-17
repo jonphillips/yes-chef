@@ -147,15 +147,23 @@ public enum CalendarPrepRepository {
     }
   }
 
+  /// The steps `replace` owns (ADR-0073 Amendment 1-A4): those for one of `looseItemIDs`, plus those with no
+  /// dish, or a dish that no longer exists, whose `workDate` is in the range.
+  public static func scopedSteps(
+    from: Date, to: Date, looseItemIDs: Set<MealPlanItem.ID>, in db: Database
+  ) throws -> [CalendarPrepStepRecord] {
+    let existingDishes = Set(try MealPlanItem.fetchAll(db).map(\.id))
+    return try CalendarPrepStepRecord.fetchAll(db).filter { step in
+      if let dish = step.sourceDish, existingDishes.contains(dish) { return looseItemIDs.contains(dish) }
+      return step.workDate.map { $0 >= from && $0 <= to } ?? false
+    }
+  }
+
   public static func replace(
     _ drafts: [CalendarPrepStep], from: Date, to: Date, looseItemIDs: Set<MealPlanItem.ID>,
     in db: Database, uuid: () -> UUID
   ) throws {
-    let existingDishes = Set(try MealPlanItem.fetchAll(db).map(\.id))
-    let scoped = try CalendarPrepStepRecord.fetchAll(db).filter { step in
-      if let dish = step.sourceDish, existingDishes.contains(dish) { return looseItemIDs.contains(dish) }
-      return step.workDate.map { $0 >= from && $0 <= to } ?? false
-    }
+    let scoped = try scopedSteps(from: from, to: to, looseItemIDs: looseItemIDs, in: db)
     var candidates = Dictionary(grouping: scoped) { CalendarPrepStep($0).contents }
     var survivors = Set<UUID>()
     for (order, draft) in drafts.enumerated() {
@@ -239,9 +247,13 @@ public enum CalendarPrepLayout {
         today: day, calendar: calendar)
       let group = placement.id.uuidString
       groupOrder.append(group)
+      let lastDay = calendar.date(byAdding: .day, value: max(menu.dayCount, 1) - 1,
+        to: calendar.startOfDay(for: placement.startDate)) ?? placement.startDate
       for step in steps {
         let work = step.workDayOffset.flatMap { MenuPlacementDay.date(for: $0, from: placement, calendar: calendar) }
-        let key = work == nil ? "ahead" : section(for: work, dishDate: nil, done: done.contains(step.id))
+        let key = work == nil
+          ? (lastDay >= day ? "ahead" : nil)
+          : section(for: work, dishDate: nil, done: done.contains(step.id))
         guard let key else { continue }
         add(.init(source: .menu(step, placement, menu), done: done.contains(step.id)), section: key, group: group, title: menu.title)
       }

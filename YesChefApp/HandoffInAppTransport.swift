@@ -378,49 +378,6 @@ struct HandoffCopyPasteControls: View {
   }
 }
 
-struct HandoffMenuActions: View {
-  let handoffSource: HandoffExportSource
-  let complementHandoffSource: HandoffExportSource
-  let transport: HandoffInAppTransport
-  var prepLabel = "Hand off · Prep"
-  var pastePrepLabel = "Paste · Prep"
-  var complementLabel = "Hand off · Complement"
-  var pasteComplementLabel = "Paste · Complement"
-
-  var body: some View {
-    Button {
-      Task { await transport.copyPrompt(for: handoffSource) }
-    } label: {
-      Label(prepLabel, systemImage: HandoffSymbol.handOff)
-    }
-    Button {
-      Task {
-        await transport.pastedResultsReceived(
-          [UIPasteboard.general.string ?? ""],
-          source: handoffSource
-        )
-      }
-    } label: {
-      Label(pastePrepLabel, systemImage: HandoffSymbol.paste)
-    }
-    Button {
-      Task { await transport.copyPrompt(for: complementHandoffSource) }
-    } label: {
-      Label(complementLabel, systemImage: HandoffSymbol.handOff)
-    }
-    Button {
-      Task {
-        await transport.pastedResultsReceived(
-          [UIPasteboard.general.string ?? ""],
-          source: complementHandoffSource
-        )
-      }
-    } label: {
-      Label(pasteComplementLabel, systemImage: HandoffSymbol.paste)
-    }
-  }
-}
-
 /// Reader feedback has no recipe row until the capture draft is saved. Its
 /// return therefore goes straight back to that draft's existing per-tip review,
 /// rather than into the global hand-off review coordinator.

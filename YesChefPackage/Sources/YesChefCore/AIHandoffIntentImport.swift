@@ -168,7 +168,7 @@ private enum AIHandoffReviewStager {
       }
       menu = found
       scope = .menu(found.id, dayOffset: handoff.dayOffset, dayCount: found.dayCount)
-      dayCount = handoff.dayOffset == nil ? found.dayCount : 1
+      dayCount = found.dayCount
       looseRows = []
       menuRows = []
       from = nil
@@ -187,10 +187,13 @@ private enum AIHandoffReviewStager {
     for (label, text) in blocks where !text.isEmpty {
       switch label {
       case "YC-DISHES:":
-        let (dishes, unparsed) = PlanningHandoffParser.dishes(text, dayCount: dayCount, recipes: try Recipe.fetchAll(db))
+        var (dishes, unparsed) = PlanningHandoffParser.dishes(text, dayCount: dayCount, recipes: try Recipe.fetchAll(db))
+        if menu != nil, let day = handoff.dayOffset {
+          dishes = dishes.map { var dish = $0; dish.dayOffset = day; return dish }
+        }
         items.append(.planningDishes(.init(handoffID: handoff.id, scope: scope, dishes: dishes, unparsed: unparsed)))
       case "YC-PREP:":
-        let parsed = MenuPrepPlan().parsingEditableReviewText(text, dayCount: max(2, dayCount))
+        let parsed = MenuPrepPlan().parsingEditableReviewText(text, dayCount: menu == nil ? max(2, dayCount) : dayCount)
         if let from, let to {
           let candidates = looseRows.map { PrepPlanDishMatchCandidate(id: $0.item.id, title: $0.displayTitle) }
           var warnings: [String] = []
@@ -212,10 +215,7 @@ private enum AIHandoffReviewStager {
               timeOfDay: step.timeOfDay, sourceDish: dish)
           }
           let ids = Set(looseRows.map(\.item.id))
-          let count = try CalendarPrepStepRecord.fetchAll(db).filter { step in
-            if let dish = step.sourceDish { return ids.contains(dish) }
-            return step.workDate.map { $0 >= from && $0 <= to } ?? false
-          }.count
+          let count = try CalendarPrepRepository.scopedSteps(from: from, to: to, looseItemIDs: ids, in: db).count
           items.append(.calendarPrep(.init(handoffID: handoff.id, from: from, to: to, looseItemIDs: ids,
             steps: steps, unparsed: parsed.unparsedLines, warnings: warnings, replacementCount: count)))
         } else if let menu {

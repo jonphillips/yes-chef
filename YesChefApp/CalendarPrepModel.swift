@@ -36,6 +36,15 @@ final class CalendarPrepModel {
       menus: data.menus, placements: data.placements, dishes: data.dishes)
   }
 
+  /// The dishes a step can serve: those within 7 days of the shown date.
+  var nearbyDishes: [MealPlanItem] {
+    let day = Calendar.current.startOfDay(for: date)
+    guard let lower = Calendar.current.date(byAdding: .day, value: -7, to: day),
+      let upper = Calendar.current.date(byAdding: .day, value: 7, to: day) else { return [] }
+    return data.dishes.filter { $0.scheduledDate >= lower && $0.scheduledDate <= upper }
+      .sorted { $0.scheduledDate < $1.scheduledDate }
+  }
+
   func write(_ action: (Database) throws -> Void) {
     do { try database.write(action) } catch { errorMessage = String(describing: error) }
   }

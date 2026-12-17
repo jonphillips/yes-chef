@@ -9,7 +9,7 @@ public enum PlanningScope: Equatable, Sendable {
     switch self {
     case let .calendar(from, to):
       return (Calendar.current.dateComponents([.day], from: from, to: to).day ?? 0) + 1
-    case let .menu(_, day, count): return day == nil ? count : 1
+    case let .menu(_, _, count): return count
     }
   }
 }

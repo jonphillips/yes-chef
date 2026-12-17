@@ -56,10 +56,10 @@ struct CalendarPrepTests {
       let result = try AIHandoffIntentImport.stageOnboardReview(handoff: handoff, result: """
         YC-DISHES:
         Recipe: soup
-        Day 1 - Dinner
+        Day 2 - Dinner
 
         YC-PREP:
-        Day 1 · Morning:
+        Day 2 · Morning:
         - Make stock → Soup
         """, in: db)
       guard case let .planningItems(_, items) = result.review else {
@@ -72,10 +72,39 @@ struct CalendarPrepTests {
         return
       }
       #expect(dishes.dishes.first?.recipeID == recipeID)
+      #expect(dishes.dishes.first?.dayOffset == 1)
+      #expect(dishes.unparsed.isEmpty)
       #expect(prep.scopedDayOffset == 1)
       #expect(prep.plan.steps.first?.workDayOffset == 1)
     }
     try database.close()
+  }
+
+  @Test func getAheadTakesFlexibleStepsOnlyFromMenusStillRunningOrUpcoming() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    let day = calendar.date(from: DateComponents(year: 2026, month: 12, day: 23))!
+    let now = day
+    let past = Menu(id: UUID(), title: "Last week", dayCount: 2, dateCreated: now, dateModified: now)
+    let coming = Menu(id: UUID(), title: "Christmas", dayCount: 2, dateCreated: now, dateModified: now)
+    let placements = [
+      MenuPlacement(id: UUID(), menuID: past.id, startDate: calendar.date(byAdding: .day, value: -5, to: day)!,
+        dateCreated: now, dateModified: now),
+      MenuPlacement(id: UUID(), menuID: coming.id, startDate: calendar.date(byAdding: .day, value: 2, to: day)!,
+        dateCreated: now, dateModified: now),
+    ]
+    let steps = [
+      PrepPlanStepRecord(id: UUID(), menuID: past.id, sortOrder: 0, session: "Any time", task: "Old flexible"),
+      PrepPlanStepRecord(id: UUID(), menuID: coming.id, sortOrder: 0, session: "Any time", task: "New flexible"),
+    ]
+    let sections = CalendarPrepLayout.make(date: day, calendarSteps: [], menuSteps: steps, menus: [past, coming],
+      placements: placements, dishes: [], calendar: calendar)
+    let ahead = sections.first { $0.id == "ahead" }
+    let tasks = ahead?.groups.flatMap(\.entries).compactMap { entry -> String? in
+      if case let .menu(step, _, _) = entry.source { return step.task }
+      return nil
+    }
+    #expect(tasks == ["New flexible"])
   }
 
   @Test func planningDishesRejectOutsideDays() {
