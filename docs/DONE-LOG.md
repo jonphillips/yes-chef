@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-17 — CloudKit Production deploy: `calendarPrepSteps`, and `guests`/`mealGuests` confirmed
+
+- **Result:** The architect imported the `calendarPrepSteps` record type (21 fields) into Development with `cktool`, and Jon deployed it to Production. The Held deploy lines for planning-handoff-and-calendar-prep (ADR-0073 D7) and guests-on-the-calendar (ADR-0072 D6) are removed.
+- **Verification:** Production and Development exports are identical after the deploy, and every field in `cloudkit-expected-fields.txt` is in Production, `guests` and `mealGuests` included.
+- **Owed:** planning-handoff-and-calendar-prep's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-17 — One planning hand-off, a calendar prep plan, and Prep across the calendar (`effort/planning-handoff-and-calendar-prep`)
 
 - **Result:** Added calendar prep storage and a shared planning hand-off and review for calendar ranges and menus.
