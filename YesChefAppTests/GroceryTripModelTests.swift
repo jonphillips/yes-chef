@@ -461,6 +461,7 @@ extension GroceryTripModelTests {
       try $0.bootstrapDatabase()
       $0.date.now = day(19)
       $0.uuid = .incrementing
+      $0.continuousClock = ContinuousClock()
     } operation: {
       @Dependency(\.defaultDatabase) var database
       let covered = try await database.write { db -> MealPlanItem.ID in
