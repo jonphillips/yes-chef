@@ -531,7 +531,7 @@ private struct RecipeServeWithStrip: View {
               }
             } badge: { item in
               Label(
-                item.provenance == .handAuthored ? "Hand-authored" : "Suggested",
+                item.provenance == .handAuthored ? "Hand-authored" : item.editedAt == nil ? "Suggested" : "Suggested, edited",
                 symbol: item.provenance == .handAuthored ? .editRow : AppSymbol("sparkles")
               )
               .font(.caption)

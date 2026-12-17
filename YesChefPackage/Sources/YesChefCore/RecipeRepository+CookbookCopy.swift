@@ -219,7 +219,8 @@ extension RecipeRepository {
         if try resolveMatches(targetID, targets: targets, in: db).isEmpty { uncopiedTargets.insert(targetID) }
       }
       let copy = RecipeServeWith(id: id, recipeID: recipeID, linkedRecipeID: linked, title: row.title, note: row.note,
-        sortOrder: row.sortOrder, provenance: row.provenance, dateCreated: row.dateCreated, dateModified: row.dateModified)
+        sortOrder: row.sortOrder, provenance: row.provenance, dateCreated: row.dateCreated, dateModified: row.dateModified,
+        editedAt: row.editedAt)
       try RecipeServeWith.insert { copy }.execute(db)
     }
     var unlinked: [String] = []

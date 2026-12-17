@@ -100,6 +100,8 @@ steps are held in [`device-passes.md`](../device-passes.md).
 
 ## Amendment 1 — An edited suggestion survives regeneration (2026-12-17)
 
+Built by [serve-with-edits-survive](../efforts/serve-with-edits-survive.md).
+
 Jon decided on 2026-11-15 that editing a Serve With suggestion protects it, as D4 protects a link. On 2026-12-17 he
 chose how a row records the edit. Effort: [`efforts/serve-with-edits-survive.md`](../efforts/serve-with-edits-survive.md).
 

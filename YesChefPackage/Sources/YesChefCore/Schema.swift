@@ -1373,6 +1373,10 @@ public enum YesChefSchema {
         """).execute(db)
     }
 
+    migrator.registerMigration("Add Serve With edit timestamp") { db in
+      try db.execute(sql: #"ALTER TABLE "recipeServeWith" ADD COLUMN "editedAt" TEXT"#)
+    }
+
     return migrator
   }
 }

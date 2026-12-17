@@ -564,7 +564,7 @@ public enum RecipeServeWithRepository {
     try touchRecipe(recipeID, in: db, now: now)
   }
 
-  /// Replaces model output by retained row identity while preserving every hand-authored row and its rank.
+  /// Replaces model output while preserving hand-authored, linked, and edited rows and their ranks.
   public static func replaceModelSuggestions(
     _ suggestions: [ServeWithSuggestion],
     for recipeID: Recipe.ID,
@@ -580,7 +580,7 @@ public enum RecipeServeWithRepository {
 
     for suggestion in suggestions {
       if let index = unmatchedModelRows.firstIndex(where: {
-        $0.title == suggestion.title && $0.linkedRecipeID != nil
+        $0.title == suggestion.title && ($0.linkedRecipeID != nil || $0.editedAt != nil)
       }) ?? unmatchedModelRows.firstIndex(where: {
         $0.provenance == .model && $0.title == suggestion.title && $0.note == suggestion.note
       }) {
@@ -603,7 +603,8 @@ public enum RecipeServeWithRepository {
       try RecipeServeWith.insert { row }.execute(db)
     }
 
-    for row in existing where row.provenance == .model && row.linkedRecipeID == nil && !retainedIDs.contains(row.id) {
+    for row in existing where row.provenance == .model && row.linkedRecipeID == nil
+      && row.editedAt == nil && !retainedIDs.contains(row.id) {
       try RecipeServeWith.find(row.id).delete().execute(db)
     }
     try touchRecipe(recipeID, in: db, now: now)
@@ -617,10 +618,13 @@ public enum RecipeServeWithRepository {
     now: Date
   ) throws {
     guard let existing = try RecipeServeWith.find(id).fetchOne(db) else { return }
+    let editedAt = existing.provenance == .model && (existing.title != title || existing.note != note)
+      ? now : existing.editedAt
     try RecipeServeWith.find(id).update {
       $0.title = #bind(title)
       $0.note = #bind(note)
       $0.dateModified = #bind(now)
+      $0.editedAt = #bind(editedAt)
     }
     .execute(db)
     try touchRecipe(existing.recipeID, in: db, now: now)

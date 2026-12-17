@@ -1,8 +1,30 @@
 import Foundation
+import GRDB
 import Testing
 import YesChefCore
 
 struct CookbookFoundationTests {
+  @Test func serveWithEditMigrationPreservesExistingRows() throws {
+    let database = try DatabaseQueue()
+    let migrator = YesChefSchema.migrator()
+    try migrator.migrate(database, upTo: "Create calendar prep steps and planning handoff ranges")
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let recipeID = UUID(), rowID = UUID()
+    try database.write { db in
+      try Recipe.insert { Recipe(id: recipeID, title: "Soup", dateCreated: now, dateModified: now) }.execute(db)
+      try db.execute(sql: """
+        INSERT INTO recipeServeWith (id, recipeID, title, note, sortOrder, provenance, dateCreated, dateModified)
+        SELECT ?, id, 'Bread', 'Warm', 5, 'model', '2026-01-01 00:00:00.000', '2026-01-01 00:00:00.000' FROM recipes
+        """, arguments: [rowID.uuidString.lowercased()])
+    }
+    try migrator.migrate(database)
+    try database.read { db in
+      let row = try #require(try RecipeServeWith.find(rowID).fetchOne(db))
+      #expect(row.recipeID == recipeID && row.title == "Bread" && row.note == "Warm")
+      #expect(row.sortOrder == 5 && row.provenance == .model && row.editedAt == nil)
+    }
+  }
+
   @Test func migrationIdentifiersMatchShippedOrder() {
     #expect(YesChefSchema.migrator().migrations == [
       "Create MVP recipe library schema",
@@ -70,6 +92,7 @@ struct CookbookFoundationTests {
       "Add ingredient name fixes",
       "Create guests",
       "Create calendar prep steps and planning handoff ranges",
+      "Add Serve With edit timestamp",
     ])
   }
 
