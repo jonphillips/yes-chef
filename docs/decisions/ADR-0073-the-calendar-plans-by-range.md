@@ -7,7 +7,9 @@
 
 Status: **Accepted** — 2026-12-16, on the merge of its plan PR. D2–D5 built in [#579](https://github.com/jonphillips/yes-chef/pull/579). Briefs:
 [`calendar-reorder-and-range-groceries`](../efforts/archive/calendar-reorder-and-range-groceries.md) (D2–D5, before Christmas)
-and [`planning-handoff-and-calendar-prep`](../efforts/planning-handoff-and-calendar-prep.md) (D6–D8, after).
+and [`planning-handoff-and-calendar-prep`](../efforts/planning-handoff-and-calendar-prep.md) (D6–D8, now: Amendment 1-A2).
+[Amendment 1](#amendment-1--one-list-per-meal-plan-now-and-the-detail-d6d8-left-open-2026-12-17) (2026-12-17) also
+fixes D2's drag ([`calendar-drag-one-list`](../efforts/calendar-drag-one-list.md)).
 Origin: Jon, 2026-12-16, planning Christmas week on the calendar: the boys are home for a long stretch, arriving and
 leaving on different days. He wanted to reorder a day's dishes, shop for several calendar days at once, prep for a
 range of days, and have Christmas Eve and Day as a menu while keeping everything on the calendar. A ChatGPT
@@ -163,7 +165,7 @@ same `completedAt`. It uses ADR-0067's view, sectioning and done rule. This is A
 ### D9 — Order
 
 1. **Before Christmas, one dispatch, no schema:** D2, D3, D4, D5.
-2. **After:** D6–D8, with D7's Production deploy. Its brief is written in a later plan PR, against how the first
+2. **After:** D6–D8, with D7's Production deploy. *(Revised by Amendment 1-A2: dispatched now, after A1's fix.)* Its brief is written in a later plan PR, against how the first
    dispatch reads on device.
 
 ## Rejected
@@ -187,4 +189,61 @@ same `completedAt`. It uses ADR-0067's view, sectioning and done rule. This is A
   usually cleared, so this rarely shows.
 - `stage_recipe` can be called from a recipe hand-off chat too, where `YC-NEW-RECIPE:` also works. Both reach the same
   review.
-- The calendar day's two hand-off buttons stay until D6 ships.
+- The calendar day's two hand-off buttons stay until D6 ships (Amendment 1).
+
+## Amendment 1 — One list per meal, plan now, and the detail D6–D8 left open (2026-12-17)
+
+Accepted on the merge of its plan PR. Origin: Jon, 2026-12-17, after using #579 on device. Dragging a calendar dish
+"works okay", but every row doubles in height once the drag starts. And he would rather dogfood the planning hand-off
+during Christmas week than after it.
+
+### A1 — A calendar meal reorders as one list *(refines D2)*
+
+D2's view gave every loose row its own one-row reorderable group, all sharing the meal's collection ID, so that menu
+rows wouldn't drag. The reorder container opens a gap per group, which matches the doubling. Each meal is now one
+reorderable list of its loose dishes, with the meal's menu dishes listed **after** it, not interleaved. Divider lines
+move inside the rows, here and on the menu's Dishes list, so each dragged item is just its row. This replaces D2's "their
+position among loose rows stays whatever `areMealPlanRowsInIncreasingOrder` gives" for the day agenda only. The
+comparator doesn't change: it interleaves two unrelated `sortOrder` sequences, so the old position meant little.
+
+### A2 — D6–D8 ship now *(revises D9)*
+
+D9 put D6–D8 after Christmas, to be detailed against how D2–D5 read on device. Jon would rather find the rough edges
+while he's actually planning a long visit, and rev quickly. The brief is detailed now and dispatched after A1's fix.
+
+### A3 — A planning return over MCP is `stage_handoff_return` *(revises D6's last bullet)*
+
+D6 had each `stage_*` tool carry its own format over MCP. That means new calendar staging tools and a second parser and
+review for each deliverable. Instead, a planning chat finalizes over MCP the way a recipe hand-off does: the same
+labeled text, through `stage_handoff_return`. New recipes still go through `stage_recipe` (D5). There is one parser
+and one review for paste and MCP alike. The prompt carries every format, which the paste path needed anyway. If text
+returns misparse in use, dedicated tools are the fallback.
+
+### A4 — Calendar steps are edited in the Prep view, and their scope is fixed *(refines D7, revises ADR-0034 Amd 1-A2)*
+
+- **Where they're edited.** ADR-0034 Amd 1-A2 shared Menu's `MenuPrepPlanSection` onto the day. Its separation from
+  `PrepPlanStepRecord` and `MenuItemRowData` was never sized. D8's date view is where the work is seen and checked, so
+  calendar steps are added, edited, deleted and reordered there, using Today's row and step editor. A menu's steps in
+  that view stay check-only, with a link to their menu.
+- **`workDate` is nil only for a step with a dish.** An undated step with no dish would belong to no day and no range.
+- **Replace scope.** A range's prep return replaces the steps serving the range's loose dishes, plus the steps with no
+  dish whose `workDate` is in the range. Survivors are content-matched, as Menu's replace does, so a two-device
+  conflict behaves as Menu's does today.
+- **Deleting a loose dish deletes its steps,** so no step is left serving nothing ([[no-dead-data]]). Moving a dish
+  leaves its steps on their work days.
+
+### A5 — Range learnings use an existing source
+
+`Learning` is synced and keyed by `AIHandoffSourceType`, so a new `.calendarRange` value written there would reach
+CloudKit in a shape older builds can't decode. A range's learnings attach to its first loose item (`.mealPlan`, which is
+what a day hand-off anchors on today), or else to its first placed menu (`.menu`). A range with no dishes doesn't offer
+`YC-LEARNINGS:`. `.calendarRange` lives only on the local `aiHandoffs` row.
+
+### A6 — `YC-DISHES:` can name a library recipe; Ask keeps its note
+
+- A dish block may start `Recipe: <exact title>`. It resolves case-insensitively against unarchived recipes. A title
+  that doesn't match becomes a note, with a visible warning. Planning a week means scheduling recipes Jon already has,
+  not only notes.
+- ADR-0034 Amd 1-A3 had the calendar's **Ask** make-ahead verb write steps, too. It keeps writing its note for now,
+  because converting its relative timings is a separate piece of work. Only the hand-off path moves.
+
