@@ -357,7 +357,7 @@ struct YesChefMCPTests {
       tools.compactMap(\.objectValue).first { $0["name"]?.stringValue == name } ?? [:]
     }
     let recipe = tool("stage_recipe")["description"]?.stringValue ?? ""
-    #expect(recipe.contains("Only for a conversation with no `YC-HANDOFF:` line"))
+    #expect(recipe.contains("any new standalone recipe"))
     #expect(recipe.contains("`stage_handoff_return`"))
     #expect(recipe.contains("`stage_recipe_return`"))
     let recipeReturn = tool("stage_recipe_return")["description"]?.stringValue ?? ""

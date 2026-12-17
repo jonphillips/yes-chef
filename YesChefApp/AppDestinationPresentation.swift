@@ -119,14 +119,21 @@ private struct GroceryDestinationsModifier: ViewModifier {
       }
       .sheet(item: gatedBinding($groceryModel.destination.selectIngredients, enabled: isPresentationEnabled), id: \.id) { presentation in
         NavigationStack {
-          GroceryIngredientSelectionView(
-            model: groceryModel,
-            context: presentation.context,
-            choices: presentation.choices,
-            mealRows: mealCalendarModel.itemRows,
-            pantryStaples: groceryModel.pantryStapleNames,
-            tripPlanning: presentation.tripPlanning
-          )
+          if case .calendarRange = presentation.context.source, let range = groceryModel.calendarRange {
+            let current = range.presentation
+            GroceryIngredientSelectionView(
+              model: groceryModel, context: current.context, choices: current.choices,
+              mealRows: current.calendarRows, pantryStaples: groceryModel.pantryStapleNames,
+              calendarRows: current.calendarRows, neededBy: current.neededBy, coverage: current.coverage, range: range
+            )
+            .id(current.context)
+          } else {
+            GroceryIngredientSelectionView(
+              model: groceryModel, context: presentation.context, choices: presentation.choices,
+              mealRows: mealCalendarModel.itemRows, pantryStaples: groceryModel.pantryStapleNames,
+              tripPlanning: presentation.tripPlanning
+            )
+          }
         }
       }
       .sheet(isPresented: gatedBinding($groceryModel.destination.help, enabled: isPresentationEnabled)) {

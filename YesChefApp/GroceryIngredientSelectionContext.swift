@@ -5,6 +5,9 @@ struct GroceryIngredientSelectionPresentation: Identifiable, Sendable {
   let context: GroceryIngredientSelectionContext
   let choices: [GroceryIngredientChoice]
   var tripPlanning: GroceryMenuTripPlanning? = nil
+  var calendarRows: [MealPlanItemRowData] = []
+  var neededBy: [Recipe.ID: Int] = [:]
+  var coverage: [MealPlanItemRowID: [String]] = [:]
 
   var id: GroceryIngredientSelectionContext { context }
 }
@@ -19,7 +22,7 @@ struct GroceryMenuTripPlanning: Sendable {
 struct GroceryIngredientSelectionContext: Hashable, Sendable {
   enum Source: Hashable, Sendable {
     case recipe(Recipe.ID, ScaleContext)
-    case mealPlanRows([MealPlanItem.ID])
+    case calendarRange(from: Date, to: Date)
     case menu(CoreMenu.ID)
     case menuDay(CoreMenu.ID, dayOffset: Int)
   }

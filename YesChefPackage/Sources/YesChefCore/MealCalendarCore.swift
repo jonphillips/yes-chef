@@ -515,6 +515,57 @@ public enum MealCalendarRepository {
     try MealPlanItem.upsert { item }.execute(db)
   }
 
+  public static func reorderItems(
+    itemIDs: [MealPlanItem.ID],
+    destinationDay: Date,
+    destinationSlot: MealPlanItemSlot,
+    before: MealPlanItem.ID?,
+    in db: Database,
+    now: Date
+  ) throws {
+    guard !itemIDs.isEmpty else { return }
+    let calendar = Calendar.current
+    let start = calendar.startOfDay(for: destinationDay)
+    let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
+    let allItems = try MealPlanItem
+      .where { $0.scheduledDate.gte(start) && $0.scheduledDate.lt(end) }
+      .fetchAll(db)
+    let recipeIDs = Set(allItems.compactMap(\.recipeID))
+    let recipes = Dictionary(uniqueKeysWithValues: try Recipe.where { $0.id.in(recipeIDs) }
+      .fetchAll(db).map { ($0.id, $0) })
+    let byID = Dictionary(uniqueKeysWithValues: allItems.map { ($0.id, $0) })
+    let moved = try itemIDs.map { id in
+      guard let item = byID[id] else { throw MealCalendarRepositoryError.itemNotFound(id) }
+      return item
+    }
+    let movedIDs = Set(itemIDs)
+    guard movedIDs.count == itemIDs.count else { throw MealCalendarRepositoryError.invalidReorderDestination }
+    if let before {
+      guard let target = byID[before], target.mealSlot == destinationSlot, !movedIDs.contains(before)
+      else { throw MealCalendarRepositoryError.invalidReorderDestination }
+    }
+    let slots = Set(moved.map(\.mealSlot)).union([destinationSlot])
+    for slot in slots {
+      var items = allItems.filter { $0.mealSlot == slot && !movedIDs.contains($0.id) }
+        .sorted { lhs, rhs in
+          let left = MealPlanItemRowData(item: lhs, recipe: lhs.recipeID.flatMap { recipes[$0] })
+          let right = MealPlanItemRowData(item: rhs, recipe: rhs.recipeID.flatMap { recipes[$0] })
+          return areMealPlanRowsInIncreasingOrder(left, right)
+        }
+      if slot == destinationSlot {
+        let index = before.flatMap { id in items.firstIndex { $0.id == id } } ?? items.count
+        items.insert(contentsOf: moved, at: index)
+      }
+      for (order, item) in items.enumerated() where item.mealSlot != slot || item.sortOrder != order {
+        var updated = item
+        updated.mealSlot = slot
+        updated.sortOrder = order
+        updated.dateModified = now
+        try MealPlanItem.upsert { updated }.execute(db)
+      }
+    }
+  }
+
   public static func deleteItem(
     itemID: MealPlanItem.ID,
     in db: Database
@@ -539,6 +590,7 @@ public enum MealCalendarRepository {
 }
 
 public enum MealCalendarRepositoryError: Error, Equatable, Sendable {
+  case invalidReorderDestination
   case emptyMakeAheadStrategy
   case emptyTitle
   case itemNotFound(MealPlanItem.ID)

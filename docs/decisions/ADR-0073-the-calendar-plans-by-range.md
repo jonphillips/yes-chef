@@ -5,8 +5,8 @@
 > a selection you make, never a stored thing. Menus go back to being occasions worth reusing next year. Whether a dish
 > is on a grocery list is read from the grocery rows that already name it.
 
-Status: **Proposed** — 2026-12-16, accepted on the merge of its plan PR. Briefs:
-[`calendar-reorder-and-range-groceries`](../efforts/calendar-reorder-and-range-groceries.md) (D2–D5, before Christmas)
+Status: **Accepted** — 2026-12-16, on the merge of its plan PR. D2–D5 built in [#579](https://github.com/jonphillips/yes-chef/pull/579). Briefs:
+[`calendar-reorder-and-range-groceries`](../efforts/archive/calendar-reorder-and-range-groceries.md) (D2–D5, before Christmas)
 and [`planning-handoff-and-calendar-prep`](../efforts/planning-handoff-and-calendar-prep.md) (D6–D8, after).
 Origin: Jon, 2026-12-16, planning Christmas week on the calendar: the boys are home for a long stretch, arriving and
 leaving on different days. He wanted to reorder a day's dishes, shop for several calendar days at once, prep for a

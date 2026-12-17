@@ -7,7 +7,7 @@ synced table keyed by work day, and a calendar **Prep** view shows today's work 
 together. One new synced table, which needs a Production deploy.
 
 Implements: [ADR-0073](../decisions/ADR-0073-the-calendar-plans-by-range.md) D6–D8. **Not dispatchable yet.** A later
-plan PR details this brief against how [`calendar-reorder-and-range-groceries`](calendar-reorder-and-range-groceries.md)
+plan PR details this brief against how [`calendar-reorder-and-range-groceries`](archive/calendar-reorder-and-range-groceries.md)
 reads on device, and sets it **Ready**. **Persistent model change** (D7), authorized by ADR-0073 once the detailing plan
 PR merges.
 

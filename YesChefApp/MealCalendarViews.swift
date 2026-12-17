@@ -370,10 +370,18 @@ struct MealCalendarDayAgendaView: View {
               mealSlot: mealSlot,
               day: model.selectedDate,
               rows: model.rows(on: model.selectedDate, mealSlot: mealSlot),
+              isReorderable: true,
               onMenuSelected: onMenuSelected,
               onRecipeSelected: onRecipeSelected
             )
           }
+        }
+        .reorderContainer(for: MealPlanItemRowData.self, in: MealPlanItemSlot.self) { difference in
+          let before: MealPlanItemRowID? = switch difference.destination.position {
+          case let .before(id): id
+          case .end: nil
+          }
+          model.reorderItems(difference.sources, slot: difference.destination.collectionID, before: before)
         }
       }
     }
@@ -972,6 +980,7 @@ private struct MealPlanSlotSection: View {
   let mealSlot: MealPlanItemSlot
   var day: Date
   let rows: [MealPlanItemRowData]
+  var isReorderable = false
   var onMenuSelected: ((CoreMenu.ID) -> Void)?
   var onRecipeSelected: ((RecipeDetailPresentation) -> Void)?
 
@@ -992,20 +1001,16 @@ private struct MealPlanSlotSection: View {
 
       VStack(spacing: 0) {
         ForEach(rows) { row in
-          MealPlanItemRowView(
-            row: row,
-            editAction: row.isFromMenu ? nil : {
-              model.editButtonTapped(itemID: row.item.id)
-            },
-            deleteAction: row.isFromMenu ? nil : {
-              model.deleteButtonTapped(itemID: row.item.id)
-            },
-            sourceAction: sourceAction(for: row),
-            primaryAction: recipeAction(for: row)
-          )
+          if isReorderable && !row.isFromMenu {
+            ForEach([row]) { draggable in
+              rowContent(draggable)
+            }
+            .reorderable(collectionID: mealSlot)
+          } else {
+            rowContent(row)
+          }
           if row.id != rows.last?.id {
-            Divider()
-              .padding(.leading, 72)
+            Divider().padding(.leading, 72)
           }
         }
       }
@@ -1016,6 +1021,17 @@ private struct MealPlanSlotSection: View {
           .stroke(.quaternary)
       }
     }
+  }
+
+  private func rowContent(_ row: MealPlanItemRowData) -> some View {
+    MealPlanItemRowView(
+      row: row,
+      isOnGroceryList: model.isOnGroceryList(row),
+      editAction: row.isFromMenu ? nil : { model.editButtonTapped(itemID: row.item.id) },
+      deleteAction: row.isFromMenu ? nil : { model.deleteButtonTapped(itemID: row.item.id) },
+      sourceAction: sourceAction(for: row),
+      primaryAction: recipeAction(for: row)
+    )
   }
 
   private func recipeAction(for row: MealPlanItemRowData) -> (() -> Void)? {

@@ -47,6 +47,7 @@ final class GroceryLibraryModel {
   @Fetch(MenuListRequest(), animation: .default) var menuRows: [MenuRowData] = []
 
   var destination: Destination?
+  var calendarRange: GroceryCalendarRangeModel?
   var selectedListID: CoreGroceryList.ID? {
     didSet {
       if oldValue != selectedListID { doneSelectingButtonTapped() }
@@ -337,29 +338,33 @@ final class GroceryLibraryModel {
     }
   }
 
-  func addSelectedMealRowsButtonTapped(_ rows: [MealPlanItemRowData]) {
-    Task { await selectMealRowsButtonTapped(rows) }
+  @discardableResult
+  func selectCalendarRangeButtonTapped(from: Date, to: Date) -> Task<Void, Never> {
+    Task {
+      do {
+        let presentation = try await calendarRangePresentation(from: from, to: to)
+        calendarRange = GroceryCalendarRangeModel(groceries: self, from: from, to: to, presentation: presentation)
+        destination = .selectIngredients(presentation)
+      } catch {
+        errorMessage = String(describing: error)
+        isShowingError = true
+      }
+    }
   }
 
-  func selectMealRowsButtonTapped(_ rows: [MealPlanItemRowData]) async {
-    let recipeRows = rows.filter { $0.item.kind == .recipe && $0.item.recipeID != nil }
-    guard !recipeRows.isEmpty else { return }
-    let date = recipeRows.first?.item.scheduledDate
-    do {
-      let presentation = try await database.read { db in
-        GroceryIngredientSelectionPresentation(
-          context: GroceryIngredientSelectionContext(
-            source: .mealPlanRows(recipeRows.map(\.item.id)),
-            title: date?.formatted(.dateTime.month(.abbreviated).day()) ?? "Meal Plan",
-            subtitle: "Meal Calendar"
-          ),
-          choices: try GroceryIngredientChoiceRequest(recipeIDs: Set(recipeRows.compactMap(\.item.recipeID))).fetch(db)
-        )
-      }
-      destination = .selectIngredients(presentation)
-    } catch {
-      errorMessage = String(describing: error)
-      isShowingError = true
+  func calendarRangePresentation(from: Date, to: Date) async throws -> GroceryIngredientSelectionPresentation {
+    try await database.read { db in
+      let rows = try GroceryCalendarRange.rows(from: from, to: to, in: db)
+      let choices = try GroceryIngredientChoiceRequest(recipeIDs: Set(rows.compactMap(\.item.recipeID))).fetch(db)
+      let title = GroceryCalendarRange.title(from: from, to: to)
+      return GroceryIngredientSelectionPresentation(
+        context: .init(source: .calendarRange(from: from, to: to), title: title, subtitle: "Meal Calendar"),
+        choices: choices,
+        calendarRows: rows,
+        neededBy: GroceryCalendarRange.neededByDayOffsets(from: from, rows: rows, prepSteps: try PrepPlanStepRecord.fetchAll(db)),
+        coverage: GroceryCoverage.listTitles(for: rows, sources: try GroceryItemSource.fetchAll(db),
+          lists: try GroceryList.fetchAll(db), items: try GroceryItem.fetchAll(db))
+      )
     }
   }
 
@@ -506,7 +511,8 @@ final class GroceryLibraryModel {
     mealRows: [MealPlanItemRowData],
     choices: [GroceryIngredientChoice],
     tripByLineID: [IngredientLine.ID: GroceryTrip]? = nil,
-    switches: [String: GroceryTrip] = [:]
+    switches: [String: GroceryTrip] = [:],
+    calendarSelections: [MealPlanItemRowID: Set<IngredientLine.ID>]? = nil
   ) -> Bool {
     guard !selectedIngredientLineIDs.isEmpty else {
       errorMessage = "Select at least one ingredient."
@@ -534,7 +540,7 @@ final class GroceryLibraryModel {
             )
             advanceListID = listID
             try addSelectedIngredients(
-              context: context, selectedIDs: advanceIDs, mealRows: mealRows,
+              context: context, selectedIDs: advanceIDs, mealRows: mealRows, calendarSelections: calendarSelections,
               groceryListID: listID, in: db
             )
           }
@@ -544,7 +550,7 @@ final class GroceryLibraryModel {
             )
             freshListID = listID
             try addSelectedIngredients(
-              context: context, selectedIDs: freshIDs, mealRows: mealRows,
+              context: context, selectedIDs: freshIDs, mealRows: mealRows, calendarSelections: calendarSelections,
               groceryListID: listID, in: db
             )
           }
@@ -559,7 +565,7 @@ final class GroceryLibraryModel {
           uuid: { uuid() }
         )
         try addSelectedIngredients(
-          context: context, selectedIDs: selectedIngredientLineIDs, mealRows: mealRows,
+          context: context, selectedIDs: selectedIngredientLineIDs, mealRows: mealRows, calendarSelections: calendarSelections,
           groceryListID: listID, in: db
         )
         return (listID, selectedIngredientLineIDs.count, 0)
@@ -609,6 +615,7 @@ private extension GroceryLibraryModel {
     context: GroceryIngredientSelectionContext,
     selectedIDs: Set<IngredientLine.ID>,
     mealRows: [MealPlanItemRowData],
+    calendarSelections: [MealPlanItemRowID: Set<IngredientLine.ID>]?,
     groceryListID: CoreGroceryList.ID,
     in db: Database
   ) throws {
@@ -625,9 +632,13 @@ private extension GroceryLibraryModel {
         try GroceryRepository.addMenuItem(itemID: itemID, groceryListID: groceryListID, in: db, now: now,
           uuid: { uuid() }, includedIngredientLineIDs: selectedIDs)
       }
-    case let .mealPlanRows(itemIDs):
-      try GroceryRepository.addMealPlanRows(mealRows.filter { itemIDs.contains($0.item.id) },
-        groceryListID: groceryListID, in: db, now: now, uuid: { uuid() }, includedIngredientLineIDs: selectedIDs)
+    case .calendarRange:
+      for row in mealRows {
+        let lines = selectedIDs.intersection(calendarSelections?[row.id] ?? selectedIDs)
+        guard !lines.isEmpty else { continue }
+        try GroceryRepository.addMealPlanRows([row],
+          groceryListID: groceryListID, in: db, now: now, uuid: { uuid() }, includedIngredientLineIDs: lines)
+      }
     case let .menu(menuID):
       try GroceryRepository.addMenu(menuID: menuID, groceryListID: groceryListID, in: db, now: now,
         uuid: { uuid() }, includedIngredientLineIDs: selectedIDs)

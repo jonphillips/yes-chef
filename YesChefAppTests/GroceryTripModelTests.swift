@@ -38,7 +38,7 @@ struct GroceryTripModelTests {
       }
       let rows = try await database.read { db in try MealCalendarRequest().fetch(db) }
       let model = GroceryLibraryModel()
-      await model.selectMealRowsButtonTapped(rows)
+      await model.selectCalendarRangeButtonTapped(from: rows[0].item.scheduledDate, to: rows[0].item.scheduledDate).value
       if case .selectIngredients = model.destination {
         #expect(true)
       } else {
@@ -216,6 +216,40 @@ struct GroceryTripModelTests {
       #expect(items.first?.groceryListID == selectedListID)
       #expect(try database.read { db in try GroceryTripAssignment.fetchAll(db).isEmpty })
     }
+  }
+
+  @Test
+  func calendarRangeFreshDayPutsEarlierDishesOnAdvance() {
+    let calendar = Calendar.current
+    let from = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22))!
+    let to = calendar.date(byAdding: .day, value: 2, to: from)!
+    let earlyRecipeID = SampleUUIDSequence.uuid(90_780)
+    let lateRecipeID = SampleUUIDSequence.uuid(90_781)
+    let earlySectionID = SampleUUIDSequence.uuid(90_782)
+    let lateSectionID = SampleUUIDSequence.uuid(90_783)
+    let earlyLineID = SampleUUIDSequence.uuid(90_784)
+    let lateLineID = SampleUUIDSequence.uuid(90_785)
+    let early = Recipe(id: earlyRecipeID, title: "Dec 22 soup", dateCreated: from, dateModified: from)
+    let late = Recipe(id: lateRecipeID, title: "Dec 24 roast", dateCreated: from, dateModified: from)
+    let choices = [
+      GroceryIngredientChoice(recipe: early, section: IngredientSection(id: earlySectionID, recipeID: earlyRecipeID, sortOrder: 0),
+        line: IngredientLine(id: earlyLineID, recipeID: earlyRecipeID, sectionID: earlySectionID,
+          originalText: "1 cup cream", item: "cream", sortOrder: 0)),
+      GroceryIngredientChoice(recipe: late, section: IngredientSection(id: lateSectionID, recipeID: lateRecipeID, sortOrder: 0),
+        line: IngredientLine(id: lateLineID, recipeID: lateRecipeID, sectionID: lateSectionID,
+          originalText: "1 onion", item: "onion", sortOrder: 0)),
+    ]
+    let model = GroceryIngredientSelectionModel(
+      choices: choices, fixes: .empty, planning: nil,
+      calendarFrom: from, calendarTo: to, calendarNeededBy: [earlyRecipeID: 0, lateRecipeID: 2]
+    )
+    model.loadTrips(["cream": .fresh, "onion": .fresh])
+
+    #expect(model.supportsFreshDay)
+    #expect(model.freshDayOptions == [0, 1, 2])
+    model.freshDayOffset = 1  // Wed Dec 23
+    #expect(model.trip(for: earlyLineID) == .advance)
+    #expect(model.trip(for: lateLineID) == .fresh)
   }
 
   @Test
@@ -420,6 +454,106 @@ struct GroceryTripModelTests {
       model.selectedListID = destinationListID
       #expect(!model.isSelectingItems)
       #expect(model.selectedItemIDs.isEmpty)
+    }
+  }
+}
+
+extension GroceryTripModelTests {
+  @Test
+  func calendarRangeClampsAndReloadsDates() async throws {
+    let calendar = Calendar.current
+    func day(_ month: Int, _ day: Int) -> Date {
+      calendar.date(from: DateComponents(year: 2026, month: month, day: day))!
+    }
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+    } operation: {
+      let groceries = GroceryLibraryModel()
+      await groceries.selectCalendarRangeButtonTapped(from: day(12, 19), to: day(12, 19)).value
+      let range = try #require(groceries.calendarRange)
+      await range.toChanged(calendar.date(from: DateComponents(year: 2027, month: 2, day: 1))!).value
+      #expect(range.to == calendar.date(byAdding: .day, value: 30, to: day(12, 19)))
+      #expect(range.presentation.context.source == .calendarRange(from: range.from, to: range.to))
+      let next = calendar.date(byAdding: .day, value: 40, to: day(12, 19))!
+      await range.fromChanged(next).value
+      #expect(range.to == next)
+      #expect(range.presentation.context.source == .calendarRange(from: next, to: next))
+    }
+  }
+
+  @Test
+  func rangeAddsLooseAndPlacedDishesWithoutRepeatingCoveredRecipe() async throws {
+    let calendar = Calendar.current
+    let day: @Sendable (Int) -> Date = { day in
+      calendar.date(from: DateComponents(year: 2026, month: 12, day: day))!
+    }
+    let recipe = SampleUUIDSequence.uuid(94_000)
+    let menuRecipe = SampleUUIDSequence.uuid(94_001)
+    let line = SampleUUIDSequence.uuid(94_002)
+    let menuLine = SampleUUIDSequence.uuid(94_003)
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = day(19)
+      $0.uuid = .incrementing
+      $0.continuousClock = ContinuousClock()
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      let covered = try await database.write { db -> MealPlanItem.ID in
+        var ids = SampleUUIDSequence(start: 94_100)
+        for (recipeID, sectionID, lineID, title) in [
+          (recipe, ids.next(), line, "Soup"), (menuRecipe, ids.next(), menuLine, "Roast"),
+        ] {
+          try Recipe.insert { Recipe(id: recipeID, title: title, dateCreated: day(19), dateModified: day(19)) }.execute(db)
+          try IngredientSection.insert { IngredientSection(id: sectionID, recipeID: recipeID, sortOrder: 0) }.execute(db)
+          try IngredientLine.insert {
+            IngredientLine(id: lineID, recipeID: recipeID, sectionID: sectionID,
+              originalText: title, item: title, sortOrder: 0)
+          }.execute(db)
+        }
+        let first = try MealCalendarRepository.addRecipeItem(recipeID: recipe, on: day(22), mealSlot: .dinner,
+          notes: nil, in: db, now: day(19), uuid: { ids.next() })
+        _ = try MealCalendarRepository.addRecipeItem(recipeID: recipe, on: day(23), mealSlot: .dinner,
+          notes: nil, in: db, now: day(19), uuid: { ids.next() })
+        let menu = try MenuRepository.addMenu(title: "Christmas", notes: nil, dayCount: 2,
+          in: db, now: day(19), uuid: { ids.next() })
+        _ = try MenuRepository.addRecipeItem(menuID: menu, recipeID: menuRecipe, dayOffset: 0,
+          mealSlot: .dinner, notes: nil, in: db, now: day(19), uuid: { ids.next() })
+        _ = try MenuRepository.placeMenu(menuID: menu, startDate: day(24), in: db, now: day(19), uuid: { ids.next() })
+        let list = try GroceryRepository.addList(title: "Existing", in: db, now: day(19), uuid: { ids.next() })
+        let row = try #require(try MealCalendarRequest().fetch(db).first { $0.item.id == first })
+        try GroceryRepository.addMealPlanRows([row], groceryListID: list, in: db, now: day(19), uuid: { ids.next() })
+        return first
+      }
+      let model = GroceryLibraryModel()
+      let presentation = try await model.calendarRangePresentation(from: day(22), to: day(24))
+      let coveredRow = try #require(presentation.calendarRows.first { $0.item.id == covered })
+      #expect(!(presentation.coverage[coveredRow.id] ?? []).isEmpty)
+      let selected = GroceryCalendarSelection.initialLines(
+        choices: presentation.choices, rows: presentation.calendarRows, coverage: presentation.coverage,
+        pantryStaples: [], fixes: model.ingredientFixes
+      )
+      let selections = GroceryCalendarSelection.linesByRow(
+        rows: presentation.calendarRows, choices: presentation.choices, coverage: presentation.coverage,
+        selected: selected, coveredSelections: [:]
+      )
+      #expect(selections[coveredRow.id]?.isEmpty == true)
+      let uncovered = try #require(presentation.calendarRows.first {
+        $0.item.recipeID == recipe && $0.id != coveredRow.id
+      })
+      #expect(selections[uncovered.id] == [line])
+      var context = presentation.context
+      context.tripListTitle = "Christmas"
+      #expect(model.confirmIngredientSelectionButtonTapped(
+        context: context, selectedIngredientLineIDs: [line, menuLine], mealRows: presentation.calendarRows,
+        choices: presentation.choices, tripByLineID: [line: .advance, menuLine: .fresh], calendarSelections: selections
+      ))
+      let sources = try await database.read { db in try GroceryItemSource.fetchAll(db) }
+      #expect(sources.filter { $0.mealPlanItemID == covered }.count == 1)
+      #expect(sources.contains { $0.origin == .menuPlacement })
+      #expect(sources.contains { $0.origin == .calendarItem && $0.mealPlanItemID != covered })
+      let lists = try await database.read { db in try GroceryList.fetchAll(db) }
+      #expect(lists.contains { $0.title == "Christmas — Advance" })
+      #expect(lists.contains { $0.title == "Christmas — Fresh" })
     }
   }
 }

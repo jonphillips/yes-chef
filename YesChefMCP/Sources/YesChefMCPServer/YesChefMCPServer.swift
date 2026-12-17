@@ -338,7 +338,7 @@ public enum YesChefMCPServer {
       tools: [
         MCPTool(
           name: "stage_recipe",
-          description: "Stage one schema.org Recipe in Yes Chef for review and saving. Only for a conversation with no `\(AIHandoffToken.prefix)` line; a hand-off conversation finalizes through `stage_handoff_return`. Changes to a recipe already in your library go through `stage_recipe_return`.",
+          description: "Stage one schema.org Recipe in Yes Chef for review and saving. Use for any new standalone recipe, including a hand-off chat whose prompt does not list `YC-NEW-RECIPE:`. A hand-off’s own deliverables finalize through `stage_handoff_return`. Changes to a recipe already in your library go through `stage_recipe_return`.",
           inputSchema: .object([
             "type": .string("object"),
             "properties": .object(["recipe": recipeSchema]),

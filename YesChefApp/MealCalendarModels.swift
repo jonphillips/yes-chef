@@ -31,6 +31,9 @@ final class MealCalendarModel {
   @ObservationIgnored
   @Fetch(MealGuestsRequest(), animation: .default) var guestRows: [MealGuestsRow] = []
 
+  @ObservationIgnored
+  @Fetch(GroceryCoverageRequest(), animation: .default) private var groceryCoverage = GroceryCoverageIndex(sources: [])
+
   private var optimisticItemRowsByID: [MealPlanItem.ID: MealPlanItemRowData] = [:]
   private var optimisticDeletedItemIDs: Set<MealPlanItem.ID> = []
 
@@ -45,7 +48,7 @@ final class MealCalendarModel {
   /// Meal Calendar can push a day into groceries without owning a reference to the grocery model
   /// (the grocery model already reaches the other way, pulling meal rows into its review sheet).
   @ObservationIgnored
-  var onAddDayToGroceries: (@MainActor ([MealPlanItemRowData]) -> Void)?
+  var onAddDayToGroceries: (@MainActor (Date) -> Void)?
   @ObservationIgnored var onRecipeSelected: ((RecipeDetailPresentation) -> Void)?
 
   init(selectedDate: Date = Date(), toastCenter: AppToastCenter? = nil) {
@@ -113,15 +116,14 @@ final class MealCalendarModel {
     rows(on: selectedDate)
   }
 
-  /// True only when the grocery entry point is wired and the selected day has at least one recipe
-  /// row worth shopping — note-only days have nothing to add.
+  /// True when the grocery entry point is wired. The sheet picks a range, so a day with no
+  /// recipes can still start one.
   var canAddSelectedDayToGroceries: Bool {
     onAddDayToGroceries != nil
-      && selectedDayRows.contains { $0.item.kind == .recipe && $0.item.recipeID != nil }
   }
 
   func addSelectedDayToGroceriesButtonTapped() {
-    onAddDayToGroceries?(selectedDayRows)
+    onAddDayToGroceries?(selectedDate)
   }
 
   var itemRows: [MealPlanItemRowData] {
@@ -734,4 +736,31 @@ private func areMealPlanRowsInIncreasingOrderForCalendarModel(
     return titleComparison == .orderedAscending
   }
   return lhs.id.rawValue < rhs.id.rawValue
+}
+
+extension MealCalendarModel {
+  func reorderItems(_ ids: [MealPlanItemRowID], slot: MealPlanItemSlot, before: MealPlanItemRowID?) {
+    let rows = selectedDayRows
+    let moved = ids.compactMap { id in rows.first { $0.id == id && !$0.isFromMenu }?.item.id }
+    guard moved.count == ids.count else { return }
+    let target = before.flatMap { id -> MealPlanItem.ID? in
+      guard let index = rows.firstIndex(where: { $0.id == id }) else { return nil }
+      return rows[index...].first { !$0.isFromMenu && $0.item.mealSlot == slot && !moved.contains($0.item.id) }?.item.id
+    }
+    do {
+      try database.write { db in
+        try MealCalendarRepository.reorderItems(
+          itemIDs: moved, destinationDay: selectedDate, destinationSlot: slot, before: target, in: db, now: now
+        )
+      }
+    } catch {
+      errorMessage = String(describing: error)
+      isShowingError = true
+    }
+  }
+
+  func isOnGroceryList(_ row: MealPlanItemRowData) -> Bool {
+    groceryCoverage.contains(row)
+  }
+
 }
