@@ -232,7 +232,8 @@ to live at `efforts/adr-0034-prep-plan-work-session-timeline.md` when dispatched
 
 ## Amendment 1 — A calendar day gets a real plan (2026-11-05)
 
-Accepted 2026-11-05 by Jon, during the `handoff-menu` device pass. Not scheduled: there's no brief yet, and Jon expects
+Accepted 2026-11-05 by Jon, during the `handoff-menu` device pass. **Revised by [ADR-0073](ADR-0073-the-calendar-plans-by-range.md) D7
+(2026-12-16): steps are keyed by the day the work happens, not the service date, and a range's prep writes them.** Not scheduled: there's no brief yet, and Jon expects
 light use, so this should stay cheap. It settles the deferred "retire or realign" item above in favor of realign.
 
 **The problem.** The calendar's make-ahead verb saves its whole strategy as one `.note` row

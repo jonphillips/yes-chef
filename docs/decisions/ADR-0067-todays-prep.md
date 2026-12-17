@@ -188,6 +188,8 @@ ADR-0034 Amd 3's `timeOfDay` hasn't deployed by then, both go in the same deploy
 
 ## Deferred
 
+*The first two items are taken up by [ADR-0073](ADR-0073-the-calendar-plans-by-range.md) D8 (2026-12-16).*
+
 - **Today across menus.** A sidebar or calendar entry that gathers today's work from every placed menu, grouped by menu.
   Its Core function can be built on D2's. Not until two placed menus actually overlap in use.
 - **Calendar days.** When ADR-0034 Amendment 1's date-keyed calendar plan is built, its rows get `completedAt` and join
