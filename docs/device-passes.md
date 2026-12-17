@@ -41,9 +41,6 @@ Dev, on CloudKit Development.
 
 ## Held
 
-- **planning-handoff-and-calendar-prep schema deploy ([ADR-0073 D7](decisions/ADR-0073-the-calendar-plans-by-range.md#d7--a-calendar-prep-plan-keyed-by-work-day-revises-adr-0034-amendment-1)), held until S1 merges:** Architect imports calendarPrepSteps into Development with cktool → record type appears. Jon deploys it in the CloudKit Console → record type appears in Production. Upload no TestFlight build with this change before the deploy. ([brief](efforts/archive/planning-handoff-and-calendar-prep.md))
-
-- **guests-on-the-calendar schema deploy ([ADR-0072 D6](decisions/ADR-0072-guests-on-the-calendar.md#d6--two-record-types-reach-production-before-the-build-does)), held until S1 merges:** the architect imports the `guests` and `mealGuests` record types to Development with `cktool`, and Jon deploys them to Production in the Console. No TestFlight build with S1 uploads before this. ([brief](efforts/archive/guests-on-the-calendar.md))
 - **Cockpit Find handoff — the two-app round trip ([ADR-0058](decisions/ADR-0058-cockpit-find-referral-transport.md), PRs [#322](https://github.com/jonphillips/yes-chef/pull/322) + [#325](https://github.com/jonphillips/yes-chef/pull/325)), no schema.** This is Cockpit's S-join, so it is owed **after Cockpit S-c2** (verdict drain) lands; until then, Yes
   Chef's half can only be seen in `AppLog.handoff`. On device:
   - Send a multi-recipe email from Cockpit; Create Recipe opens with its provenance.
