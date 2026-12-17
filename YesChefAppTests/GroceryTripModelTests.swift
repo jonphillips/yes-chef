@@ -450,7 +450,7 @@ extension GroceryTripModelTests {
   @Test
   func rangeAddsLooseAndPlacedDishesWithoutRepeatingCoveredRecipe() async throws {
     let calendar = Calendar.current
-    func day(_ day: Int) -> Date {
+    let day: @Sendable (Int) -> Date = { day in
       calendar.date(from: DateComponents(year: 2026, month: 12, day: day))!
     }
     let recipe = SampleUUIDSequence.uuid(94_000)
