@@ -1768,7 +1768,7 @@ extension RecipeRepository {
       try RecipeServeWith.insert {
         RecipeServeWith(
           id: uuid(), recipeID: recipeID, linkedRecipeID: row.linkedRecipeID, title: row.title, note: row.note,
-          sortOrder: row.sortOrder, provenance: row.provenance, dateCreated: now, dateModified: now
+          sortOrder: row.sortOrder, provenance: row.provenance, dateCreated: now, dateModified: now, editedAt: row.editedAt
         )
       }
       .execute(db)

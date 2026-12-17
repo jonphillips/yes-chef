@@ -22,6 +22,68 @@ extension RecipeCoreTests {
     }
 
     @Test
+    func serveWithEditTimestampRoundTripsAndDecodesLegacyBundles() throws {
+      let now = Date(timeIntervalSince1970: 1_800_000_000)
+      let row = RecipeServeWith(id: UUID(), recipeID: UUID(), title: "Bread", note: "Warm", sortOrder: 0,
+        provenance: .model, dateCreated: now, dateModified: now, editedAt: now)
+      let recipe = Recipe(id: row.recipeID, title: "Soup", dateCreated: now, dateModified: now)
+      let bundle = RecipeBundleCoding.RecipeBundle(version: 2, recipe: recipe, serveWith: [row])
+      let encoded = try JSONEncoder().encode(bundle)
+      expectNoDifference(try RecipeBundleCoding.decodePayload(encoded), bundle)
+      var object = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+      var rows = try #require(object["serveWith"] as? [[String: Any]])
+      rows[0].removeValue(forKey: "editedAt")
+      object["serveWith"] = rows
+      let legacy = try RecipeBundleCoding.decodePayload(JSONSerialization.data(withJSONObject: object))
+      var expected = row
+      expected.editedAt = nil
+      expectNoDifference(legacy.serveWith, [expected])
+    }
+
+    @Test
+    func editedServeWithRowsSurviveRegeneration() throws {
+      @Dependency(\.defaultDatabase) var database
+      let now = Date(timeIntervalSince1970: 1_800_000_000)
+      let edited = now.addingTimeInterval(60)
+      let owner = UUID(), target = UUID()
+      let titleID = UUID(), noteID = UUID(), unchangedID = UUID(), handID = UUID(), linkedID = UUID()
+      try database.write { db in
+        for id in [owner, target] {
+          try Recipe.insert { Recipe(id: id, title: "Recipe", dateCreated: now, dateModified: now) }.execute(db)
+        }
+        for (index, id) in [titleID, noteID, unchangedID, handID, linkedID].enumerated() {
+          try RecipeServeWith.insert {
+            RecipeServeWith(id: id, recipeID: owner, title: "Item \(index)", note: "Original", sortOrder: index,
+              provenance: id == handID ? .handAuthored : .model, dateCreated: now, dateModified: now)
+          }.execute(db)
+        }
+        try RecipeServeWithRepository.update(id: titleID, title: "My bread", note: "Original", in: db, now: edited)
+        try RecipeServeWithRepository.update(id: noteID, title: "Item 1", note: "Serve warm", in: db, now: edited)
+        try RecipeServeWithRepository.update(id: unchangedID, title: "Item 2", note: "Original", in: db, now: edited)
+        try RecipeServeWithRepository.update(id: handID, title: "Hand bread", note: nil, in: db, now: edited)
+        try RecipeServeWithRepository.setLink(id: linkedID, linkedRecipeID: target, in: db, now: edited)
+        _ = try RecipeServeWithRepository.reorder(movingIDs: [linkedID], destination: .before(titleID),
+          for: owner, in: db, now: edited)
+        let before = try RecipeServeWithRepository.serveWith(for: owner, in: db)
+        #expect(before.first { $0.id == titleID }?.editedAt == edited)
+        #expect(before.first { $0.id == noteID }?.editedAt == edited)
+        for id in [unchangedID, handID, linkedID] {
+          #expect(before.first { $0.id == id }?.editedAt == nil)
+        }
+        try RecipeServeWithRepository.replaceModelSuggestions(
+          [.init(title: "My bread", note: "New model note")], for: owner, in: db, now: edited, uuid: UUID.init
+        )
+        let after = try RecipeServeWithRepository.serveWith(for: owner, in: db)
+        let expected = before.filter { $0.id != unchangedID }
+        expectNoDifference(after, expected)
+        #expect(after.filter { $0.title == "My bread" }.count == 1)
+        try RecipeServeWithRepository.update(id: titleID, title: "My bread", note: "Original", in: db,
+          now: edited.addingTimeInterval(60))
+        #expect(try RecipeServeWith.find(titleID).fetchOne(db)?.editedAt == edited)
+      }
+    }
+
+    @Test
     func serveWithLinksSurviveEditsAndRegenerationAndResolveOnRead() throws {
       @Dependency(\.defaultDatabase) var database
       let now = Date(timeIntervalSinceReferenceDate: 826_000_000)
@@ -339,7 +401,7 @@ extension RecipeCoreTests {
           [
             RecipeServeWith(
               id: firstID, recipeID: recipeID, title: "Charred lime crema", note: "With lime zest", sortOrder: 0,
-              provenance: .model, dateCreated: createdAt, dateModified: updatedAt
+              provenance: .model, dateCreated: createdAt, dateModified: updatedAt, editedAt: updatedAt
             ),
             RecipeServeWith(
               id: thirdID, recipeID: recipeID, title: "Cabbage slaw", sortOrder: LearningOrdering.rankStride / 2,

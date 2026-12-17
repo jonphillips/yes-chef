@@ -101,7 +101,7 @@ steps are held in [`device-passes.md`](../device-passes.md).
 ## Amendment 1 — An edited suggestion survives regeneration (2026-12-17)
 
 Jon decided on 2026-11-15 that editing a Serve With suggestion protects it, as D4 protects a link. On 2026-12-17 he
-chose how a row records the edit. Effort: [`efforts/serve-with-edits-survive.md`](../efforts/serve-with-edits-survive.md).
+chose how a row records the edit. Built by [serve-with-edits-survive](../efforts/archive/serve-with-edits-survive.md).
 
 - **A1 — One nullable, synced column, `editedAt`.** `RecipeServeWithRepository.update` sets it to `now` when the cook
   changes a `.model` row's title or note. It is never cleared, and a hand-authored row never gets one. Existing rows

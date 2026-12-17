@@ -4,7 +4,7 @@ Status: Ready
 Summary: Editing a suggested Serve With side records the edit in a new nullable `editedAt` column, and regenerating
 Serve With keeps that row instead of deleting it. One new synced column, which needs a Production deploy.
 
-Implements: [ADR-0062 Amendment 1](../decisions/ADR-0062-serve-with-recipe-links.md#amendment-1--an-edited-suggestion-survives-regeneration-2026-12-17).
+Implements: [ADR-0062 Amendment 1](../../decisions/ADR-0062-serve-with-recipe-links.md#amendment-1--an-edited-suggestion-survives-regeneration-2026-12-17).
 Read it, and ADR-0062 D4 (the linked-row rule this extends). Origin: Jon decided on 2026-11-15 that an edit protects the
 row. On 2026-12-17 he chose the column over flipping `provenance`. **Persistent model change**, explained below. One
 slice, one PR.
@@ -56,7 +56,7 @@ The model, hand-off prompts and return contract don't change. Suggestions stay t
 ## Verify
 
 `scripts/check-drift.sh` (it checks `cloudkit-expected-fields.txt`), the generic iOS build, `swift test` for the
-package, and `YesChefTests` ([`verification.md`](../verification.md)).
+package, and `YesChefTests` ([`verification.md`](../../verification.md)).
 
 ## Done when
 

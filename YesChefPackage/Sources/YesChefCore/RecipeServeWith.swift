@@ -12,6 +12,7 @@ public struct RecipeServeWith: Codable, Identifiable, Equatable, Sendable {
   public var provenance: ServeWithProvenance
   public var dateCreated: Date
   public var dateModified: Date
+  public var editedAt: Date?
 
   public init(
     id: UUID,
@@ -22,7 +23,8 @@ public struct RecipeServeWith: Codable, Identifiable, Equatable, Sendable {
     sortOrder: Int,
     provenance: ServeWithProvenance,
     dateCreated: Date,
-    dateModified: Date
+    dateModified: Date,
+    editedAt: Date? = nil
   ) {
     self.id = id
     self.recipeID = recipeID
@@ -33,6 +35,7 @@ public struct RecipeServeWith: Codable, Identifiable, Equatable, Sendable {
     self.provenance = provenance
     self.dateCreated = dateCreated
     self.dateModified = dateModified
+    self.editedAt = editedAt
   }
 
   public var item: ServeWithItem {

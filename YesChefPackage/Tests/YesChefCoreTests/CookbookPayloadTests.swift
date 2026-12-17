@@ -55,7 +55,7 @@ struct CookbookPayloadTests {
     let facet = Facet(id: facetID, name: "Cuisine", sortOrder: 0, dateCreated: now)
     let category = Category(id: categoryID, name: "Thai", facetID: facetID, sortOrder: 0, dateCreated: now)
     let join = RecipeCategory(id: UUID(), recipeID: originalID, categoryID: categoryID)
-    let serve = RecipeServeWith(id: UUID(), recipeID: originalID, linkedRecipeID: targetID, title: "Bread", sortOrder: 0, provenance: .handAuthored, dateCreated: now, dateModified: now)
+    let serve = RecipeServeWith(id: UUID(), recipeID: originalID, linkedRecipeID: targetID, title: "Bread", sortOrder: 0, provenance: .model, dateCreated: now, dateModified: now, editedAt: now)
     let payload = RecipeVariationPayload(ingredientOps: [.substitute(.init(id: duplicateLine.id, originalText: "1 onion"), line: "2 onions")],
       methodStepReplacements: [.init(id: stepID, originalText: "Cook", replacementText: "Fry")],
       methodStepStructuralOps: [.insert(after: .init(id: stepID, originalText: "Cook"), sectionID: instructionID, text: "Serve")])
@@ -91,6 +91,8 @@ struct CookbookPayloadTests {
       let saved = try #require(try Recipe.find(copy.recipeID).fetchOne(db))
       #expect(saved.id != originalID && saved.rating == nil && !saved.favorite)
       #expect(saved.originalSnapshot == recipe.originalSnapshot)
+      let copiedServe = try #require(try RecipeServeWith.where { $0.recipeID.eq(copy.recipeID) }.fetchOne(db))
+      #expect(copiedServe.editedAt == now && copiedServe.provenance == .model)
       #expect(copy.textOnlyServeWith == ["Bread"])
       let copiedLine = try #require(try IngredientLine.where { $0.recipeID.eq(copy.recipeID) }.fetchAll(db).first { $0.sortOrder == 1 })
       #expect(copiedLine.id != lineID && copiedLine.sectionID != sectionID && copiedLine.originalText == line.originalText)
