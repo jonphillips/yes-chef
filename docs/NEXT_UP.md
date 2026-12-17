@@ -1,6 +1,5 @@
-# Next Up — One planning hand-off, a calendar prep plan, and Prep across the calendar
+# Next Up — nothing dispatched
 
-**Slices:** effort `planning-handoff-and-calendar-prep`
-**Briefs:** [docs/efforts/planning-handoff-and-calendar-prep.md](efforts/planning-handoff-and-calendar-prep.md)
-**Done when:** per the brief
+Nothing dispatched.
+
 **Owed:** see [device-passes.md](device-passes.md)

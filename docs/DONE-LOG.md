@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-17 — One planning hand-off, a calendar prep plan, and Prep across the calendar (`effort/planning-handoff-and-calendar-prep`)
+
+- **Result:** Added calendar prep storage and a shared planning hand-off and review for calendar ranges and menus.
+- **Verification:** Ran against 283dda3 (pushed to origin/effort/planning-handoff-and-calendar-prep). Passed: xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefPackage; swift test --package-path YesChefMCP. Failed: none. Package tests passed with 938 tests and 3 known issues. YesChefTests passed with 205 tests. Generic iOS build and drift checks passed.
+- **Owed:** planning-handoff-and-calendar-prep's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-17 — A calendar meal reorders as one list (`effort/calendar-drag-one-list`)
 
 - **Result:** Grouped loose calendar dishes into one reorderable list per meal, followed by menu dishes. Moved dividers inside calendar and menu rows and covered the stable day-agenda partition.

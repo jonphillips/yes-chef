@@ -6,9 +6,9 @@ recipes, dishes, prep steps and learnings. Calendar prep steps get a synced tabl
 **Prep** view shows a day's work from the calendar and from placed menus together, and that's also where calendar
 steps are edited. One new synced table, which needs a Production deploy.
 
-Implements: [ADR-0073](../decisions/ADR-0073-the-calendar-plans-by-range.md) D6–D8, as amended by its Amendment 1
-(A2–A6). Read both first, then [ADR-0061](../decisions/ADR-0061-one-recipe-handoff.md) (the pattern) and
-[ADR-0067](../decisions/ADR-0067-todays-prep.md) (the view being extended). Origin: Jon, 2026-12-17: "I'd rather dogfood it
+Implements: [ADR-0073](../../decisions/ADR-0073-the-calendar-plans-by-range.md) D6–D8, as amended by its Amendment 1
+(A2–A6). Read both first, then [ADR-0061](../../decisions/ADR-0061-one-recipe-handoff.md) (the pattern) and
+[ADR-0067](../../decisions/ADR-0067-todays-prep.md) (the view being extended). Origin: Jon, 2026-12-17: "I'd rather dogfood it
 when I'm in the thick of things; we can rev it quickly." **Persistent model change** (S1): one new synced table,
 `calendarPrepSteps`, authorized by ADR-0073 D7 on this brief's merge, plus two columns on the local-only
 `aiHandoffs` table. Four slices, one PR, built in order. S4 is the menu half. If the PR runs long, mark it ready
@@ -194,7 +194,7 @@ after S3 and say so; S4 becomes the next dispatch.
 ## Verify
 
 `scripts/check-drift.sh` (it checks `cloudkit-expected-fields.txt`), the generic iOS build, `swift test` for the
-package, and `YesChefTests` ([`verification.md`](../verification.md)).
+package, and `YesChefTests` ([`verification.md`](../../verification.md)).
 
 ## Done when
 
