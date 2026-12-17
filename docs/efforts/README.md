@@ -28,6 +28,5 @@ discoverable"):
 | Brief | Implements | Status |
 | --- | --- | --- |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
-| [calendar-drag-one-list.md](calendar-drag-one-list.md) | ADR-0073 Amd 1-A1 | Ready |
 | [planning-handoff-and-calendar-prep.md](planning-handoff-and-calendar-prep.md) | ADR-0073 D6–D8, Amd 1-A2…A6 | Ready |
 

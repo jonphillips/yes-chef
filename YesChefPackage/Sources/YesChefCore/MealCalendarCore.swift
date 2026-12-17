@@ -60,6 +60,10 @@ public struct MealPlanItemRowData: Identifiable, Equatable, Sendable {
     menuPlacement != nil
   }
 
+  public static func partitionForDayAgenda(_ rows: [Self]) -> (loose: [Self], menu: [Self]) {
+    (rows.filter { !$0.isFromMenu }, rows.filter(\.isFromMenu))
+  }
+
   public var displayTitle: String {
     recipe?.title ?? item.title
   }
