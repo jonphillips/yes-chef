@@ -219,6 +219,40 @@ struct GroceryTripModelTests {
   }
 
   @Test
+  func calendarRangeFreshDayPutsEarlierDishesOnAdvance() {
+    let calendar = Calendar.current
+    let from = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22))!
+    let to = calendar.date(byAdding: .day, value: 2, to: from)!
+    let earlyRecipeID = SampleUUIDSequence.uuid(90_780)
+    let lateRecipeID = SampleUUIDSequence.uuid(90_781)
+    let earlySectionID = SampleUUIDSequence.uuid(90_782)
+    let lateSectionID = SampleUUIDSequence.uuid(90_783)
+    let earlyLineID = SampleUUIDSequence.uuid(90_784)
+    let lateLineID = SampleUUIDSequence.uuid(90_785)
+    let early = Recipe(id: earlyRecipeID, title: "Dec 22 soup", dateCreated: from, dateModified: from)
+    let late = Recipe(id: lateRecipeID, title: "Dec 24 roast", dateCreated: from, dateModified: from)
+    let choices = [
+      GroceryIngredientChoice(recipe: early, section: IngredientSection(id: earlySectionID, recipeID: earlyRecipeID, sortOrder: 0),
+        line: IngredientLine(id: earlyLineID, recipeID: earlyRecipeID, sectionID: earlySectionID,
+          originalText: "1 cup cream", item: "cream", sortOrder: 0)),
+      GroceryIngredientChoice(recipe: late, section: IngredientSection(id: lateSectionID, recipeID: lateRecipeID, sortOrder: 0),
+        line: IngredientLine(id: lateLineID, recipeID: lateRecipeID, sectionID: lateSectionID,
+          originalText: "1 onion", item: "onion", sortOrder: 0)),
+    ]
+    let model = GroceryIngredientSelectionModel(
+      choices: choices, fixes: .empty, planning: nil,
+      calendarFrom: from, calendarTo: to, calendarNeededBy: [earlyRecipeID: 0, lateRecipeID: 2]
+    )
+    model.loadTrips(["cream": .fresh, "onion": .fresh])
+
+    #expect(model.supportsFreshDay)
+    #expect(model.freshDayOptions == [0, 1, 2])
+    model.freshDayOffset = 1  // Wed Dec 23
+    #expect(model.trip(for: earlyLineID) == .advance)
+    #expect(model.trip(for: lateLineID) == .fresh)
+  }
+
+  @Test
   func freshDayReplacesLineTripsAndKeepsUnforcedSwitches() {
     let now = Date(timeIntervalSinceReferenceDate: 900_750_000)
     let menuID = SampleUUIDSequence.uuid(90_751)

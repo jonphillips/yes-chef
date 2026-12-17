@@ -531,8 +531,8 @@ public enum MealCalendarRepository {
       .where { $0.scheduledDate.gte(start) && $0.scheduledDate.lt(end) }
       .fetchAll(db)
     let recipeIDs = Set(allItems.compactMap(\.recipeID))
-    let recipes = Dictionary(uniqueKeysWithValues: try Recipe.fetchAll(db)
-      .filter { recipeIDs.contains($0.id) }.map { ($0.id, $0) })
+    let recipes = Dictionary(uniqueKeysWithValues: try Recipe.where { $0.id.in(recipeIDs) }
+      .fetchAll(db).map { ($0.id, $0) })
     let byID = Dictionary(uniqueKeysWithValues: allItems.map { ($0.id, $0) })
     let moved = try itemIDs.map { id in
       guard let item = byID[id] else { throw MealCalendarRepositoryError.itemNotFound(id) }
