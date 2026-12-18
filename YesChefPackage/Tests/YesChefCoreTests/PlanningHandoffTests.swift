@@ -264,6 +264,10 @@ extension AIHandoffTests {
       let suggestion = MenuComplementSuggestion(title: note.title, body: note.notes, ingredients: note.ingredients,
         dayOffset: note.dayOffset, mealSlot: note.mealSlot)
       #expect(suggestion.applyingEditableReviewText(suggestion.rendered()) == suggestion)
+      let recipeSuggestion = MenuComplementSuggestion(kind: .recipe, title: "Beans", dayOffset: 0, mealSlot: .lunch)
+      let edited = recipeSuggestion.applyingEditableReviewText(recipeSuggestion.rendered() + "\nShop: 2 onions")
+      #expect(edited.ingredients.isEmpty)
+      #expect(edited.body == "Shop: 2 onions")
       let id = try MenuRepository.addResolvedComplementItem(suggestion, to: menu, in: db, now: now, uuid: { UUID() })
       let lines = try NoteIngredientRepository.lines(for: .menu(id), in: db)
       #expect(lines.map(\.originalText) == note.ingredients)

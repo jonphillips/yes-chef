@@ -74,9 +74,17 @@ public struct MenuComplementSuggestion: Equatable, Sendable {
       suggestion.dayOffset = Self.dayOffset(fromEditableReviewPlacementLine: placementLine) ?? suggestion.dayOffset
       suggestion.mealSlot = Self.mealSlot(fromEditableReviewPlacementLine: placementLine) ?? suggestion.mealSlot
     }
-    let content = PlanningShopLines.split(Array(lines.dropFirst(2)), allowIngredients: suggestion.kind == .note)
-    suggestion.body = content.notes
-    suggestion.ingredients = content.ingredients
+    // Everything after the title + placement lines is the editable body. Only a note takes Shop: lines;
+    // on any other kind they stay in the body, so nothing the cook typed is dropped.
+    let content = Array(lines.dropFirst(2))
+    if suggestion.kind == .note {
+      let split = PlanningShopLines.split(content, allowIngredients: true)
+      suggestion.body = split.notes
+      suggestion.ingredients = split.ingredients
+    } else {
+      suggestion.body = content.joined(separator: "\n").cleanedMenuComplementText
+      suggestion.ingredients = []
+    }
 
     return suggestion
   }
