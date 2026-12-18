@@ -28,4 +28,3 @@ discoverable"):
 | Brief | Implements | Status |
 | --- | --- | --- |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
-| [note-item-ingredients.md](note-item-ingredients.md) | ADR-0074 | Ready |

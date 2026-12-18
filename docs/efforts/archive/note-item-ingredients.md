@@ -4,7 +4,7 @@ Status: Ready
 Summary: A calendar or menu note item can hold ingredient lines that go on the grocery list like a recipe's. Two new
 synced tables and one new grocery-source column, which need a Production deploy. Two slices.
 
-Implements: [ADR-0074](../decisions/ADR-0074-note-items-carry-ingredients.md). Read it whole: D1–D6 are the spec, and
+Implements: [ADR-0074](../../decisions/ADR-0074-note-items-carry-ingredients.md). Read it whole: D1–D6 are the spec, and
 this brief only orders the work. **Persistent model change**, explained in the ADR. One PR per slice.
 
 ## S1 — Schema, editor, grocery list, copies
@@ -53,7 +53,7 @@ with `Shop:` lines gives a note with those lines, and one with a `Shop:` line un
 ## Verify
 
 `scripts/check-drift.sh`, the generic iOS build, `swift test` for the package and for `YesChefMCP` (S2), and
-`YesChefTests` ([`verification.md`](../verification.md)).
+`YesChefTests` ([`verification.md`](../../verification.md)).
 
 ## Done when
 

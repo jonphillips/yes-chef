@@ -23,12 +23,12 @@ struct ChatAccessStagedItemsTests {
     #expect(try JSONDecoder().decode(ChatAccessStagedMenuDay.self, from: menuDayData) == menuDay)
     let legacyPrepStep = Data(#"{"workDayOffset":null,"session":"Friday","task":"Make sauce","serves":null,"dishIndex":null}"#.utf8)
     #expect(try JSONDecoder().decode(ChatAccessExport.PrepStepRecord.self, from: legacyPrepStep).makeAheadWindow == nil)
-    let newer = Data("{\"format\":\"yc-menu\",\"version\":2,\"title\":\"Supper\",\"dayCount\":1,\"items\":[]}".utf8)
-    #expect(throws: ChatAccessStagedEnvelopeError.unsupportedVersion(found: 2, supported: 1)) {
+    let newer = Data("{\"format\":\"yc-menu\",\"version\":3,\"title\":\"Supper\",\"dayCount\":1,\"items\":[]}".utf8)
+    #expect(throws: ChatAccessStagedEnvelopeError.unsupportedVersion(found: 3, supported: 2)) {
       try JSONDecoder().decode(ChatAccessStagedMenu.self, from: newer)
     }
-    let newerDay = Data("{\"format\":\"yc-menu-day\",\"version\":2}".utf8)
-    #expect(throws: ChatAccessStagedEnvelopeError.unsupportedVersion(found: 2, supported: 1)) {
+    let newerDay = Data("{\"format\":\"yc-menu-day\",\"version\":3}".utf8)
+    #expect(throws: ChatAccessStagedEnvelopeError.unsupportedVersion(found: 3, supported: 2)) {
       try JSONDecoder().decode(ChatAccessStagedMenuDay.self, from: newerDay)
     }
   }
@@ -542,5 +542,78 @@ struct ChatAccessStagedItemsTests {
       try database.write { db in try ChatMenuDayImport.apply(plan, keeping: [0], in: db, now: now, uuid: { UUID() }) }
     }
     #expect(try database.read { db in try Menu.fetchAll(db).isEmpty })
+  }
+}
+
+extension ChatAccessStagedItemsTests {
+  @Test func stagedNoteIngredientsAreParsedExportedAndPreservedAcrossDayEdits() throws {
+    @Dependency(\.defaultDatabase) var database
+    let now = Date(timeIntervalSinceReferenceDate: 840_400_000)
+    let ingredients = ["1 bunch broccolini", "1/4 cup sliced almonds"]
+    try database.write { db in
+      let envelope = ChatAccessStagedMenu(title: "Week", dayCount: 1, items: [
+        .init(recipeID: nil, title: "Roast broccolini", dayOffset: 0, slot: .dinner,
+          note: "Finish at the table", scale: nil, ingredients: ingredients),
+      ])
+      let decoded = try JSONDecoder().decode(ChatAccessStagedMenu.self, from: JSONEncoder().encode(envelope))
+      #expect(decoded.version == 2)
+      let resolved = try ChatMenuImport.resolve(decoded, in: db)
+      let menuID = try ChatMenuImport.create(title: decoded.title, dayCount: decoded.dayCount, items: resolved,
+        in: db, now: now, uuid: { UUID() })
+      let row = try #require(try MenuItem.where { $0.menuID.eq(menuID) }.fetchOne(db))
+      let lines = try NoteIngredientRepository.lines(for: .menu(row.id), in: db)
+      #expect(lines.map(\.originalText) == ingredients)
+      #expect(lines.first?.quantity == 1)
+      #expect(lines.last?.unit == "cup")
+      let calendarID = try MealCalendarRepository.addNoteItem(title: "Salad", notes: nil, on: now,
+        mealSlot: .lunch, in: db, now: now, uuid: { UUID() })
+      try NoteIngredientRepository.save("2 apples", for: .mealPlan(calendarID), in: db, uuid: { UUID() })
+      let export = try ChatAccessExportBuilder.build(in: db, generatedAt: now, device: "test")
+      let roundTrip = try ChatAccessExportCoding.decode(ChatAccessExportCoding.encode(export))
+      #expect(roundTrip.menus.first?.items.first?.ingredients == ingredients)
+      #expect(roundTrip.mealPlan.first?.ingredients == ["2 apples"])
+
+      let staged = ChatAccessStagedMenuDay.LiveItem(kind: .note, title: row.title, recipeID: nil,
+        slot: .dinner, note: row.notes, scale: 1, ingredients: ingredients)
+      let unchanged = ChatAccessStagedMenuDay(menuID: menuID, menuTitle: "Week", dayOffset: 0,
+        items: [.init(recipeID: nil, title: row.title, dayOffset: 0, slot: .dinner,
+          note: row.notes, scale: nil)], dayAtStage: [staged])
+      let plan = try ChatMenuDayImport.plan(unchanged, in: db)
+      #expect(!plan.dayChangedSinceStage)
+      guard case .kept = plan.entries.first else { Issue.record("Expected an unchanged note"); return }
+      try ChatMenuDayImport.apply(plan, keeping: [0], in: db, now: now, uuid: { UUID() })
+      #expect(try NoteIngredientRepository.lines(for: .menu(row.id), in: db).map(\.id) == lines.map(\.id))
+
+      let edit = ChatAccessStagedMenuDay(menuID: menuID, menuTitle: "Week", dayOffset: 0,
+        items: [.init(recipeID: nil, title: row.title, dayOffset: 0, slot: .dinner,
+          note: row.notes, scale: nil, ingredients: [ingredients[1], "2 lemons"])], dayAtStage: [staged])
+      let changed = try ChatMenuDayImport.plan(edit, in: db)
+      guard case let .changed(_, changes, _) = changed.entries.first else { Issue.record("Expected ingredient changes"); return }
+      #expect(changes.contains(.ingredients(from: ingredients, to: [ingredients[1], "2 lemons"])))
+      try ChatMenuDayImport.apply(changed, keeping: [0], in: db, now: now, uuid: { UUID() })
+      let after = try NoteIngredientRepository.lines(for: .menu(row.id), in: db)
+      #expect(after.map(\.originalText) == [ingredients[1], "2 lemons"])
+      #expect(after.first?.id == lines.last?.id)
+      #expect(try ChatMenuDayImport.plan(unchanged, in: db).dayChangedSinceStage)
+      let clear = ChatAccessStagedMenuDay(menuID: menuID, menuTitle: "Week", dayOffset: 0,
+        items: [.init(recipeID: nil, title: row.title, dayOffset: 0, slot: .dinner,
+          note: row.notes, scale: nil, ingredients: [])], dayAtStage: [])
+      let clearing = try ChatMenuDayImport.plan(clear, in: db)
+      try ChatMenuDayImport.apply(clearing, keeping: [0], in: db, now: now, uuid: { UUID() })
+      #expect(try NoteIngredientRepository.lines(for: .menu(row.id), in: db).isEmpty)
+    }
+  }
+
+  @Test func stagedRecipeCannotCarryNoteIngredients() throws {
+    @Dependency(\.defaultDatabase) var database
+    try database.read { db in
+      let envelope = ChatAccessStagedMenu(title: "Week", dayCount: 1, items: [
+        .init(recipeID: UUID(), title: "Soup", dayOffset: 0, slot: .dinner, note: nil,
+          scale: nil, ingredients: ["1 onion"]),
+      ])
+      #expect(throws: ChatAccessStagedEnvelopeError.ingredientsRequireNote) {
+        try ChatMenuImport.resolve(envelope, in: db)
+      }
+    }
   }
 }

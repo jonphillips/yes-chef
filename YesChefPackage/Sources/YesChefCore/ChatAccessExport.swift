@@ -114,15 +114,17 @@ public struct ChatAccessExport: Codable, Equatable, Sendable {
     public var dayOffset: Int
     public var slot: MealPlanItemSlot
     public var note: String?
+    public var ingredients: [String]?
     public var scale: Double
 
-    public init(kind: MealPlanItemKind, title: String, recipeID: UUID?, dayOffset: Int, slot: MealPlanItemSlot, note: String?, scale: Double) {
+    public init(kind: MealPlanItemKind, title: String, recipeID: UUID?, dayOffset: Int, slot: MealPlanItemSlot, note: String?, scale: Double, ingredients: [String]? = nil) {
       self.kind = kind
       self.title = title
       self.recipeID = recipeID
       self.dayOffset = dayOffset
       self.slot = slot
       self.note = note
+      self.ingredients = ingredients
       self.scale = scale
     }
   }
@@ -134,15 +136,17 @@ public struct ChatAccessExport: Codable, Equatable, Sendable {
     public var scheduledDate: Date
     public var slot: MealPlanItemSlot
     public var note: String?
+    public var ingredients: [String]?
     public var scale: Double
 
-    public init(kind: MealPlanItemKind, title: String, recipeID: UUID?, scheduledDate: Date, slot: MealPlanItemSlot, note: String?, scale: Double) {
+    public init(kind: MealPlanItemKind, title: String, recipeID: UUID?, scheduledDate: Date, slot: MealPlanItemSlot, note: String?, scale: Double, ingredients: [String]? = nil) {
       self.kind = kind
       self.title = title
       self.recipeID = recipeID
       self.scheduledDate = scheduledDate
       self.slot = slot
       self.note = note
+      self.ingredients = ingredients
       self.scale = scale
     }
   }
@@ -252,6 +256,9 @@ public enum ChatAccessExportBuilder {
       return RecipeBundleCoding.RecipeBundle(recipe: recipe, source: sourcesByRecipeID[id], ingredientSections: sections, ingredientLines: lines, instructionSections: methodSections, instructionSteps: steps, recipeNotes: notes, photos: photosByRecipeID[id, default: []], categoryNames: categoryNames)
     }
 
+    let menuIngredients = Dictionary(grouping: try MenuItemIngredient.fetchAll(db), by: \.menuItemID)
+    let mealIngredients = Dictionary(grouping: try MealPlanItemIngredient.fetchAll(db), by: \.mealPlanItemID)
+    func texts(_ lines: [String]) -> [String]? { lines.isEmpty ? nil : lines }
     let menuItems = try MenuItem.fetchAll(db)
     let menuItemsByMenuID = Dictionary(grouping: menuItems, by: \.menuID)
     let menus = try Menu.fetchAll(db).map { menu in
@@ -264,7 +271,8 @@ public enum ChatAccessExportBuilder {
         dayCount: menu.dayCount,
         modified: menu.dateModified,
         items: sortedItems.map {
-          ChatAccessExport.MenuItemRecord(kind: $0.kind, title: $0.title, recipeID: $0.recipeID, dayOffset: $0.dayOffset, slot: $0.mealSlot, note: $0.notes, scale: $0.scale)
+          ChatAccessExport.MenuItemRecord(kind: $0.kind, title: $0.title, recipeID: $0.recipeID, dayOffset: $0.dayOffset, slot: $0.mealSlot, note: $0.notes, scale: $0.scale,
+            ingredients: $0.kind == .note ? texts((menuIngredients[$0.id] ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.originalText)) : nil)
         },
         prepPlan: try PrepPlanStepRepository.steps(for: menu.id, in: db).map {
           ChatAccessExport.PrepStepRecord(workDayOffset: $0.workDayOffset, session: $0.session, task: $0.task, serves: $0.serves, dishIndex: $0.sourceDish.flatMap { dishIndices[$0] }, makeAheadWindow: $0.makeAheadWindow, timeOfDay: $0.timeOfDay)
@@ -278,7 +286,8 @@ public enum ChatAccessExportBuilder {
     let mealPlan = try MealPlanItem.fetchAll(db)
       .filter { $0.scheduledDate >= lower && $0.scheduledDate < upperExclusive }
       .sorted { ($0.scheduledDate, $0.mealSlot.sortOrder, $0.sortOrder) < ($1.scheduledDate, $1.mealSlot.sortOrder, $1.sortOrder) }
-      .map { ChatAccessExport.MealPlanRecord(kind: $0.kind, title: $0.title, recipeID: $0.recipeID, scheduledDate: $0.scheduledDate, slot: $0.mealSlot, note: $0.notes, scale: $0.scale) }
+      .map { ChatAccessExport.MealPlanRecord(kind: $0.kind, title: $0.title, recipeID: $0.recipeID, scheduledDate: $0.scheduledDate, slot: $0.mealSlot, note: $0.notes, scale: $0.scale,
+        ingredients: $0.kind == .note ? texts((mealIngredients[$0.id] ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.originalText)) : nil) }
     return ChatAccessExport(generatedAt: generatedAt, device: device, recipes: bundles, menus: menus, mealPlan: mealPlan, labels: exportedLabels)
   }
 }

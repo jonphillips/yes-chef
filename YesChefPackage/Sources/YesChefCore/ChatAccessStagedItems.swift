@@ -68,14 +68,16 @@ public struct ChatAccessStagedMenu: Codable, Equatable, Sendable {
     public var slot: MealPlanItemSlot
     public var note: String?
     public var scale: Double?
+    public var ingredients: [String]?
 
-    public init(recipeID: UUID?, title: String, dayOffset: Int, slot: MealPlanItemSlot, note: String?, scale: Double?) {
+    public init(recipeID: UUID?, title: String, dayOffset: Int, slot: MealPlanItemSlot, note: String?, scale: Double?, ingredients: [String]? = nil) {
       self.recipeID = recipeID
       self.title = title
       self.dayOffset = dayOffset
       self.slot = slot
       self.note = note
       self.scale = scale
+      self.ingredients = ingredients
     }
   }
 
@@ -87,7 +89,7 @@ public struct ChatAccessStagedMenu: Codable, Equatable, Sendable {
 
   public init(title: String, dayCount: Int, items: [Item]) {
     self.format = "yc-menu"
-    self.version = 1
+    self.version = items.contains { $0.ingredients != nil } ? 2 : 1
     self.title = title
     self.dayCount = dayCount
     self.items = items
@@ -100,7 +102,7 @@ public struct ChatAccessStagedMenu: Codable, Equatable, Sendable {
     let format = try c.decode(String.self, forKey: .format)
     let version = try c.decode(Int.self, forKey: .version)
     guard format == "yc-menu" else { throw ChatAccessStagedEnvelopeError.unsupportedFormat(format) }
-    guard version == 1 else { throw ChatAccessStagedEnvelopeError.unsupportedVersion(found: version, supported: 1) }
+    guard (1...2).contains(version) else { throw ChatAccessStagedEnvelopeError.unsupportedVersion(found: version, supported: 2) }
     self.format = format
     self.version = version
     self.title = try c.decode(String.self, forKey: .title)
@@ -118,14 +120,16 @@ public struct ChatAccessStagedMenuDay: Codable, Equatable, Sendable {
     public var slot: MealPlanItemSlot
     public var note: String?
     public var scale: Double
+    public var ingredients: [String]?
 
-    public init(kind: MealPlanItemKind, title: String, recipeID: UUID?, slot: MealPlanItemSlot, note: String?, scale: Double) {
+    public init(kind: MealPlanItemKind, title: String, recipeID: UUID?, slot: MealPlanItemSlot, note: String?, scale: Double, ingredients: [String]? = nil) {
       self.kind = kind
       self.title = title
       self.recipeID = recipeID
       self.slot = slot
       self.note = note
       self.scale = scale
+      self.ingredients = ingredients
     }
   }
 
@@ -139,7 +143,7 @@ public struct ChatAccessStagedMenuDay: Codable, Equatable, Sendable {
 
   public init(menuID: UUID, menuTitle: String, dayOffset: Int, items: [ChatAccessStagedMenu.Item], dayAtStage: [LiveItem]) {
     self.format = "yc-menu-day"
-    self.version = 1
+    self.version = items.contains { $0.ingredients != nil } || dayAtStage.contains { $0.ingredients != nil } ? 2 : 1
     self.menuID = menuID
     self.menuTitle = menuTitle
     self.dayOffset = dayOffset
@@ -154,7 +158,7 @@ public struct ChatAccessStagedMenuDay: Codable, Equatable, Sendable {
     let format = try c.decode(String.self, forKey: .format)
     let version = try c.decode(Int.self, forKey: .version)
     guard format == "yc-menu-day" else { throw ChatAccessStagedEnvelopeError.unsupportedFormat(format) }
-    guard version == 1 else { throw ChatAccessStagedEnvelopeError.unsupportedVersion(found: version, supported: 1) }
+    guard (1...2).contains(version) else { throw ChatAccessStagedEnvelopeError.unsupportedVersion(found: version, supported: 2) }
     self.format = format
     self.version = version
     self.menuID = try c.decode(UUID.self, forKey: .menuID)
@@ -168,11 +172,13 @@ public struct ChatAccessStagedMenuDay: Codable, Equatable, Sendable {
 public enum ChatAccessStagedEnvelopeError: LocalizedError, Equatable {
   case unsupportedFormat(String)
   case unsupportedVersion(found: Int, supported: Int)
+  case ingredientsRequireNote
 
   public var errorDescription: String? {
     switch self {
     case let .unsupportedFormat(found): "This file uses the unsupported format `\(found)`."
     case let .unsupportedVersion(found, supported): "This staged item uses version \(found); this app supports version \(supported). Update Yes Chef first."
+    case .ingredientsRequireNote: "Shopping ingredients can only be supplied for a new note dish."
     }
   }
 }
@@ -226,6 +232,7 @@ public enum ChatMenuImport {
 
   public static func resolve(_ envelope: ChatAccessStagedMenu, in db: Database) throws -> [ResolvedItem] {
     try envelope.items.map { item in
+      if item.recipeID != nil && !(item.ingredients ?? []).isEmpty { throw ChatAccessStagedEnvelopeError.ingredientsRequireNote }
       guard let recipeID = item.recipeID else { return ResolvedItem(item: item, resolution: .newDish) }
       guard let recipe = try Recipe.find(recipeID).fetchOne(db), !recipe.archived else {
         return ResolvedItem(item: item, resolution: .recipeMissing)
@@ -251,7 +258,10 @@ public enum ChatMenuImport {
         let itemID = try MenuRepository.addRecipeItem(menuID: menuID, recipeID: recipeID, dayOffset: item.dayOffset, mealSlot: item.slot, notes: item.note, in: db, now: now, uuid: uuid)
         if let scale = item.scale { try RecipeScaleRepository.setScale(scale, for: .menuItem(itemID), in: db) }
       case .newDish, .recipeMissing:
-        _ = try MenuRepository.addNoteItem(menuID: menuID, title: item.title, notes: item.note, dayOffset: item.dayOffset, mealSlot: item.slot, in: db, now: now, uuid: uuid)
+        let id = try MenuRepository.addNoteItem(menuID: menuID, title: item.title, notes: item.note, dayOffset: item.dayOffset, mealSlot: item.slot, in: db, now: now, uuid: uuid)
+        if let ingredients = item.ingredients {
+          try NoteIngredientRepository.save(ingredients.joined(separator: "\n"), for: .menu(id), in: db, uuid: uuid)
+        }
       }
     }
     return menuID
@@ -281,6 +291,7 @@ public enum ChatMenuDayImport {
     case slot(from: MealPlanItemSlot, to: MealPlanItemSlot)
     case note(String?)
     case scale(from: Double, to: Double)
+    case ingredients(from: [String], to: [String])
   }
 
   public enum Entry: Equatable, Sendable {
@@ -296,14 +307,16 @@ public enum ChatMenuDayImport {
     public var entries: [Entry]
     public var removed: [MenuItem]
     public var dayChangedSinceStage: Bool
+    public var noteIngredients: [MenuItem.ID: [String]]
 
-    public init(menuID: Menu.ID, menuTitle: String, dayOffset: Int, entries: [Entry], removed: [MenuItem], dayChangedSinceStage: Bool) {
+    public init(menuID: Menu.ID, menuTitle: String, dayOffset: Int, entries: [Entry], removed: [MenuItem], dayChangedSinceStage: Bool, noteIngredients: [MenuItem.ID: [String]] = [:]) {
       self.menuID = menuID
       self.menuTitle = menuTitle
       self.dayOffset = dayOffset
       self.entries = entries
       self.removed = removed
       self.dayChangedSinceStage = dayChangedSinceStage
+      self.noteIngredients = noteIngredients
     }
 
     public func removedRows(keeping: Set<Int>) -> [MenuItem] {
@@ -322,6 +335,13 @@ public enum ChatMenuDayImport {
     guard (0..<menu.dayCount).contains(envelope.dayOffset) else { throw Error.dayOutOfRange }
     let live = try MenuItem.where { $0.menuID.eq(menu.id) && $0.dayOffset.eq(envelope.dayOffset) }.fetchAll(db)
       .sorted { ($0.mealSlot.sortOrder, $0.sortOrder) < ($1.mealSlot.sortOrder, $1.sortOrder) }
+    for item in envelope.items where item.recipeID != nil && !(item.ingredients ?? []).isEmpty {
+      throw ChatAccessStagedEnvelopeError.ingredientsRequireNote
+    }
+    var noteIngredients: [MenuItem.ID: [String]] = [:]
+    for row in live where row.kind == .note {
+      noteIngredients[row.id] = try NoteIngredientRepository.lines(for: .menu(row.id), in: db).map(\.originalText)
+    }
     let recipes = try Dictionary(uniqueKeysWithValues: Recipe.fetchAll(db).map { ($0.id, $0) })
     var used = Set<MenuItem.ID>()
     let entries = envelope.items.map { item -> Entry in
@@ -338,7 +358,7 @@ public enum ChatMenuDayImport {
         match = candidates.first(where: { $0.mealSlot == item.slot }) ?? candidates.first
       case .newDish:
         let normalized = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let candidates = live.filter { ($0.kind == .note || $0.kind == .reservation) && $0.title.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(normalized) == .orderedSame && !used.contains($0.id) }
+        let candidates = live.filter { ($0.kind == .note || ($0.kind == .reservation && (item.ingredients ?? []).isEmpty)) && $0.title.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(normalized) == .orderedSame && !used.contains($0.id) }
         match = candidates.first(where: { $0.mealSlot == item.slot }) ?? candidates.first
       case .recipeMissing: match = nil
       }
@@ -353,12 +373,17 @@ public enum ChatMenuDayImport {
       if row.notes != note { changes.append(.note(note)) }
       let scale = item.scale ?? 1
       if row.scale != scale { changes.append(.scale(from: row.scale, to: scale)) }
+      if row.kind == .note, let ingredients = item.ingredients {
+        let previous = noteIngredients[row.id] ?? []
+        let proposed = normalizedIngredients(ingredients)
+        if previous != proposed { changes.append(.ingredients(from: previous, to: proposed)) }
+      }
       return changes.isEmpty ? .kept(row: row, resolution: resolution) : .changed(row: row, changes: changes, resolution: resolution)
     }
     let staged = envelope.dayAtStage.map(Self.normalized).sorted(by: Self.precedes)
-    let current = live.map(Self.liveValue).map(Self.normalized).sorted(by: Self.precedes)
+    let current = live.map { Self.liveValue($0, ingredients: noteIngredients[$0.id]) }.map(Self.normalized).sorted(by: Self.precedes)
     return Plan(menuID: menu.id, menuTitle: menu.title, dayOffset: envelope.dayOffset, entries: entries,
-      removed: live.filter { !used.contains($0.id) }, dayChangedSinceStage: staged != current)
+      removed: live.filter { !used.contains($0.id) }, dayChangedSinceStage: staged != current, noteIngredients: noteIngredients)
   }
 
   public static func apply(_ plan: Plan, keeping: Set<Int>, in db: Database, now: Date, uuid: @Sendable () -> UUID) throws {
@@ -380,6 +405,8 @@ public enum ChatMenuDayImport {
             case let .slot(_, to): updated.mealSlot = to
             case let .note(note): updated.notes = note
             case let .scale(_, to): updated.scale = to
+            case let .ingredients(_, to):
+              try NoteIngredientRepository.save(to.joined(separator: "\n"), for: .menu(row.id), in: db, uuid: uuid)
             }
           }
         default: break
@@ -394,6 +421,9 @@ public enum ChatMenuDayImport {
           rowID = try MenuRepository.addRecipeItem(menuID: plan.menuID, recipeID: recipeID, dayOffset: plan.dayOffset, mealSlot: item.slot, notes: item.note, in: db, now: now, uuid: uuid)
         case .newDish, .recipeMissing:
           rowID = try MenuRepository.addNoteItem(menuID: plan.menuID, title: item.title, notes: item.note, dayOffset: plan.dayOffset, mealSlot: item.slot, in: db, now: now, uuid: uuid)
+          if let ingredients = item.ingredients {
+            try NoteIngredientRepository.save(ingredients.joined(separator: "\n"), for: .menu(rowID), in: db, uuid: uuid)
+          }
         }
         if let scale = item.scale { try RecipeScaleRepository.setScale(scale, for: .menuItem(rowID), in: db) }
         guard let row = try MenuItem.find(rowID).fetchOne(db) else { continue }
@@ -412,8 +442,14 @@ public enum ChatMenuDayImport {
     try Menu.find(plan.menuID).update { $0.dateModified = #bind(now) }.execute(db)
   }
 
-  private static func liveValue(_ row: MenuItem) -> ChatAccessStagedMenuDay.LiveItem {
-    .init(kind: row.kind, title: row.title, recipeID: row.recipeID, slot: row.mealSlot, note: row.notes, scale: row.scale)
+  private static func liveValue(_ row: MenuItem, ingredients: [String]?) -> ChatAccessStagedMenuDay.LiveItem {
+    .init(kind: row.kind, title: row.title, recipeID: row.recipeID, slot: row.mealSlot, note: row.notes, scale: row.scale,
+      ingredients: ingredients)
+  }
+
+  private static func normalizedIngredients(_ lines: [String]) -> [String] {
+    lines.flatMap { $0.split(whereSeparator: \.isNewline) }
+      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
   }
 
   private static func normalized(_ item: ChatAccessStagedMenuDay.LiveItem) -> ChatAccessStagedMenuDay.LiveItem {
@@ -422,6 +458,8 @@ public enum ChatMenuDayImport {
       let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
       return trimmed.isEmpty ? nil : trimmed
     }
+    let ingredients = normalizedIngredients(item.ingredients ?? [])
+    item.ingredients = ingredients.isEmpty ? nil : ingredients
     return item
   }
 
@@ -431,6 +469,7 @@ public enum ChatMenuDayImport {
     if lhs.recipeID != rhs.recipeID { return (lhs.recipeID?.uuidString ?? "") < (rhs.recipeID?.uuidString ?? "") }
     if lhs.slot != rhs.slot { return lhs.slot.sortOrder < rhs.slot.sortOrder }
     if lhs.note != rhs.note { return (lhs.note ?? "") < (rhs.note ?? "") }
+    if lhs.ingredients != rhs.ingredients { return (lhs.ingredients ?? []).lexicographicallyPrecedes(rhs.ingredients ?? []) }
     return lhs.scale < rhs.scale
   }
 }

@@ -205,7 +205,7 @@ private enum AIHandoffReviewStager {
         if let menu {
           let suggestions = dishes.map { dish in
             MenuComplementSuggestion(kind: dish.recipeID == nil ? .note : .recipe, title: dish.title,
-              body: dish.notes, dayOffset: dish.dayOffset, mealSlot: dish.mealSlot)
+              body: dish.notes, ingredients: dish.ingredients, dayOffset: dish.dayOffset, mealSlot: dish.mealSlot)
           }
           items.append(.menuComplement(.init(handoffID: handoff.id, menuID: menu.id,
             plan: .init(items: suggestions), unparsedBlocks: unparsed, warnings: dishes.compactMap(\.warning))))

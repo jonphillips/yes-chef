@@ -359,9 +359,10 @@ public struct MealPlanHandoffContext: Equatable, Sendable {
           lines.append("  - Total time: \(totalTimeMinutes) minutes")
         }
       }
-      if !row.recipeIngredientLines.isEmpty {
+      let ingredients = row.recipeIngredientLines + row.noteIngredientLines
+      if !ingredients.isEmpty {
         lines.append("  - Ingredients:")
-        lines.append(contentsOf: row.recipeIngredientLines.map { "    - \($0)" })
+        lines.append(contentsOf: ingredients.map { "    - \($0)" })
       }
       if let recipeID = row.recipe?.id, let method = recipeMethodLinesByID[recipeID], !method.isEmpty {
         lines.append("  - Method:")

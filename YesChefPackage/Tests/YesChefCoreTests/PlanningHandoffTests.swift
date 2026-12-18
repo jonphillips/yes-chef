@@ -221,3 +221,71 @@ extension AIHandoffTests {
     }
   }
 }
+
+extension AIHandoffTests {
+  @Test func planningShoppingLinesStaySeparateFromNotesAndRecipeWarnings() throws {
+    @Dependency(\.defaultDatabase) var database
+    let now = planningDay()
+    let recipe = Recipe(id: UUID(), title: "Beans", dateCreated: now, dateModified: now)
+    let text = """
+      Note: Roast broccolini
+      Day 1 - Dinner
+      Finish at the table.
+      Shop: 1 bunch broccolini
+      Shop: 1/4 cup sliced almonds
+
+      Recipe: Beans
+      Day 1 - Lunch
+      Shop: 2 onions
+
+      Recipe: Missing dish
+      Day 1 - Snack
+      Shop: 1 lemon
+      """
+    let (dishes, unparsed) = PlanningHandoffParser.dishes(text, dayCount: 1, recipes: [recipe])
+    #expect(unparsed.isEmpty)
+    #expect(dishes.count == 3)
+    let note = try #require(dishes.first)
+    #expect(note.notes == "Finish at the table.")
+    #expect(note.ingredients == ["1 bunch broccolini", "1/4 cup sliced almonds"])
+    #expect(PlanningHandoffParser.dishes(note.editableText, dayCount: 1, recipes: [recipe]).0 == [note])
+    for dish in dishes.dropFirst() {
+      #expect(dish.ingredients.isEmpty)
+      #expect(dish.warning?.contains("Shopping lines") == true)
+      #expect(dish.editableText.contains("Shop:"))
+    }
+    #expect(dishes[1].recipeID == recipe.id)
+    #expect(dishes[2].recipeID == nil)
+    #expect(dishes[2].requestedRecipe)
+    #expect(CalendarRangeHandoffContext.deliverables(hasDishes: true).contains("Shop:"))
+
+    try database.write { db in
+      let menu = try MenuRepository.addMenu(title: "Week", notes: nil, dayCount: 1, in: db, now: now, uuid: { UUID() })
+      let suggestion = MenuComplementSuggestion(title: note.title, body: note.notes, ingredients: note.ingredients,
+        dayOffset: note.dayOffset, mealSlot: note.mealSlot)
+      #expect(suggestion.applyingEditableReviewText(suggestion.rendered()) == suggestion)
+      let recipeSuggestion = MenuComplementSuggestion(kind: .recipe, title: "Beans", dayOffset: 0, mealSlot: .lunch)
+      let edited = recipeSuggestion.applyingEditableReviewText(recipeSuggestion.rendered() + "\nShop: 2 onions")
+      #expect(edited.ingredients.isEmpty)
+      #expect(edited.body == "Shop: 2 onions")
+      let id = try MenuRepository.addResolvedComplementItem(suggestion, to: menu, in: db, now: now, uuid: { UUID() })
+      let lines = try NoteIngredientRepository.lines(for: .menu(id), in: db)
+      #expect(lines.map(\.originalText) == note.ingredients)
+      #expect(lines.first?.quantity == 1)
+      #expect(lines.last?.unit == "cup")
+      #expect(try MenuItem.find(id).fetchOne(db)?.notes == note.notes)
+    }
+  }
+
+  @Test func planningContextIncludesNoteIngredients() {
+    let day = planningDay()
+    let row = MealPlanItemRowData(item: planningItem("Broccolini", day: day),
+      noteIngredientLines: ["1 bunch broccolini", "1/4 cup sliced almonds"])
+    let context = MealPlanHandoffContext(title: "Tonight", rows: [row], recipeMethodLinesByID: [:])
+    #expect(context.serialized().contains("1/4 cup sliced almonds"))
+    let menuItem = MenuItem(id: UUID(), menuID: UUID(), kind: .note, title: "Broccolini", dayOffset: 0,
+      mealSlot: .dinner, sortOrder: 0, dateCreated: day, dateModified: day)
+    let menuContext = MenuChatItemContext(row: .init(item: menuItem, noteIngredientLines: ["1/4 cup sliced almonds"]))
+    #expect(menuContext.keyIngredients == ["1/4 cup sliced almonds"])
+  }
+}

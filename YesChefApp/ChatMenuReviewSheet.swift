@@ -187,6 +187,12 @@ struct ChatMenuReviewSheet: View {
         if let note = resolved.item.note, !note.isEmpty {
           Text(note).font(.subheadline).foregroundStyle(.secondary)
         }
+        if let ingredients = resolved.item.ingredients, !ingredients.isEmpty {
+          Text("Ingredients").font(.caption.weight(.semibold))
+          ForEach(Array(ingredients.enumerated()), id: \.offset) { _, ingredient in
+            Text(ingredient).font(.subheadline).foregroundStyle(.secondary)
+          }
+        }
         if let scale = resolved.item.scale, scale != 1 {
           Text("Scale · \(scale.formatted())×").font(.caption).foregroundStyle(.secondary)
         }
@@ -259,6 +265,9 @@ struct ChatMenuDayReviewSheet: View {
               VStack(alignment: .leading, spacing: 3) {
                 Text(item.title).font(.headline)
                 Text(item.mealSlot.title).font(.caption).foregroundStyle(.secondary)
+                if let ingredients = model.plan.noteIngredients[item.id], !ingredients.isEmpty {
+                  Text(ingredients.joined(separator: "\n")).font(.subheadline).foregroundStyle(.secondary)
+                }
               }
             }
           }
@@ -289,6 +298,13 @@ struct ChatMenuDayReviewSheet: View {
         Text(title).font(.headline)
         Text(status(for: entry)).font(.caption).foregroundStyle(statusColor(for: entry))
         if let note = entry.note { Text(note).font(.subheadline).foregroundStyle(.secondary) }
+        let ingredients = ingredients(for: entry)
+        if !ingredients.isEmpty {
+          Text("Ingredients").font(.caption.weight(.semibold))
+          ForEach(Array(ingredients.enumerated()), id: \.offset) { _, ingredient in
+            Text(ingredient).font(.subheadline).foregroundStyle(.secondary)
+          }
+        }
         ForEach(Array(changes(for: entry).enumerated()), id: \.offset) { _, change in
           Text(change).font(.caption).foregroundStyle(.secondary)
         }
@@ -325,7 +341,18 @@ struct ChatMenuDayReviewSheet: View {
       case let .slot(from, to): "Slot \(from.title) → \(to.title)"
       case let .note(note): note.map { "Note · \($0)" } ?? "Note removed"
       case let .scale(from, to): "Scale \(from.formatted())× → \(to.formatted())×"
+      case let .ingredients(_, to): to.isEmpty ? "Ingredients removed" : "Ingredients updated"
       }
+    }
+  }
+
+  private func ingredients(for entry: ChatMenuDayImport.Entry) -> [String] {
+    switch entry {
+    case let .kept(row, _): model.plan.noteIngredients[row.id] ?? []
+    case let .changed(row, changes, _):
+      changes.compactMap { if case let .ingredients(_, to) = $0 { to } else { nil } }.first
+        ?? model.plan.noteIngredients[row.id] ?? []
+    case let .new(item, _): item.ingredients ?? []
     }
   }
 }

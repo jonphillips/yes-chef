@@ -454,7 +454,7 @@ public struct MenuChatItemContext: Equatable, Sendable {
       dayOffset: row.item.dayOffset,
       mealSlot: row.item.mealSlot,
       sortOrder: row.item.sortOrder,
-      keyIngredients: row.recipeIngredientLines,
+      keyIngredients: row.recipeIngredientLines + row.noteIngredientLines,
       prepTimeMinutes: row.recipe?.prepTimeMinutes,
       cookTimeMinutes: row.recipe?.cookTimeMinutes,
       totalTimeMinutes: row.recipe?.totalTimeMinutes,

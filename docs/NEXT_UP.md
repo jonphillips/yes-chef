@@ -1,7 +1,5 @@
-# Next Up — A note item carries ingredients to the grocery list · S2
+# Next Up — nothing dispatched
 
-**Slices:** effort `note-item-ingredients` · S2
-**Briefs:** [docs/efforts/note-item-ingredients.md](efforts/note-item-ingredients.md)
-**Done when:** per the brief
+Nothing dispatched.
 
 **Owed:** see [device-passes.md](device-passes.md)
