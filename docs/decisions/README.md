@@ -81,3 +81,4 @@ ADR, not here (jon-platform ADR-0005 D14). Add the line when you write the ADR.
 - [ADR-0071](ADR-0071-family-cookbooks.md) — Family cookbooks: browse someone's recipes read-only, copy one into yours *(Proposed, 2026-11-13)*
 - [ADR-0072](ADR-0072-guests-on-the-calendar.md) — Guests: a person you pick from a list, recorded on a calendar meal (a day and a slot); each guest's page lists the meals they came to and what was served *(Accepted, 2026-12-13)*
 - [ADR-0073](ADR-0073-the-calendar-plans-by-range.md) — The calendar plans by range: a range of days is a selection, not a stored thing; menus are for occasions *(Proposed, 2026-12-16)*
+- [ADR-0074](ADR-0074-note-items-carry-ingredients.md) — A note item can carry ingredients: calendar and menu note items hold parsed ingredient lines that go on the grocery list like a recipe's; markup in the prose was rejected *(Proposed, 2026-12-17)*
