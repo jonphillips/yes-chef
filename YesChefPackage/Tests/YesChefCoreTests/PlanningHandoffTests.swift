@@ -279,5 +279,9 @@ extension AIHandoffTests {
       noteIngredientLines: ["1 bunch broccolini", "1/4 cup sliced almonds"])
     let context = MealPlanHandoffContext(title: "Tonight", rows: [row], recipeMethodLinesByID: [:])
     #expect(context.serialized().contains("1/4 cup sliced almonds"))
+    let menuItem = MenuItem(id: UUID(), menuID: UUID(), kind: .note, title: "Broccolini", dayOffset: 0,
+      mealSlot: .dinner, sortOrder: 0, dateCreated: day, dateModified: day)
+    let menuContext = MenuChatItemContext(row: .init(item: menuItem, noteIngredientLines: ["1/4 cup sliced almonds"]))
+    #expect(menuContext.keyIngredients == ["1/4 cup sliced almonds"])
   }
 }
