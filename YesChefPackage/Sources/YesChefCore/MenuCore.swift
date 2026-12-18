@@ -495,6 +495,9 @@ public enum MenuRepository {
       dateModified: now
     )
     try MenuItem.insert { item }.execute(db)
+    if item.kind == .note {
+      try NoteIngredientRepository.save(suggestion.ingredients.joined(separator: "\n"), for: .menu(item.id), in: db, uuid: uuid)
+    }
     return item.id
   }
 

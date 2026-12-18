@@ -182,7 +182,11 @@ enum ChatAccessReadTools {
         let index = try resolveIndex(arguments(input)["ref"]?.stringValue, expectedKind: .menu, snapshot: snapshot, count: snapshot.value.menus.count)
         let menu = snapshot.value.menus[index]
         let recipes = Dictionary(uniqueKeysWithValues: snapshot.value.recipes.map { ($0.recipe.id, $0.recipe.title) })
-        let items = menu.items.map { item in MCPValue.object(["kind": .string(item.kind.rawValue), "title": .string(item.title), "recipe": optional(item.recipeID.flatMap { recipes[$0] }), "day": .integer(item.dayOffset), "slot": .string(item.slot.rawValue), "note": optional(item.note), "scale": .number(item.scale)]) }
+        let items = menu.items.map { item in
+          var fields: [String: MCPValue] = ["kind": .string(item.kind.rawValue), "title": .string(item.title), "recipe": optional(item.recipeID.flatMap { recipes[$0] }), "day": .integer(item.dayOffset), "slot": .string(item.slot.rawValue), "note": optional(item.note), "scale": .number(item.scale)]
+          if let ingredients = item.ingredients { fields["ingredients"] = .array(ingredients.map(MCPValue.string)) }
+          return MCPValue.object(fields)
+        }
         let plan: [MCPValue]? = menu.prepPlan?.map { step in
           let linkedDish = step.dishIndex.flatMap { index in menu.items.indices.contains(index) ? menu.items[index] : nil }
           let dish = linkedDish.map { MCPValue.string("\($0.title), day \($0.dayOffset)") } ?? step.serves.map(MCPValue.string) ?? .null
@@ -213,7 +217,9 @@ enum ChatAccessReadTools {
           toEndExclusive <= exportUpperExclusive
         else { throw ReadToolError("Choose a valid date window of at most 31 days within the export's 90-day window.") }
         let rows = snapshot.value.mealPlan.filter { $0.scheduledDate >= from && $0.scheduledDate < toEndExclusive }.map { item in
-          MCPValue.object(["kind": .string(item.kind.rawValue), "title": .string(item.title), "date": .string(calendarDate(item.scheduledDate, calendar: calendar)), "slot": .string(item.slot.rawValue), "note": optional(item.note), "scale": .number(item.scale)])
+          var fields: [String: MCPValue] = ["kind": .string(item.kind.rawValue), "title": .string(item.title), "date": .string(calendarDate(item.scheduledDate, calendar: calendar)), "slot": .string(item.slot.rawValue), "note": optional(item.note), "scale": .number(item.scale)]
+          if let ingredients = item.ingredients { fields["ingredients"] = .array(ingredients.map(MCPValue.string)) }
+          return MCPValue.object(fields)
         }
         return .json(["export": exportMeta(snapshot), "items": .array(rows)])
       },

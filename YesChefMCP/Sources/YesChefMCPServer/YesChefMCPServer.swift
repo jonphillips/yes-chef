@@ -397,6 +397,7 @@ public enum YesChefMCPServer {
       "ref": string, "title": string, "day": integer,
       "slot": .object(["type": .string("string"), "enum": .array(MealPlanItemSlot.allCases.map { .string($0.rawValue) })]),
       "note": string, "scale": .object(["type": .string("number")]),
+      "ingredients": .object(["type": .string("array"), "items": string, "description": .string("Shopping lines for a new note dish, one ingredient per entry.")]),
     ]
     let itemSchema: MCPValue = .object(["type": .string("object"), "properties": .object(itemProperties), "additionalProperties": .bool(false)])
     let menuDayItemProperties = itemProperties.filter { $0.key != "day" }
@@ -441,7 +442,7 @@ public enum YesChefMCPServer {
       },
       MCPTool(
         name: "stage_menu",
-        description: "Stage a new menu for Jon to review. An item with a recipe ref from `search_recipes` is a library recipe; one without a ref is a new dish, shown as a note row. `day` is 0-based, as in `get_menu`. To put a new recipe on the menu as a recipe, stage it with `stage_recipe`, wait for Jon to save it, search again, then stage the menu with its ref. This creates a new menu. To change one day of a menu that already exists, use `stage_menu_day`.",
+        description: "Stage a new menu for Jon to review. An item with a recipe ref from `search_recipes` is a library recipe; one without a ref is a new dish, shown as a note row. New notes can include `ingredients` as an array of shopping lines. `day` is 0-based, as in `get_menu`. To put a new recipe on the menu as a recipe, stage it with `stage_recipe`, wait for Jon to save it, search again, then stage the menu with its ref. This creates a new menu. To change one day of a menu that already exists, use `stage_menu_day`.",
         inputSchema: .object(["type": .string("object"), "properties": .object([
           "title": string, "days": integer, "items": .object(["type": .string("array"), "items": itemSchema]),
         ]), "required": .array([.string("title"), .string("items")]), "additionalProperties": .bool(false)]),
@@ -452,7 +453,7 @@ public enum YesChefMCPServer {
       },
       MCPTool(
         name: "stage_menu_day",
-        description: "Replace one day of a menu found with `list_menus`. Read the menu with `get_menu` first and send every dish for that day, with each note and scale that should stay; anything not sent is removed, including a note or scale that is not carried over. A note is for this dish on this menu only. A change to the recipe itself goes through `stage_recipe_return`. The day must already exist. To stage its prep plan, use `stage_prep_plan`.",
+        description: "Replace one day of a menu found with `list_menus`. Read the menu with `get_menu` first and send every dish for that day, with each note and scale that should stay; anything not sent is removed, including a note or scale that is not carried over. For note dishes, send `ingredients` to change shopping lines, or an empty array to remove them. Omit it to keep existing lines. A note is for this dish on this menu only. A change to the recipe itself goes through `stage_recipe_return`. The day must already exist. To stage its prep plan, use `stage_prep_plan`.",
         inputSchema: .object(["type": .string("object"), "properties": .object([
           "menu": string, "day": integer,
           "items": .object(["type": .string("array"), "items": menuDayItemSchema]),
@@ -574,7 +575,7 @@ public enum YesChefMCPServer {
     let decoded = decodeMenuItems(rawItems, resolutions: resolutions, dayCount: menu.dayCount, fixedDay: day)
     guard decoded.problems.isEmpty else { throw StageInputError("Fix these menu items and retry: \(decoded.problems.joined(separator: "; "))") }
     let dayAtStage = menu.items.filter { $0.dayOffset == day }.map {
-      ChatAccessStagedMenuDay.LiveItem(kind: $0.kind, title: $0.title, recipeID: $0.recipeID, slot: $0.slot, note: $0.note, scale: $0.scale)
+      ChatAccessStagedMenuDay.LiveItem(kind: $0.kind, title: $0.title, recipeID: $0.recipeID, slot: $0.slot, note: $0.note, scale: $0.scale, ingredients: $0.ingredients)
     }
     return try context.stageMenuDay(ChatAccessStagedMenuDay(menuID: menu.id, menuTitle: menu.title, dayOffset: day, items: decoded.items, dayAtStage: dayAtStage))
   }
@@ -598,6 +599,20 @@ public enum YesChefMCPServer {
       let scale = row["scale"]?.doubleValue
       let ref = row["ref"]?.stringValue
       let rowTitle = row["title"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+      var ingredients: [String]?
+      if let value = row["ingredients"] {
+        if let values = value.arrayValue {
+          let lines = values.compactMap(\.stringValue).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+          if lines.count != values.count || lines.contains(where: { $0.isEmpty || $0.contains(where: \.isNewline) }) {
+            problems.append("item \(index + 1): ingredients must contain nonempty, single-line strings")
+          } else {
+            ingredients = lines
+          }
+        } else {
+          problems.append("item \(index + 1): ingredients must be an array of strings")
+        }
+      }
+      if ref != nil && !(ingredients ?? []).isEmpty { problems.append("item \(index + 1): ingredients apply only to note dishes") }
       if fixedDay == nil && row["day"] != nil && row["day"]?.integerValue == nil { problems.append("item \(index + 1): day must be a whole number") }
       else if !(0..<dayCount).contains(day) { problems.append("item \(index + 1): day must be from 0 to \(dayCount - 1)") }
       if slot == nil { problems.append("item \(index + 1): slot must be breakfast, lunch, dinner, or snack") }
@@ -620,7 +635,7 @@ public enum YesChefMCPServer {
         }
       } else {
         newDishes += 1
-        items.append(.init(recipeID: nil, title: rowTitle ?? "", dayOffset: day, slot: slot ?? .dinner, note: note, scale: nil))
+        items.append(.init(recipeID: nil, title: rowTitle ?? "", dayOffset: day, slot: slot ?? .dinner, note: note, scale: nil, ingredients: ingredients))
       }
     }
     return (items, recipes, newDishes, problems)

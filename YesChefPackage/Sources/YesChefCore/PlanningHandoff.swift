@@ -20,12 +20,40 @@ public struct PlanningDish: Equatable, Sendable {
   public var dayOffset: Int
   public var mealSlot: MealPlanItemSlot
   public var notes: String?
+  public var ingredients: [String]
+  public var requestedRecipe: Bool
+  public var rejectedShopLines: [String]
   public var warning: String?
 
   public var editableText: String {
-    let kind = recipeID == nil ? "Note" : "Recipe"
-    return ["\(kind): \(title)", "Day \(dayOffset + 1) - \(mealSlot.title)", notes]
-      .compactMap { $0 }.joined(separator: "\n")
+    let kind = requestedRecipe ? "Recipe" : "Note"
+    return (["\(kind): \(title)", "Day \(dayOffset + 1) - \(mealSlot.title)"]
+      + (notes.map { [$0] } ?? []) + ingredients.map { "Shop: \($0)" } + rejectedShopLines)
+      .joined(separator: "\n")
+  }
+}
+
+/// Review-dependent parsing keeps declared shopping lines separate from prose.
+enum PlanningShopLines {
+  static func split(_ lines: [String], allowIngredients: Bool) -> (notes: String?, ingredients: [String], rejected: [String]) {
+    var notes: [String] = []
+    var ingredients: [String] = []
+    var rejected: [String] = []
+    for line in lines {
+      let trimmed = line.trimmingCharacters(in: .whitespaces)
+      if trimmed.lowercased().hasPrefix("shop:") {
+        let ingredient = trimmed.dropFirst(5).trimmingCharacters(in: .whitespacesAndNewlines)
+        if allowIngredients && !ingredient.isEmpty {
+          ingredients.append(ingredient)
+        } else {
+          rejected.append(trimmed)
+        }
+      } else {
+        notes.append(line)
+      }
+    }
+    let note = notes.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    return (note.isEmpty ? nil : note, ingredients, rejected)
   }
 }
 
@@ -75,6 +103,7 @@ public enum AIHandoffLabeledBlocks {
 }
 
 public enum PlanningHandoffParser {
+  /// Review-dependent. Unrecognized blocks and disallowed shopping lines remain visible for review.
   public static func dishes(_ text: String, dayCount: Int, recipes: [Recipe]) -> ([PlanningDish], [String]) {
     let blocks = text.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
       .filter { !$0.isEmpty }
@@ -92,10 +121,17 @@ public enum PlanningHandoffParser {
         let slot = MealPlanItemSlot.allCases.first(where: { $0.title.lowercased() == placement[1].lowercased() })
       else { unparsed.append(block); continue }
       let recipe = kind == "recipe" ? recipes.first { !$0.archived && $0.title.caseInsensitiveCompare(title) == .orderedSame } : nil
-      let notes = lines.dropFirst(2).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+      let content = PlanningShopLines.split(Array(lines.dropFirst(2)), allowIngredients: kind == "note")
+      var warnings: [String] = []
+      if kind == "recipe" && recipe == nil {
+        warnings.append("No library recipe matches \(title). It will be added as a note.")
+      }
+      if !content.rejected.isEmpty {
+        warnings.append("Shopping lines are only allowed on notes and must name an ingredient. Review: \(content.rejected.joined(separator: "; "))")
+      }
       dishes.append(PlanningDish(title: recipe?.title ?? title, recipeID: recipe?.id, dayOffset: day - 1, mealSlot: slot,
-        notes: notes.isEmpty ? nil : notes,
-        warning: kind == "recipe" && recipe == nil ? "No library recipe matches \(title). It will be added as a note." : nil))
+        notes: content.notes, ingredients: content.ingredients, requestedRecipe: kind == "recipe",
+        rejectedShopLines: content.rejected, warning: warnings.isEmpty ? nil : warnings.joined(separator: "\n")))
     }
     return (dishes, unparsed)
   }
@@ -176,7 +212,7 @@ public struct CalendarRangeHandoffContext: Equatable, Sendable {
     """
     Discuss the plan freely. When the cook asks to finalize, return only the deliverables requested, prefixed by their labels.
     YC-NEW-RECIPE: Put a standalone schema.org Recipe JSON-LD object on its own after this label. Over the Yes Chef tools, stage each new recipe with stage_recipe instead.
-    YC-DISHES: Separate blocks with a blank line. Begin with Recipe: <exact library title> or Note: <dish name>, then Day N - <Meal slot>, then an optional short note. Use library recipes when available.
+    YC-DISHES: Separate blocks with a blank line. Begin with Recipe: <exact library title> or Note: <dish name>, then Day N - <Meal slot>, then an optional short note. For a Note only, add Shop: <one ingredient> lines for groceries. Use library recipes when available.
     YC-PREP: Return the whole plan for loose dishes and unattached work, leaving menu dishes to their menus. Use Day N · <session>: headers, with Day 0 and below for work before Day 1. Write - task → serves, with optional Keeps: and Time: (HH:mm) lines.
     \(MenuPrepPlanClient.makeAheadAndLeftoversGuidance)
     \(MenuPrepPlanClient.timeOfDayGuidance)

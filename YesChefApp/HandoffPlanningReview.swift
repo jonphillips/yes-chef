@@ -23,8 +23,9 @@ extension HandoffReviewCoordinator {
                 _ = try MealCalendarRepository.addRecipeItem(recipeID: recipeID, on: date, mealSlot: dish.mealSlot,
                   notes: dish.notes, in: db, now: self.now, uuid: { self.uuid() })
               } else {
-                _ = try MealCalendarRepository.addNoteItem(title: dish.title, notes: dish.notes, on: date,
+                let id = try MealCalendarRepository.addNoteItem(title: dish.title, notes: dish.notes, on: date,
                   mealSlot: dish.mealSlot, in: db, now: self.now, uuid: { self.uuid() })
+                try NoteIngredientRepository.save(dish.ingredients.joined(separator: "\n"), for: .mealPlan(id), in: db, uuid: { self.uuid() })
               }
             case let .menu(menuID, day, _):
               let offset = day ?? dish.dayOffset
@@ -32,8 +33,9 @@ extension HandoffReviewCoordinator {
                 _ = try MenuRepository.addRecipeItem(menuID: menuID, recipeID: recipeID, dayOffset: offset,
                   mealSlot: dish.mealSlot, notes: dish.notes, in: db, now: self.now, uuid: { self.uuid() })
               } else {
-                _ = try MenuRepository.addNoteItem(menuID: menuID, title: dish.title, notes: dish.notes,
+                let id = try MenuRepository.addNoteItem(menuID: menuID, title: dish.title, notes: dish.notes,
                   dayOffset: offset, mealSlot: dish.mealSlot, in: db, now: self.now, uuid: { self.uuid() })
+                try NoteIngredientRepository.save(dish.ingredients.joined(separator: "\n"), for: .menu(id), in: db, uuid: { self.uuid() })
               }
             }
           }

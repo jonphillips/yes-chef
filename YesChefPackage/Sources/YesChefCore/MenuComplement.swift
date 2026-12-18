@@ -26,6 +26,7 @@ public struct MenuComplementSuggestion: Equatable, Sendable {
   /// The ingredient/spice/method detail for this one dish, stored into `MenuItem.notes` on commit
   /// (ADR-0012 Amendment 2). `nil` when the model returned only a dish name.
   public var body: String?
+  public var ingredients: [String]
   public var dayOffset: Int
   public var mealSlot: MealPlanItemSlot
 
@@ -33,12 +34,14 @@ public struct MenuComplementSuggestion: Equatable, Sendable {
     kind: MealPlanItemKind = .note,
     title: String,
     body: String? = nil,
+    ingredients: [String] = [],
     dayOffset: Int,
     mealSlot: MealPlanItemSlot
   ) {
     self.kind = kind
     self.title = title
     self.body = body
+    self.ingredients = ingredients
     self.dayOffset = dayOffset
     self.mealSlot = mealSlot
   }
@@ -51,6 +54,7 @@ public struct MenuComplementSuggestion: Equatable, Sendable {
     if let body = body?.cleanedMenuComplementText {
       text += "\n\(body)"
     }
+    for ingredient in ingredients { text += "\nShop: \(ingredient)" }
     return text
   }
 
@@ -70,8 +74,9 @@ public struct MenuComplementSuggestion: Equatable, Sendable {
       suggestion.dayOffset = Self.dayOffset(fromEditableReviewPlacementLine: placementLine) ?? suggestion.dayOffset
       suggestion.mealSlot = Self.mealSlot(fromEditableReviewPlacementLine: placementLine) ?? suggestion.mealSlot
     }
-    // Everything after the title + placement lines is the editable ingredient/detail body.
-    suggestion.body = lines.dropFirst(2).joined(separator: "\n").cleanedMenuComplementText
+    let content = PlanningShopLines.split(Array(lines.dropFirst(2)), allowIngredients: suggestion.kind == .note)
+    suggestion.body = content.notes
+    suggestion.ingredients = content.ingredients
 
     return suggestion
   }

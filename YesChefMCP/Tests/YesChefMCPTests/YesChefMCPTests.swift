@@ -817,3 +817,62 @@ private final class TestClock: @unchecked Sendable {
     lock.unlock()
   }
 }
+
+extension YesChefMCPTests {
+  @Test func noteIngredientsAreReadableAndStagedForMenus() async throws {
+    let temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: temporary) }
+    let container = ChatAccessHelperFolder.containerURL(for: "iCloud.com.jonphillips.yeschef", home: temporary)
+    let folder = ChatAccessFolder(containerURL: container, isDevelopment: false)
+    try FileManager.default.createDirectory(at: folder.exportsURL, withIntermediateDirectories: true)
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let recipe = Recipe(id: UUID(), title: "Beans", dateCreated: now, dateModified: now)
+    let lines = ["1 bunch broccolini", "1/4 cup sliced almonds"]
+    let menu = ChatAccessExport.MenuRecord(id: UUID(), title: "Week", notes: nil, dayCount: 1, modified: now, items: [
+      .init(kind: .note, title: "Broccolini", recipeID: nil, dayOffset: 0, slot: .dinner, note: nil, scale: 1, ingredients: lines),
+    ])
+    try ChatAccessExportCoding.encode(.init(generatedAt: now, device: "iPhone",
+      recipes: [.init(recipe: recipe)], menus: [menu], mealPlan: []))
+      .write(to: folder.exportsURL.appending(path: "install.json"))
+    let server = YesChefMCPServer.make(home: temporary, now: { now })
+    let listing = try #require(await server.handle(line: genericToolCall("list_menus", args: [:])))
+    let menuRef = try #require(object(toolText(listing))["menus"]?.arrayValue?.first?.objectValue?["ref"]?.stringValue)
+    let read = try #require(await server.handle(line: genericToolCall("get_menu", args: ["ref": .string(menuRef)])))
+    let item = try #require(object(toolText(read))["menu"]?.objectValue?["items"]?.arrayValue?.first?.objectValue)
+    #expect(item["ingredients"]?.arrayValue == lines.map(MCPValue.string))
+    let search = try #require(await server.handle(line: genericToolCall("search_recipes", args: ["query": .string("Beans")])))
+    let recipeRef = try #require(object(toolText(search))["recipes"]?.arrayValue?.first?.objectValue?["ref"]?.stringValue)
+    let ingredients: MCPValue = .array(lines.map(MCPValue.string))
+    let staged = try #require(await server.handle(line: genericToolCall("stage_menu", args: [
+      "title": .string("Dinner"), "items": .array([.object(["title": .string("Broccolini"), "ingredients": ingredients])]),
+    ])))
+    #expect(try object(staged)["result"]?.objectValue?["isError"] != .bool(true))
+    let inbox = HandoffInbox(root: folder.inboxURL, fileExtension: "ycmenu")
+    let file = try #require(try inbox.list().first)
+    let envelope = try JSONDecoder().decode(ChatAccessStagedMenu.self, from: Data(try inbox.read(file).utf8))
+    #expect(envelope.items.first?.ingredients == lines)
+
+    let day = try #require(await server.handle(line: genericToolCall("stage_menu_day", args: [
+      "menu": .string(menuRef), "day": .integer(0),
+      "items": .array([.object(["title": .string("Broccolini"), "ingredients": ingredients])]),
+    ])))
+    #expect(try object(day)["result"]?.objectValue?["isError"] != .bool(true))
+    let dayInbox = HandoffInbox(root: folder.inboxURL, fileExtension: "ycmenuday")
+    let dayFile = try #require(try dayInbox.list().first)
+    let dayEnvelope = try JSONDecoder().decode(ChatAccessStagedMenuDay.self, from: Data(try dayInbox.read(dayFile).utf8))
+    #expect(dayEnvelope.items.first?.ingredients == lines)
+    #expect(dayEnvelope.dayAtStage.first?.ingredients == lines)
+
+    for bad in [
+      ["ref": MCPValue.string(recipeRef), "ingredients": ingredients],
+      ["title": .string("Salad"), "ingredients": .string("2 onions")],
+      ["title": .string("Salad"), "ingredients": .array([.string(" ")])],
+      ["title": .string("Salad"), "ingredients": .array([.integer(2)])],
+    ] {
+      let response = try #require(await server.handle(line: genericToolCall("stage_menu", args: [
+        "title": .string("Dinner"), "items": .array([.object(bad)]),
+      ])))
+      #expect(try object(response)["result"]?.objectValue?["isError"] == .bool(true))
+    }
+  }
+}
