@@ -4,7 +4,9 @@
 > ingredient lines. They're parsed like a recipe's ingredients and go on the grocery list like one, without anyone
 > making a real recipe. Markup in the note's prose (asterisks) was rejected.
 
-Status: **Proposed** — 2026-12-17. Brief: [`note-item-ingredients`](../efforts/note-item-ingredients.md).
+Status: **Accepted** — 2026-12-17, on the merge of plan PR [#589](https://github.com/jonphillips/yes-chef/pull/589).
+Built in [#590](https://github.com/jonphillips/yes-chef/pull/590) (S1) and [#591](https://github.com/jonphillips/yes-chef/pull/591) (S2).
+Brief: [`note-item-ingredients`](../efforts/archive/note-item-ingredients.md).
 Origin: Jon, 2026-12-17. Some dishes are a note, not a recipe, including note items ChatGPT stages. He wanted to roast
 broccolini with sliced almonds, put that on the calendar as a note, and still have the broccolini and almonds go on the
 grocery list. He chose a per-note ingredient list over asterisks, and note items only for now.
