@@ -51,9 +51,10 @@ from a note (ADR-0036) seeds the draft's ingredients from the note's lines when 
 Adding a calendar day, range, menu, menu day, placement, or single item adds a note item's lines the way it adds a
 recipe's. They go through the same draft path, so name fixes, pantry assumptions, store areas, the two-trip split, and
 the item's `scale` all apply. A note with no lines contributes nothing, as today. Its sources keep today's origins
-(`.calendarItem`, `.menu`, `.menuPlacement`), `recipeID` is nil, `sourceSubtitle` is the note's title, and a new
-nullable, loose `groceryItemSources.noteIngredientID` names the line. Measure merging and grocery notes resolve a
-source through either column. The add sheet lists note lines beside recipe lines, so line selection names either kind
+(`.calendarItem`, `.menu`, `.menuPlacement`), `recipeID` is nil, the note's title stands where a recipe's
+title would (`sourceTitle` on a calendar item, `sourceSubtitle` on a menu dish), and a new nullable, loose
+`groceryItemSources.noteIngredientID` names the line. Measure merging and grocery notes resolve a source through
+either column. The add sheet lists note lines beside recipe lines, so line selection names either kind
 of line. In Swift that's an enum, not two optional IDs.
 
 ### D4 — The note editor owns the list

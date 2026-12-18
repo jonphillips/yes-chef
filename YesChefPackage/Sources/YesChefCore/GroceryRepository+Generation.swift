@@ -174,7 +174,7 @@ extension GroceryRepository {
     } else {
       source = GroceryItemSourceDraft(origin: .calendarItem, mealPlanItemID: item.id,
         scheduledDate: item.scheduledDate, mealSlot: item.mealSlot,
-        sourceTitle: recipe?.title ?? "Meal Calendar", sourceSubtitle: item.kind == .note ? item.title : item.mealSlot.title)
+        sourceTitle: recipe?.title ?? item.title, sourceSubtitle: item.mealSlot.title)
     }
     if item.kind == .note {
       let parent: NoteIngredientParent = menuItem.map { .menu($0.id) } ?? .mealPlan(item.id)
