@@ -108,11 +108,11 @@ struct GroceryTripModelTests {
       let defaultTrips: [String: GroceryTrip] = ["onion": .advance, "cilantro": .advance, "turkey": .fresh]
       #expect(model.confirmIngredientSelectionButtonTapped(
         context: GroceryIngredientSelectionContext(source: .menu(menuID), title: "Thanksgiving", subtitle: "Menu"),
-        selectedIngredientLineIDs: Set(choices.map(\.line.id)),
+        selectedIngredientLineIDs: Set(choices.map(\.lineID)),
         mealRows: [],
         choices: choices,
         tripByLineID: Dictionary(uniqueKeysWithValues: choices.map { choice in
-          (choice.line.id, defaultTrips[choice.line.canonicalIngredientName ?? ""] ?? .fresh)
+          (choice.lineID, defaultTrips[choice.line.canonicalIngredientName ?? ""] ?? .fresh)
         }),
         switches: ["cilantro": .advance]
       ))
@@ -131,7 +131,7 @@ struct GroceryTripModelTests {
 
       #expect(model.confirmIngredientSelectionButtonTapped(
         context: GroceryIngredientSelectionContext(source: .menu(menuID), title: "Thanksgiving", subtitle: "Menu"),
-        selectedIngredientLineIDs: Set(choices.map(\.line.id)),
+        selectedIngredientLineIDs: Set(choices.map(\.lineID)),
         mealRows: [],
         choices: choices
       ))
@@ -139,7 +139,7 @@ struct GroceryTripModelTests {
       #expect(listsAfterUnsplitAdd.map(\.title).sorted() == ["Thanksgiving — Advance", "Thanksgiving — Fresh"])
       #expect(model.selectedListID == lists.first(where: { $0.title.hasSuffix("Advance") })?.id)
 
-      let dayOneChoices = choices.filter { $0.recipe.id == otherRecipeID }
+      let dayOneChoices = choices.filter { $0.recipe?.id == otherRecipeID }
       #expect(model.confirmIngredientSelectionButtonTapped(
         context: GroceryIngredientSelectionContext(
           source: .menuDay(menuID, dayOffset: 1),
@@ -147,11 +147,11 @@ struct GroceryTripModelTests {
           subtitle: "Thanksgiving",
           tripListTitle: "Thanksgiving"
         ),
-        selectedIngredientLineIDs: Set(dayOneChoices.map(\.line.id)),
+        selectedIngredientLineIDs: Set(dayOneChoices.map(\.lineID)),
         mealRows: [],
         choices: dayOneChoices,
         tripByLineID: Dictionary(uniqueKeysWithValues: dayOneChoices.map { choice in
-          (choice.line.id, defaultTrips[choice.line.canonicalIngredientName ?? ""] ?? .fresh)
+          (choice.lineID, defaultTrips[choice.line.canonicalIngredientName ?? ""] ?? .fresh)
         })
       ))
       #expect(try database.read { db in try GroceryList.fetchAll(db).map(\.title).sorted() }
@@ -195,7 +195,7 @@ struct GroceryTripModelTests {
       let selectionModel = GroceryIngredientSelectionModel(choices: choices, fixes: .empty, planning: nil)
       selectionModel.isSplitIntoTrips = true
       selectionModel.loadTrips(["onion": .fresh])
-      selectionModel.switchTrip(for: lineID)
+      selectionModel.switchTrip(for: .recipe(lineID))
       #expect(selectionModel.splitAdd?.switches["onion"] == .advance)
       selectionModel.isSplitIntoTrips = false
       #expect(selectionModel.splitAdd.map { _ in false } ?? true)
@@ -203,7 +203,7 @@ struct GroceryTripModelTests {
       let splitAdd = selectionModel.splitAdd
       #expect(groceryModel.confirmIngredientSelectionButtonTapped(
         context: GroceryIngredientSelectionContext(source: .menu(SampleUUIDSequence.uuid(90_735)), title: "Dinner", subtitle: "Menu"),
-        selectedIngredientLineIDs: [lineID],
+        selectedIngredientLineIDs: [.recipe(lineID)],
         mealRows: [],
         choices: choices,
         tripByLineID: splitAdd?.tripByLineID,
@@ -248,8 +248,8 @@ struct GroceryTripModelTests {
     #expect(model.supportsFreshDay)
     #expect(model.freshDayOptions == [0, 1, 2])
     model.freshDayOffset = 1  // Wed Dec 23
-    #expect(model.trip(for: earlyLineID) == .advance)
-    #expect(model.trip(for: lateLineID) == .fresh)
+    #expect(model.trip(for: .recipe(earlyLineID)) == .advance)
+    #expect(model.trip(for: .recipe(lateLineID)) == .fresh)
   }
 
   @Test
@@ -290,16 +290,16 @@ struct GroceryTripModelTests {
     model.loadTrips(["cream": .fresh, "onion": .advance])
 
     #expect(model.freshDayOffset == 3)
-    #expect(model.trip(for: pieLineID) == .advance)
-    #expect(model.neededDayLabel(for: pieLineID) == "Needed Day 3")
-    model.switchTrip(for: turkeyLineID)
-    #expect(model.trip(for: turkeyLineID) == .fresh)
+    #expect(model.trip(for: .recipe(pieLineID)) == .advance)
+    #expect(model.neededDayLabel(for: .recipe(pieLineID)) == "Needed Day 3")
+    model.switchTrip(for: .recipe(turkeyLineID))
+    #expect(model.trip(for: .recipe(turkeyLineID)) == .fresh)
     #expect(model.switchedTripsByCanonicalName["onion"] == .fresh)
 
     model.freshDayOffset = 1
-    #expect(model.trip(for: pieLineID) == .fresh)
-    #expect(model.neededDayLabel(for: pieLineID) == nil)
-    #expect(model.trip(for: turkeyLineID) == .fresh)
+    #expect(model.trip(for: .recipe(pieLineID)) == .fresh)
+    #expect(model.neededDayLabel(for: .recipe(pieLineID)) == nil)
+    #expect(model.trip(for: .recipe(turkeyLineID)) == .fresh)
     #expect(model.switchedTripsByCanonicalName["onion"] == .fresh)
   }
 
@@ -365,13 +365,13 @@ struct GroceryTripModelTests {
       )
       tripModel.isSplitIntoTrips = true
       tripModel.loadTrips(["cream": .fresh])
-      tripModel.switchTrip(for: earlyLineIDs[0])
-      #expect(tripModel.trip(for: earlyLineIDs[0]) == .fresh)
+      tripModel.switchTrip(for: .recipe(earlyLineIDs[0]))
+      #expect(tripModel.trip(for: .recipe(earlyLineIDs[0])) == .fresh)
       #expect(tripModel.switchedTripsByCanonicalName.isEmpty)
       let splitAdd = tripModel.splitAdd
       #expect(model.confirmIngredientSelectionButtonTapped(
         context: GroceryIngredientSelectionContext(source: .menu(menuID), title: "Make ahead", subtitle: "Menu"),
-        selectedIngredientLineIDs: Set(choices.map(\.line.id)),
+        selectedIngredientLineIDs: Set(choices.map(\.lineID)),
         mealRows: [],
         choices: choices,
         tripByLineID: splitAdd?.tripByLineID,
@@ -540,12 +540,12 @@ extension GroceryTripModelTests {
       let uncovered = try #require(presentation.calendarRows.first {
         $0.item.recipeID == recipe && $0.id != coveredRow.id
       })
-      #expect(selections[uncovered.id] == [line])
+      #expect(selections[uncovered.id] == [.recipe(line)])
       var context = presentation.context
       context.tripListTitle = "Christmas"
       #expect(model.confirmIngredientSelectionButtonTapped(
-        context: context, selectedIngredientLineIDs: [line, menuLine], mealRows: presentation.calendarRows,
-        choices: presentation.choices, tripByLineID: [line: .advance, menuLine: .fresh], calendarSelections: selections
+        context: context, selectedIngredientLineIDs: [.recipe(line), .recipe(menuLine)], mealRows: presentation.calendarRows,
+        choices: presentation.choices, tripByLineID: [.recipe(line): .advance, .recipe(menuLine): .fresh], calendarSelections: selections
       ))
       let sources = try await database.read { db in try GroceryItemSource.fetchAll(db) }
       #expect(sources.filter { $0.mealPlanItemID == covered }.count == 1)

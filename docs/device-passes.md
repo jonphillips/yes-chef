@@ -40,6 +40,7 @@ Dev, on CloudKit Development.
 - **handoff-paste-errors:** On iPad, in Browser capture a recipe with comments, choose Curate and Copy Prompt, then paste a return with a commentNumbers list missing its brackets → the alert identifies invalid JSON and its line and column without mentioning a contract marker. Fix the brackets and paste everything on one line → the tips appear for review. ([brief](efforts/archive/handoff-paste-errors.md))
 - **bring-in-places-by-time:** On iPad, in the Christmas menu (multi-day, timed prep), Add Menu a menu whose prep has a time on one of those days → the copied step sits at its time among that day's steps, not at the bottom. In an Adjust hand-off, paste a brief that lists three changes → the review shows all three. ([brief](efforts/archive/bring-in-places-by-time.md))
 - **serve-with-edits-survive:** TestFlight after the CloudKit deploy, iPhone then iPad. On a recipe with suggested Serve With items, edit a suggestion’s title → it reads Suggested, edited. Regenerate Serve With → the edited item keeps your words and unedited suggestions are replaced. Open the recipe on iPad → the edited item matches. ([brief](efforts/archive/serve-with-edits-survive.md))
+- **note-item-ingredients S1:** TestFlight after the CloudKit deploy, iPhone then iPad. On tonight’s calendar add a note “Roast broccolini” with 1 bunch broccolini and 1/4 cup sliced almonds → Add the day to Groceries → both appear with the note’s title as source. Remove the note’s contribution → both go. Open the note on iPad → the same lines appear. ([brief](efforts/note-item-ingredients.md))
 
 ## Held
 
@@ -57,6 +58,7 @@ Dev, on CloudKit Development.
   procedure gates it** (quiesce peers → restore on one → reinstall peers). When it runs, follow that procedure —
   and **Undo Last Restore** is untested at all and rode the same broken binding as restore, so exercise it too.
   `PROD-CUTOVER.md` Step 9 has since run a real-device restore; Undo Last Restore still has no recorded pass.
+- **note-item-ingredients CloudKit deploy (Held):** Architect imports mealPlanItemIngredients, menuItemIngredients and groceryItemSources noteIngredientID into Development with cktool → Jon deploys them to Production → only then upload a TestFlight build containing S1. ([brief](efforts/note-item-ingredients.md))
 
 ## Run sheet
 

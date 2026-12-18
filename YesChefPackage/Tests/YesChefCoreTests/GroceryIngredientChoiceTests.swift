@@ -76,7 +76,7 @@ extension RecipeCoreTests {
         )
 
         let choices = try GroceryIngredientChoiceRequest(recipeIDs: [recipeID]).fetch(db)
-        expectNoDifference(choices.map(\.recipe.title), ["Lime Pasta"])
+        expectNoDifference(choices.map(\.title), ["Lime Pasta"])
         expectNoDifference(choices.map(\.line.originalText), ["2 tablespoons lime juice"])
         expectNoDifference(
           try GroceryIngredientChoiceRequest(recipeIDs: [otherRecipeID]).fetch(db).map(\.line.originalText),

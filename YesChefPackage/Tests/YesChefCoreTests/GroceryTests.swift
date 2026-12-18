@@ -642,7 +642,7 @@ extension RecipeCoreTests {
           in: db,
           now: now,
           uuid: { uuids.next() },
-          includedIngredientLineIDs: [flourLineID, butterLineID]
+          includedIngredientLineIDs: [.recipe(flourLineID), .recipe(butterLineID)]
         )
         let rows = try GroceryItemListRequest().fetch(db)
           .filter { itemIDs.contains($0.id) }

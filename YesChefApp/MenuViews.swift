@@ -732,6 +732,7 @@ struct MenuItemEditorView: View {
   @State private var selectedRecipeID: Recipe.ID?
   @State private var noteTitle = ""
   @State private var notes = ""
+  @State private var ingredients = ""
   @State private var recipeSearchText = ""
 
   let model: MenuLibraryModel
@@ -746,6 +747,7 @@ struct MenuItemEditorView: View {
     _selectedRecipeID = State(wrappedValue: context.recipeID)
     _noteTitle = State(wrappedValue: context.noteTitle)
     _notes = State(wrappedValue: context.notes)
+    _ingredients = State(wrappedValue: context.ingredients)
   }
 
   private var dayOffsets: [Int] {
@@ -835,6 +837,7 @@ struct MenuItemEditorView: View {
         Section("Note") {
           StackedTextField(title: "Title", text: $noteTitle, prompt: "Prep reminder")
           StackedTextEditor(title: "Details", text: $notes, minHeight: 120)
+          StackedTextEditor(title: "Ingredients (one per line)", text: $ingredients, minHeight: 80)
         }
       }
     }
@@ -886,6 +889,7 @@ struct MenuItemEditorView: View {
           itemID: itemID,
           title: noteTitle,
           notes: notes,
+          ingredients: ingredients,
           dayOffset: dayOffset,
           mealSlot: mealSlot
         ) {
@@ -896,6 +900,7 @@ struct MenuItemEditorView: View {
           menuID: context.menuID,
           title: noteTitle,
           notes: notes,
+          ingredients: ingredients,
           dayOffset: dayOffset,
           mealSlot: mealSlot
         ) {

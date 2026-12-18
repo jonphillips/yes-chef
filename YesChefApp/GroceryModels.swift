@@ -352,29 +352,15 @@ final class GroceryLibraryModel {
     }
   }
 
-  func calendarRangePresentation(from: Date, to: Date) async throws -> GroceryIngredientSelectionPresentation {
-    try await database.read { db in
-      let rows = try GroceryCalendarRange.rows(from: from, to: to, in: db)
-      let choices = try GroceryIngredientChoiceRequest(recipeIDs: Set(rows.compactMap(\.item.recipeID))).fetch(db)
-      let title = GroceryCalendarRange.title(from: from, to: to)
-      return GroceryIngredientSelectionPresentation(
-        context: .init(source: .calendarRange(from: from, to: to), title: title, subtitle: "Meal Calendar"),
-        choices: choices,
-        calendarRows: rows,
-        neededBy: GroceryCalendarRange.neededByDayOffsets(from: from, rows: rows, prepSteps: try PrepPlanStepRecord.fetchAll(db)),
-        coverage: GroceryCoverage.listTitles(for: rows, sources: try GroceryItemSource.fetchAll(db),
-          lists: try GroceryList.fetchAll(db), items: try GroceryItem.fetchAll(db))
-      )
-    }
-  }
-
   func selectMenuButtonTapped(menuID: CoreMenu.ID) {
     guard let menu = menuRows.first(where: { $0.menu.id == menuID })?.menu else { return }
     Task {
       do {
         let presentation = try await database.read { db in
-          let recipeIDs = try GroceryMenuRecipeIDsRequest(menuID: menu.id).fetch(db)
-          let choices = try GroceryIngredientChoiceRequest(recipeIDs: recipeIDs).fetch(db)
+          let items = try MenuItem.where { $0.menuID.eq(menu.id) }.fetchAll(db)
+          let choices = try GroceryIngredientChoiceRequest(
+            recipeIDs: Set(items.compactMap(\.recipeID)), menuItems: items
+          ).fetch(db)
           let title = try Menu.find(menu.id).fetchOne(db)?.title ?? menu.title
           let detail = try MenuDetailRequest(menuID: menu.id).fetch(db)
           return GroceryIngredientSelectionPresentation(
@@ -407,9 +393,12 @@ final class GroceryLibraryModel {
     Task {
       do {
         let presentation = try await database.read { db -> GroceryIngredientSelectionPresentation? in
-          let recipeIDs = try GroceryMenuRecipeIDsRequest(menuID: menu.id, dayOffset: dayOffset).fetch(db)
-          guard !recipeIDs.isEmpty else { return nil }
-          let choices = try GroceryIngredientChoiceRequest(recipeIDs: recipeIDs).fetch(db)
+          let items = try MenuItem.where { $0.menuID.eq(menu.id) }.fetchAll(db)
+            .filter { $0.dayOffset == dayOffset }
+          let choices = try GroceryIngredientChoiceRequest(
+            recipeIDs: Set(items.compactMap(\.recipeID)), menuItems: items
+          ).fetch(db)
+          guard !choices.isEmpty else { return nil }
           let currentMenu = try Menu.find(menu.id).fetchOne(db) ?? menu
           let placements = try MenuPlacement.where { $0.menuID.eq(menu.id) }.fetchAll(db)
           let detail = try MenuDetailRequest(menuID: menu.id).fetch(db)
@@ -507,12 +496,12 @@ final class GroceryLibraryModel {
 
   func confirmIngredientSelectionButtonTapped(
     context: GroceryIngredientSelectionContext,
-    selectedIngredientLineIDs: Set<IngredientLine.ID>,
+    selectedIngredientLineIDs: Set<GroceryIngredientLineID>,
     mealRows: [MealPlanItemRowData],
     choices: [GroceryIngredientChoice],
-    tripByLineID: [IngredientLine.ID: GroceryTrip]? = nil,
+    tripByLineID: [GroceryIngredientLineID: GroceryTrip]? = nil,
     switches: [String: GroceryTrip] = [:],
-    calendarSelections: [MealPlanItemRowID: Set<IngredientLine.ID>]? = nil
+    calendarSelections: [MealPlanItemRowID: Set<GroceryIngredientLineID>]? = nil
   ) -> Bool {
     guard !selectedIngredientLineIDs.isEmpty else {
       errorMessage = "Select at least one ingredient."
@@ -524,11 +513,11 @@ final class GroceryLibraryModel {
       let selectedListID = selectedListID
       let result = try database.write { db -> (CoreGroceryList.ID, Int, Int)? in
         if let tripByLineID {
-          var lineIDsByTrip: [GroceryTrip: Set<IngredientLine.ID>] = [:]
+          var lineIDsByTrip: [GroceryTrip: Set<GroceryIngredientLineID>] = [:]
           for choice in choices {
-            guard selectedIngredientLineIDs.contains(choice.line.id) else { continue }
-            let trip = tripByLineID[choice.line.id] ?? .fresh
-            lineIDsByTrip[trip, default: []].insert(choice.line.id)
+            guard selectedIngredientLineIDs.contains(choice.lineID) else { continue }
+            let trip = tripByLineID[choice.lineID] ?? .fresh
+            lineIDsByTrip[trip, default: []].insert(choice.lineID)
           }
           var advanceListID: CoreGroceryList.ID?
           var freshListID: CoreGroceryList.ID?
@@ -540,7 +529,7 @@ final class GroceryLibraryModel {
             )
             advanceListID = listID
             try addSelectedIngredients(
-              context: context, selectedIDs: advanceIDs, mealRows: mealRows, calendarSelections: calendarSelections,
+              context: context, selectedIDs: advanceIDs, choices: choices, mealRows: mealRows, calendarSelections: calendarSelections,
               groceryListID: listID, in: db
             )
           }
@@ -550,7 +539,7 @@ final class GroceryLibraryModel {
             )
             freshListID = listID
             try addSelectedIngredients(
-              context: context, selectedIDs: freshIDs, mealRows: mealRows, calendarSelections: calendarSelections,
+              context: context, selectedIDs: freshIDs, choices: choices, mealRows: mealRows, calendarSelections: calendarSelections,
               groceryListID: listID, in: db
             )
           }
@@ -565,7 +554,7 @@ final class GroceryLibraryModel {
           uuid: { uuid() }
         )
         try addSelectedIngredients(
-          context: context, selectedIDs: selectedIngredientLineIDs, mealRows: mealRows, calendarSelections: calendarSelections,
+          context: context, selectedIDs: selectedIngredientLineIDs, choices: choices, mealRows: mealRows, calendarSelections: calendarSelections,
           groceryListID: listID, in: db
         )
         return (listID, selectedIngredientLineIDs.count, 0)
@@ -613,38 +602,41 @@ final class GroceryLibraryModel {
 private extension GroceryLibraryModel {
   func addSelectedIngredients(
     context: GroceryIngredientSelectionContext,
-    selectedIDs: Set<IngredientLine.ID>,
+    selectedIDs: Set<GroceryIngredientLineID>,
+    choices: [GroceryIngredientChoice],
     mealRows: [MealPlanItemRowData],
-    calendarSelections: [MealPlanItemRowID: Set<IngredientLine.ID>]?,
+    calendarSelections: [MealPlanItemRowID: Set<GroceryIngredientLineID>]?,
     groceryListID: CoreGroceryList.ID,
     in db: Database
   ) throws {
+    let included = Set(choices.filter { selectedIDs.contains($0.lineID) }.map(\.lineID))
     switch context.source {
     case let .recipe(recipeID, scaleContext):
       switch scaleContext {
       case .recipe:
         try GroceryRepository.addRecipe(recipeID: recipeID, groceryListID: groceryListID, in: db, now: now,
-          uuid: { uuid() }, includedIngredientLineIDs: selectedIDs)
+          uuid: { uuid() }, includedIngredientLineIDs: included)
       case let .mealPlanItem(itemID):
         try GroceryRepository.addMealPlanItem(itemID: itemID, groceryListID: groceryListID, in: db, now: now,
-          uuid: { uuid() }, includedIngredientLineIDs: selectedIDs)
+          uuid: { uuid() }, includedIngredientLineIDs: included)
       case let .menuItem(itemID):
         try GroceryRepository.addMenuItem(itemID: itemID, groceryListID: groceryListID, in: db, now: now,
-          uuid: { uuid() }, includedIngredientLineIDs: selectedIDs)
+          uuid: { uuid() }, includedIngredientLineIDs: included)
       }
     case .calendarRange:
       for row in mealRows {
         let lines = selectedIDs.intersection(calendarSelections?[row.id] ?? selectedIDs)
         guard !lines.isEmpty else { continue }
+        let includedLines = Set(choices.filter { lines.contains($0.lineID) }.map(\.lineID))
         try GroceryRepository.addMealPlanRows([row],
-          groceryListID: groceryListID, in: db, now: now, uuid: { uuid() }, includedIngredientLineIDs: lines)
+          groceryListID: groceryListID, in: db, now: now, uuid: { uuid() }, includedIngredientLineIDs: includedLines)
       }
     case let .menu(menuID):
       try GroceryRepository.addMenu(menuID: menuID, groceryListID: groceryListID, in: db, now: now,
-        uuid: { uuid() }, includedIngredientLineIDs: selectedIDs)
+        uuid: { uuid() }, includedIngredientLineIDs: included)
     case let .menuDay(menuID, dayOffset):
       try GroceryRepository.addMenu(menuID: menuID, groceryListID: groceryListID, in: db, now: now,
-        uuid: { uuid() }, includedIngredientLineIDs: selectedIDs, dayOffset: dayOffset)
+        uuid: { uuid() }, includedIngredientLineIDs: included, dayOffset: dayOffset)
     }
   }
 }

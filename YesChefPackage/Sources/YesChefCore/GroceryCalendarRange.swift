@@ -8,39 +8,56 @@ public enum GroceryCalendarRange {
     return Calendar.current.isDate(from, inSameDayAs: to) ? first : "\(first) – \(to.formatted(format))"
   }
 
-  /// Lossless selection of recipe rows, retaining each placement's provenance.
+  /// Selects shoppable dishes while retaining each placement's provenance.
   public static func rows(from: Date, to: Date, in db: Database) throws -> [MealPlanItemRowData] {
     let calendar = Calendar.current
     let start = calendar.startOfDay(for: from)
     let end = calendar.startOfDay(for: to)
     return try MealCalendarProjection.rows(in: db).filter {
       let day = calendar.startOfDay(for: $0.item.scheduledDate)
-      return day >= start && day <= end && $0.item.kind == .recipe && $0.item.recipeID != nil
+      let shoppable = ($0.item.kind == .recipe && $0.item.recipeID != nil)
+        || ($0.item.kind == .note && !$0.noteIngredientLines.isEmpty)
+      return day >= start && day <= end && shoppable
     }
   }
 
-  /// Intentionally projects each recipe to its earliest needed day within the selected range.
   public static func neededByDayOffsets(
-    from: Date,
-    rows: [MealPlanItemRowData],
-    prepSteps: [PrepPlanStepRecord]
+    from: Date, rows: [MealPlanItemRowData], prepSteps: [PrepPlanStepRecord]
   ) -> [Recipe.ID: Int] {
-    let calendar = Calendar.current
-    let start = calendar.startOfDay(for: from)
     var result: [Recipe.ID: Int] = [:]
     for row in rows {
       guard let recipeID = row.item.recipeID else { continue }
-      var needed = row.item.scheduledDate
-      if let item = row.menuItem, let placement = row.menuPlacement {
-        let dates = prepSteps.filter { $0.menuID == item.menuID && $0.sourceDish == item.id }
-          .compactMap(\.workDayOffset)
-          .compactMap { MenuPlacementDay.date(for: $0, from: placement) }
-        needed = dates.min() ?? needed
-      }
-      let offset = calendar.dateComponents([.day], from: start, to: calendar.startOfDay(for: needed)).day ?? 0
+      let offset = neededDayOffset(for: row, from: from, prepSteps: prepSteps)
       result[recipeID] = min(result[recipeID] ?? offset, offset)
     }
     return result
+  }
+
+  public static func neededByNoteDayOffsets(
+    from: Date, rows: [MealPlanItemRowData], prepSteps: [PrepPlanStepRecord]
+  ) -> [NoteIngredientParent: Int] {
+    var result: [NoteIngredientParent: Int] = [:]
+    for row in rows where row.item.kind == .note {
+      let parent: NoteIngredientParent = row.menuItem.map { .menu($0.id) } ?? .mealPlan(row.item.id)
+      let offset = neededDayOffset(for: row, from: from, prepSteps: prepSteps)
+      result[parent] = min(result[parent] ?? offset, offset)
+    }
+    return result
+  }
+
+  private static func neededDayOffset(
+    for row: MealPlanItemRowData, from: Date, prepSteps: [PrepPlanStepRecord]
+  ) -> Int {
+    let calendar = Calendar.current
+    var needed = row.item.scheduledDate
+    if let item = row.menuItem, let placement = row.menuPlacement {
+      let dates = prepSteps.filter { $0.menuID == item.menuID && $0.sourceDish == item.id }
+        .compactMap(\.workDayOffset)
+        .compactMap { MenuPlacementDay.date(for: $0, from: placement) }
+      needed = dates.min() ?? needed
+    }
+    return calendar.dateComponents([.day], from: calendar.startOfDay(for: from),
+      to: calendar.startOfDay(for: needed)).day ?? 0
   }
 }
 
@@ -66,7 +83,7 @@ public enum GroceryCoverage {
   }
 
   public static func matches(_ row: MealPlanItemRowData, source: GroceryItemSource) -> Bool {
-    guard row.item.kind == .recipe else { return false }
+    guard row.item.kind == .recipe || row.item.kind == .note else { return false }
     if let item = row.menuItem, let placement = row.menuPlacement {
       return source.menuItemID == item.id
         && (source.menuPlacementID == nil || source.menuPlacementID == placement.id)
@@ -99,7 +116,7 @@ public struct GroceryCoverageIndex: Equatable, Sendable {
   }
 
   public func contains(_ row: MealPlanItemRowData) -> Bool {
-    guard row.item.kind == .recipe else { return false }
+    guard row.item.kind == .recipe || row.item.kind == .note else { return false }
     if let item = row.menuItem, let placement = row.menuPlacement {
       return wholeMenus.contains(item.id) || placements.contains(Placement(item: item.id, placement: placement.id))
     }

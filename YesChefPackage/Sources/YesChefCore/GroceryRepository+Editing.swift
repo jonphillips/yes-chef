@@ -91,9 +91,15 @@ extension GroceryRepository {
   ) throws -> NoteParts {
     guard let notes = notes?.nonEmptyGroceryText else { return NoteParts() }
     for source in sources {
-      guard let lineID = source.ingredientLineID,
-            let line = try IngredientLine.find(lineID).fetchOne(db),
-            let recipeNotes = line.groceryNotes,
+      let line: GroceryIngredientLine?
+      if let id = source.ingredientLineID {
+        line = try IngredientLine.find(id).fetchOne(db).map(GroceryIngredientLine.init)
+      } else if source.noteIngredientID != nil {
+        line = try NoteIngredientRepository.groceryLine(for: source, in: db)
+      } else {
+        line = nil
+      }
+      guard let recipeNotes = line?.groceryNotes,
             CanonicalIngredient.canonicalText(notes) == CanonicalIngredient.canonicalText(recipeNotes)
       else { continue }
       return NoteParts(typed: nil, recipe: notes)

@@ -33,3 +33,51 @@ struct MenuPlacementDeletionContext: Identifiable, Hashable, Sendable {
 
   var id: MenuPlacement.ID { placementID }
 }
+
+struct MenuItemDraftContext: Hashable, Sendable {
+  var itemID: MenuItem.ID?
+  var menuID: CoreMenu.ID
+  var menuTitle: String
+  var dayCount: Int
+  var kind: MealPlanItemKind = .recipe
+  var dayOffset: Int = 0
+  var mealSlot: MealPlanItemSlot = .dinner
+  var recipeID: Recipe.ID?
+  var noteTitle: String = ""
+  var notes: String = ""
+  var ingredients: String = ""
+
+  var isEditing: Bool { itemID != nil }
+}
+
+struct MenuItemDeletionContext: Identifiable, Hashable, Sendable {
+  var itemID: MenuItem.ID
+  var title: String
+
+  var id: MenuItem.ID { itemID }
+}
+
+struct MenuBringInPresentation: Hashable, Identifiable {
+  var menuID: CoreMenu.ID
+  var menuTitle: String
+  var offer: MenuBringInOffer
+
+  var id: CoreMenu.ID { menuID }
+
+  var message: String {
+    var lines: [String] = []
+    if offer.looseCalendarItemCount > 0 {
+      let count = offer.looseCalendarItemCount
+      lines.append("\(count) calendar item\(count == 1 ? "" : "s")")
+    }
+    lines += offer.containedPlacements.map { placement in
+      let dishes = "\(placement.dishCount) dish\(placement.dishCount == 1 ? "" : "es")"
+      let steps = "\(placement.prepStepCount) prep step\(placement.prepStepCount == 1 ? "" : "s")"
+      return "\(placement.title) — \(dishes), \(steps)"
+    }
+    lines += offer.partiallyOverlappingMenuTitles.map {
+      "\($0) overlaps these days but runs past them, so it stays as is."
+    }
+    return lines.joined(separator: "\n")
+  }
+}

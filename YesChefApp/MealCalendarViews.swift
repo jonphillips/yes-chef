@@ -423,6 +423,7 @@ struct MealPlanItemEditorView: View {
   @State private var selectedRecipeIDs: Set<Recipe.ID>
   @State private var noteTitle = ""
   @State private var notes = ""
+  @State private var ingredients = ""
   @State private var recipeSearchText = ""
 
   let model: MealCalendarModel
@@ -438,6 +439,7 @@ struct MealPlanItemEditorView: View {
     _selectedRecipeIDs = State(wrappedValue: Set([context.recipeID].compactMap(\.self)))
     _noteTitle = State(wrappedValue: context.title)
     _notes = State(wrappedValue: context.notes)
+    _ingredients = State(wrappedValue: context.ingredients)
   }
 
   private var filteredRecipeRows: [RecipeListRowData] {
@@ -548,6 +550,7 @@ struct MealPlanItemEditorView: View {
             text: $notes,
             minHeight: 120
           )
+          StackedTextEditor(title: "Ingredients (one per line)", text: $ingredients, minHeight: 80)
         }
       }
     }
@@ -607,6 +610,7 @@ struct MealPlanItemEditorView: View {
         itemID: context.itemID,
         title: noteTitle,
         notes: notes,
+        ingredients: ingredients,
         date: scheduledDate,
         mealSlot: mealSlot
       ) {

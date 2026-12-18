@@ -18,24 +18,30 @@ struct MenuBringInCandidates {
   var partiallyOverlappingMenuTitles: [String]
 }
 
+private struct MenuContentsCopy {
+  var itemIDs: [MenuItem.ID: MenuItem.ID]
+  var noteIDs: [MenuItem.ID: [UUID: UUID]]
+}
+
 private struct MenuPlacementItemKey: Hashable {
   var placementID: MenuPlacement.ID
   var itemID: MenuItem.ID
 }
 
 extension MenuRepository {
-  static func copyMenuContents(
+  private static func copyMenuContents(
     sourceMenu: Menu,
     into targetMenuID: Menu.ID,
     dayShift: Int,
     in db: Database,
     now: Date,
     uuid: () -> UUID
-  ) throws -> [MenuItem.ID: MenuItem.ID] {
+  ) throws -> MenuContentsCopy {
     let sourceItems = try MenuItem.where { $0.menuID.eq(sourceMenu.id) }.fetchAll(db)
       .sorted(by: areMenuItemsInBringInOrder)
     let sourceSteps = try PrepPlanStepRepository.steps(for: sourceMenu.id, in: db)
     var copiedItemIDs: [MenuItem.ID: MenuItem.ID] = [:]
+    var copiedNoteIDs: [MenuItem.ID: [UUID: UUID]] = [:]
     for source in sourceItems {
       let dayOffset = source.dayOffset + dayShift
       let item = MenuItem(
@@ -45,6 +51,10 @@ extension MenuRepository {
         dateCreated: source.dateCreated, dateModified: now, scale: source.scale
       )
       try MenuItem.insert { item }.execute(db)
+      if source.kind == .note {
+        copiedNoteIDs[source.id] = try NoteIngredientRepository.copy(
+          from: .menu(source.id), to: .menu(item.id), in: db, uuid: uuid)
+      }
       copiedItemIDs[source.id] = item.id
     }
     var copiedSteps: [PrepPlanStepRecord] = []
@@ -68,7 +78,7 @@ extension MenuRepository {
       ))
     }
     try PrepPlanStepRepository.insertPlaced(copiedSteps, into: targetMenuID, in: db)
-    return copiedItemIDs
+    return MenuContentsCopy(itemIDs: copiedItemIDs, noteIDs: copiedNoteIDs)
   }
 
   public static func addMenuOffer(targetMenuID: Menu.ID, in db: Database) throws -> MenuAddMenuOffer {
@@ -266,6 +276,8 @@ extension MenuRepository {
     let targetPlacement = candidates.targetPlacement
     var newItemIDsByCalendarItemID: [MealPlanItem.ID: MenuItem.ID] = [:]
     var newItemIDsByPlacementItem: [MenuPlacementItemKey: MenuItem.ID] = [:]
+    var noteIDsByCalendarItem: [MealPlanItem.ID: [UUID: UUID]] = [:]
+    var noteIDsByPlacementItem: [MenuPlacementItemKey: [UUID: UUID]] = [:]
     var deletedPlacementIDs: Set<MenuPlacement.ID> = []
 
     for source in candidates.looseItems {
@@ -278,17 +290,23 @@ extension MenuRepository {
         dateCreated: source.dateCreated, dateModified: now, scale: source.scale
       )
       try MenuItem.insert { item }.execute(db)
+      if source.kind == .note {
+        noteIDsByCalendarItem[source.id] = try NoteIngredientRepository.copy(
+          from: .mealPlan(source.id), to: .menu(item.id), in: db, uuid: uuid)
+      }
       newItemIDsByCalendarItemID[source.id] = item.id
     }
 
     for candidate in candidates.containedPlacements {
       let sourcePlacement = candidate.placement
       let shift = MenuPlacementDay.offset(of: sourcePlacement.startDate, from: targetPlacement) ?? 0
-      let copiedItemIDs = try copyMenuContents(
+      let copy = try copyMenuContents(
         sourceMenu: candidate.menu, into: menuID, dayShift: shift, in: db, now: now, uuid: uuid
       )
-      for (sourceID, copiedID) in copiedItemIDs {
-        newItemIDsByPlacementItem[MenuPlacementItemKey(placementID: sourcePlacement.id, itemID: sourceID)] = copiedID
+      for (sourceID, copiedID) in copy.itemIDs {
+        let key = MenuPlacementItemKey(placementID: sourcePlacement.id, itemID: sourceID)
+        newItemIDsByPlacementItem[key] = copiedID
+        noteIDsByPlacementItem[key] = copy.noteIDs[sourceID]
       }
       deletedPlacementIDs.insert(sourcePlacement.id)
     }
@@ -309,6 +327,14 @@ extension MenuRepository {
       updated.menuItemID = newMenuItemID
       updated.menuPlacementID = targetPlacement.id
       updated.mealPlanItemID = nil
+      if let oldNoteID = source.noteIngredientID {
+        if let itemID = source.mealPlanItemID {
+          updated.noteIngredientID = noteIDsByCalendarItem[itemID]?[oldNoteID] ?? oldNoteID
+        } else if let placementID = source.menuPlacementID, let itemID = source.menuItemID {
+          let key = MenuPlacementItemKey(placementID: placementID, itemID: itemID)
+          updated.noteIngredientID = noteIDsByPlacementItem[key]?[oldNoteID] ?? oldNoteID
+        }
+      }
       try GroceryItemSource.upsert { updated }.execute(db)
     }
     for item in candidates.looseItems {

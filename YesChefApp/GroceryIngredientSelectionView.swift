@@ -3,9 +3,9 @@ import YesChefCore
 
 struct GroceryIngredientSelectionView: View {
   @Environment(\.dismiss) private var dismiss
-  @State private var selectedIngredientLineIDs: Set<IngredientLine.ID>
+  @State private var selectedIngredientLineIDs: Set<GroceryIngredientLineID>
   @State private var tripModel: GroceryIngredientSelectionModel
-  @State private var coveredSelections: [MealPlanItemRowID: Set<IngredientLine.ID>] = [:]
+  @State private var coveredSelections: [MealPlanItemRowID: Set<GroceryIngredientLineID>] = [:]
 
   let model: GroceryLibraryModel
   let context: GroceryIngredientSelectionContext
@@ -25,6 +25,7 @@ struct GroceryIngredientSelectionView: View {
     tripPlanning: GroceryMenuTripPlanning? = nil,
     calendarRows: [MealPlanItemRowData] = [],
     neededBy: [Recipe.ID: Int] = [:],
+    noteNeededBy: [NoteIngredientParent: Int] = [:],
     coverage: [MealPlanItemRowID: [String]] = [:],
     range: GroceryCalendarRangeModel? = nil
   ) {
@@ -40,7 +41,8 @@ struct GroceryIngredientSelectionView: View {
     _tripModel = State(initialValue: GroceryIngredientSelectionModel(
       choices: choices,
       fixes: model.ingredientFixes,
-      planning: tripPlanning, calendarFrom: dates.0, calendarTo: dates.1, calendarNeededBy: neededBy, rows: calendarRows
+      planning: tripPlanning, calendarFrom: dates.0, calendarTo: dates.1, calendarNeededBy: neededBy,
+      noteNeededBy: noteNeededBy, rows: calendarRows
     ))
     _selectedIngredientLineIDs = State(initialValue: GroceryCalendarSelection.initialLines(
       choices: choices, rows: calendarRows, coverage: coverage, pantryStaples: pantryStaples, fixes: model.ingredientFixes
@@ -109,7 +111,7 @@ struct GroceryIngredientSelectionView: View {
     }
   }
 
-  private var showsRecipeTitle: Bool { Set(choices.map(\.recipe.id)).count > 1 }
+  private var showsRecipeTitle: Bool { Set(choices.map(\.title)).count > 1 }
 
   private var ingredientList: some View {
     List {
@@ -147,7 +149,7 @@ struct GroceryIngredientSelectionView: View {
         let titles = (coverage[row.id] ?? []).joined(separator: ", ")
         GroceryIngredientChoiceSection(
           title: "Already on a list · \(row.displayTitle) · \(titles)",
-          choices: choices.filter { $0.recipe.id == row.item.recipeID },
+          choices: choices.filter { $0.matches(row) },
           selectedIngredientLineIDs: Binding(
             get: { coveredSelections[row.id] ?? [] },
             set: { coveredSelections[row.id] = $0 }
@@ -176,15 +178,15 @@ struct GroceryIngredientSelectionView: View {
     let assignments = showsTripTags ? tripModel.tripByLineID : nil
     let neededDayLabels = showsTripTags
       ? Dictionary(uniqueKeysWithValues: choices.compactMap { choice in
-          tripModel.neededDayLabel(for: choice.line.id).map { (choice.line.id, $0) }
+          tripModel.neededDayLabel(for: choice.lineID).map { (choice.lineID, $0) }
         })
       : nil
     let ingredientNames = Dictionary(uniqueKeysWithValues: choices.map { choice in
       let canonicalName = choice.line.canonicalIngredientName
         .flatMap { model.ingredientFixes.canonicalName($0) }
-      return (choice.line.id, canonicalName ?? choice.line.item ?? "ingredient")
+      return (choice.lineID, canonicalName ?? choice.line.item ?? "ingredient")
     })
-    let switcher: ((IngredientLine.ID) -> Void)? = showsTripTags ? { tripModel.switchTrip(for: $0) } : nil
+    let switcher: ((GroceryIngredientLineID) -> Void)? = showsTripTags ? { tripModel.switchTrip(for: $0) } : nil
     return GroceryIngredientChoiceSection(
       title: title,
       choices: choices,
@@ -202,11 +204,11 @@ struct GroceryIngredientSelectionView: View {
     calendarRows.filter { !(coverage[$0.id] ?? []).isEmpty }
   }
 
-  private var allSelectedLineIDs: Set<IngredientLine.ID> {
+  private var allSelectedLineIDs: Set<GroceryIngredientLineID> {
     coveredSelections.values.reduce(into: selectedIngredientLineIDs) { $0.formUnion($1) }
   }
 
-  private var calendarSelections: [MealPlanItemRowID: Set<IngredientLine.ID>]? {
+  private var calendarSelections: [MealPlanItemRowID: Set<GroceryIngredientLineID>]? {
     guard !calendarRows.isEmpty else { return nil }
     return GroceryCalendarSelection.linesByRow(
       rows: calendarRows, choices: choices, coverage: coverage,
@@ -217,7 +219,7 @@ struct GroceryIngredientSelectionView: View {
   /// Lines whose dish is only in covered rows live in their **Already on a list** sections.
   private func isInUncoveredRow(_ choice: GroceryIngredientChoice) -> Bool {
     calendarRows.isEmpty || calendarRows.contains {
-      $0.item.recipeID == choice.recipe.id && (coverage[$0.id] ?? []).isEmpty
+      choice.matches($0) && (coverage[$0.id] ?? []).isEmpty
     }
   }
 
@@ -243,13 +245,13 @@ struct GroceryIngredientSelectionView: View {
   }
 
   private func tripChoices(for trip: GroceryTrip) -> [GroceryIngredientChoice] {
-    regularChoices.filter { tripModel.trip(for: $0.line.id) == trip }
+    regularChoices.filter { tripModel.trip(for: $0.lineID) == trip }
   }
 
   private var isEverythingSelected: Bool {
-    selectedIngredientLineIDs.isSuperset(of: choices.filter(isInUncoveredRow).map(\.line.id))
+    selectedIngredientLineIDs.isSuperset(of: choices.filter(isInUncoveredRow).map(\.lineID))
       && coveredRows.allSatisfy { row in
-        (coveredSelections[row.id] ?? []).isSuperset(of: choices.filter { $0.recipe.id == row.item.recipeID }.map(\.line.id))
+        (coveredSelections[row.id] ?? []).isSuperset(of: choices.filter { $0.matches(row) }.map(\.lineID))
       }
   }
 
@@ -262,9 +264,9 @@ struct GroceryIngredientSelectionView: View {
       selectedIngredientLineIDs.removeAll()
       coveredSelections.removeAll()
     } else {
-      selectedIngredientLineIDs = Set(choices.map(\.line.id))
+      selectedIngredientLineIDs = Set(choices.map(\.lineID))
       for row in coveredRows {
-        coveredSelections[row.id] = Set(choices.filter { $0.recipe.id == row.item.recipeID }.map(\.line.id))
+        coveredSelections[row.id] = Set(choices.filter { $0.matches(row) }.map(\.lineID))
       }
     }
   }

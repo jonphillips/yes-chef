@@ -124,7 +124,8 @@ private struct GroceryDestinationsModifier: ViewModifier {
             GroceryIngredientSelectionView(
               model: groceryModel, context: current.context, choices: current.choices,
               mealRows: current.calendarRows, pantryStaples: groceryModel.pantryStapleNames,
-              calendarRows: current.calendarRows, neededBy: current.neededBy, coverage: current.coverage, range: range
+              calendarRows: current.calendarRows, neededBy: current.neededBy, noteNeededBy: current.noteNeededBy,
+              coverage: current.coverage, range: range
             )
             .id(current.context)
           } else {

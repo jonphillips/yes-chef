@@ -266,6 +266,8 @@ private let persistedTableModels = [
   persistedTableModel(AISettingsRecord.self),
   persistedTableModel(ChatMessageRecord.self),
   persistedTableModel(MealPlanItem.self),
+  persistedTableModel(MealPlanItemIngredient.self),
+  persistedTableModel(MenuItemIngredient.self),
   persistedTableModel(Menu.self),
   persistedTableModel(MenuItem.self),
   persistedTableModel(MenuPlacement.self),

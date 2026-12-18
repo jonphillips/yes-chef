@@ -52,9 +52,9 @@ extension RecipeCoreTests {
 
     @Test
     func tripsArePerLineAndEarlyNeedBeatsRememberedSwitch() {
-      let pieLine = GroceryTripLine(id: SampleUUIDSequence.uuid(90_943), canonicalName: "cream", neededByDayOffset: 2)
-      let laterCream = GroceryTripLine(id: SampleUUIDSequence.uuid(90_944), canonicalName: "cream", neededByDayOffset: 4)
-      let onion = GroceryTripLine(id: SampleUUIDSequence.uuid(90_945), canonicalName: "onion", neededByDayOffset: 4)
+      let pieLine = GroceryTripLine(id: .recipe(SampleUUIDSequence.uuid(90_943)), canonicalName: "cream", neededByDayOffset: 2)
+      let laterCream = GroceryTripLine(id: .recipe(SampleUUIDSequence.uuid(90_944)), canonicalName: "cream", neededByDayOffset: 4)
+      let onion = GroceryTripLine(id: .recipe(SampleUUIDSequence.uuid(90_945)), canonicalName: "onion", neededByDayOffset: 4)
       let placements = GroceryTripPlanning.placements(
         for: [pieLine, laterCream, onion],
         freshDayOffset: 3,
@@ -64,6 +64,16 @@ extension RecipeCoreTests {
       #expect(placements[pieLine.id] == GroceryTripLinePlacement(trip: .advance, neededByDayOffset: 2))
       #expect(placements[laterCream.id] == GroceryTripLinePlacement(trip: .fresh, neededByDayOffset: nil))
       #expect(placements[onion.id] == GroceryTripLinePlacement(trip: .advance, neededByDayOffset: nil))
+    }
+
+    @Test
+    func linesFromDifferentTablesCanShareAnID() {
+      let id = SampleUUIDSequence.uuid(90_946)
+      let recipe = GroceryTripLine(id: .recipe(id), canonicalName: "cream", neededByDayOffset: 1)
+      let note = GroceryTripLine(id: .menuNote(id), canonicalName: "onion", neededByDayOffset: 4)
+      let placements = GroceryTripPlanning.placements(for: [recipe, note], freshDayOffset: 3, tripsByCanonicalName: [:])
+      #expect(placements[recipe.id]?.trip == .advance)
+      #expect(placements[note.id]?.trip == .fresh)
     }
 
     private func makeMenu(dayCount: Int) -> Menu {

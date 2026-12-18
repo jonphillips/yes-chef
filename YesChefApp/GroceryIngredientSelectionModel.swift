@@ -14,8 +14,8 @@ final class GroceryIngredientSelectionModel {
   let freshDayOptions: [Int]
   private let menuPlacement: MenuPlacement?
   private let calendarFrom: Date?
-  private let linesByID: [IngredientLine.ID: LineInfo]
-  private let lineIDsByName: [String: [IngredientLine.ID]]
+  private let linesByID: [GroceryIngredientLineID: LineInfo]
+  private let lineIDsByName: [String: [GroceryIngredientLineID]]
   private let defaultFreshDayOffset: Int
 
   var isSplitIntoTrips = false
@@ -23,10 +23,10 @@ final class GroceryIngredientSelectionModel {
   var freshDayOffset: Int {
     didSet { updatePlacements() }
   }
-  private(set) var placementsByLineID: [IngredientLine.ID: GroceryTripLinePlacement] = [:]
+  private(set) var placementsByLineID: [GroceryIngredientLineID: GroceryTripLinePlacement] = [:]
   private(set) var switchedTripsByCanonicalName: [String: GroceryTrip] = [:]
   private var loadedTripsByCanonicalName: [String: GroceryTrip] = [:]
-  private var temporaryLineTrips: [IngredientLine.ID: GroceryTrip] = [:]
+  private var temporaryLineTrips: [GroceryIngredientLineID: GroceryTrip] = [:]
 
   init(
     choices: [GroceryIngredientChoice],
@@ -35,19 +35,22 @@ final class GroceryIngredientSelectionModel {
     calendarFrom: Date? = nil,
     calendarTo: Date? = nil,
     calendarNeededBy: [Recipe.ID: Int] = [:],
+    noteNeededBy: [NoteIngredientParent: Int] = [:],
     rows: [MealPlanItemRowData] = []
   ) {
     let neededByRecipeID = planning.map {
       GroceryTripPlanning.neededByDayOffsets(menu: $0.menu, dishes: $0.dishes, prepSteps: $0.prepSteps)
     } ?? calendarNeededBy
-    let lines = choices.reduce(into: [IngredientLine.ID: LineInfo]()) { result, choice in
-      result[choice.line.id] = LineInfo(
+    let lines = choices.reduce(into: [GroceryIngredientLineID: LineInfo]()) { result, choice in
+      let noteDay = choice.noteParent.flatMap { noteNeededBy[$0] }
+        ?? Self.neededDay(for: choice, planning: planning, from: calendarFrom, rows: rows)
+      result[choice.lineID] = LineInfo(
         canonicalName: fixes.canonicalName(choice.line.canonicalIngredientName),
-        neededByDayOffset: neededByRecipeID[choice.recipe.id]
+        neededByDayOffset: choice.recipe.flatMap { neededByRecipeID[$0.id] } ?? noteDay
       )
     }
     linesByID = lines
-    var idsByName: [String: [IngredientLine.ID]] = [:]
+    var idsByName: [String: [GroceryIngredientLineID]] = [:]
     for (id, info) in lines {
       guard let name = info.canonicalName else { continue }
       idsByName[name, default: []].append(id)
@@ -60,13 +63,35 @@ final class GroceryIngredientSelectionModel {
     supportsFreshDay = planning.map { $0.menu.dayCount > 1 } ?? (dayCount > 1)
     freshDayOptions = planning.map { Array(0..<$0.menu.dayCount) } ?? Array(0..<max(1, dayCount))
     menuPlacement = planning?.placement
+    let noteItemIDs = Set(choices.compactMap { choice -> MenuItem.ID? in
+      guard case let .menu(id)? = choice.noteParent else { return nil }
+      return id
+    })
     defaultFreshDayOffset = planning.flatMap {
-      GroceryTripPlanning.defaultFreshDayOffset(menu: $0.menu, dishes: $0.dishes)
+      GroceryTripPlanning.defaultFreshDayOffset(menu: $0.menu, dishes: $0.dishes, noteItemIDs: noteItemIDs)
     } ?? max(0, (rows.compactMap { row in
       calendarFrom.flatMap { Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: $0),
         to: Calendar.current.startOfDay(for: row.item.scheduledDate)).day }
     }.max() ?? 0) - 1)
     freshDayOffset = defaultFreshDayOffset
+  }
+
+  private static func neededDay(
+    for choice: GroceryIngredientChoice, planning: GroceryMenuTripPlanning?, from: Date?, rows: [MealPlanItemRowData]
+  ) -> Int? {
+    guard let parent = choice.noteParent else { return nil }
+    if case let .menu(id) = parent, let planning {
+      guard planning.menu.dayCount > 1 else { return nil }
+      let dishDay = planning.dishes.first { $0.id == id }?.dayOffset
+      let workDay = planning.prepSteps.filter { $0.sourceDish == id }.compactMap(\.workDayOffset).min()
+      return workDay ?? dishDay
+    }
+    guard let from else { return nil }
+    let calendar = Calendar.current
+    let start = calendar.startOfDay(for: from)
+    return rows.filter { choice.matches($0) }.compactMap { row in
+      calendar.dateComponents([.day], from: start, to: calendar.startOfDay(for: row.item.scheduledDate)).day
+    }.min()
   }
 
   func loadTrips(_ trips: [String: GroceryTrip]) {
@@ -75,22 +100,22 @@ final class GroceryIngredientSelectionModel {
     updatePlacements()
   }
 
-  func trip(for lineID: IngredientLine.ID) -> GroceryTrip? {
+  func trip(for lineID: GroceryIngredientLineID) -> GroceryTrip? {
     temporaryLineTrips[lineID] ?? placementsByLineID[lineID]?.trip
   }
 
-  var tripByLineID: [IngredientLine.ID: GroceryTrip] {
+  var tripByLineID: [GroceryIngredientLineID: GroceryTrip] {
     Dictionary(uniqueKeysWithValues: placementsByLineID.keys.compactMap { lineID in
       trip(for: lineID).map { (lineID, $0) }
     })
   }
 
-  var splitAdd: (tripByLineID: [IngredientLine.ID: GroceryTrip], switches: [String: GroceryTrip])? {
+  var splitAdd: (tripByLineID: [GroceryIngredientLineID: GroceryTrip], switches: [String: GroceryTrip])? {
     guard isSplitIntoTrips, didLoadTrips else { return nil }
     return (tripByLineID, switchedTripsByCanonicalName)
   }
 
-  func neededDayLabel(for lineID: IngredientLine.ID) -> String? {
+  func neededDayLabel(for lineID: GroceryIngredientLineID) -> String? {
     guard let dayOffset = placementsByLineID[lineID]?.neededByDayOffset else { return nil }
     return "Needed Day \(dayOffset + 1)"
   }
@@ -106,7 +131,7 @@ final class GroceryIngredientSelectionModel {
     return "\(day) · \(date.formatted(.dateTime.weekday(.abbreviated))) \(date.formatted(.dateTime.month(.abbreviated).day()))"
   }
 
-  func switchTrip(for lineID: IngredientLine.ID) {
+  func switchTrip(for lineID: GroceryIngredientLineID) {
     guard let currentTrip = trip(for: lineID), let info = linesByID[lineID] else { return }
     let nextTrip = currentTrip.other
     if placementsByLineID[lineID]?.wasPlacedByDay == true {
@@ -157,25 +182,25 @@ enum GroceryCalendarSelection {
     coverage: [MealPlanItemRowID: [String]],
     pantryStaples: [String],
     fixes: IngredientNameFixes
-  ) -> Set<IngredientLine.ID> {
+  ) -> Set<GroceryIngredientLineID> {
     Set(choices.filter { choice in
       !choice.isAssumedPantryStaple(pantryStaples: pantryStaples, fixes: fixes)
         && (rows.isEmpty || rows.contains {
-          $0.item.recipeID == choice.recipe.id && (coverage[$0.id] ?? []).isEmpty
+          choice.matches($0) && (coverage[$0.id] ?? []).isEmpty
         })
-    }.map(\.line.id))
+    }.map(\.lineID))
   }
 
   static func linesByRow(
     rows: [MealPlanItemRowData],
     choices: [GroceryIngredientChoice],
     coverage: [MealPlanItemRowID: [String]],
-    selected: Set<IngredientLine.ID>,
-    coveredSelections: [MealPlanItemRowID: Set<IngredientLine.ID>]
-  ) -> [MealPlanItemRowID: Set<IngredientLine.ID>] {
+    selected: Set<GroceryIngredientLineID>,
+    coveredSelections: [MealPlanItemRowID: Set<GroceryIngredientLineID>]
+  ) -> [MealPlanItemRowID: Set<GroceryIngredientLineID>] {
     Dictionary(uniqueKeysWithValues: rows.map { row in
       let selection = (coverage[row.id] ?? []).isEmpty ? selected : coveredSelections[row.id] ?? []
-      let lines = Set(choices.filter { $0.recipe.id == row.item.recipeID }.map(\.line.id))
+      let lines = Set(choices.filter { $0.matches(row) }.map(\.lineID))
       return (row.id, selection.intersection(lines))
     })
   }

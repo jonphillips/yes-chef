@@ -1377,6 +1377,50 @@ public enum YesChefSchema {
       try db.execute(sql: #"ALTER TABLE "recipeServeWith" ADD COLUMN "editedAt" TEXT"#)
     }
 
+    migrator.registerMigration("Create note item ingredients") { db in
+      try #sql("""
+        CREATE TABLE "mealPlanItemIngredients" (
+          "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
+          "mealPlanItemID" TEXT NOT NULL REFERENCES "mealPlanItems"("id") ON DELETE CASCADE,
+          "originalText" TEXT NOT NULL,
+          "quantity" REAL,
+          "quantityText" TEXT,
+          "unit" TEXT,
+          "item" TEXT,
+          "canonicalName" TEXT,
+          "preparation" TEXT,
+          "comment" TEXT,
+          "sortOrder" INTEGER NOT NULL
+        ) STRICT
+        """).execute(db)
+      try #sql("""
+        CREATE INDEX "index_mealPlanItemIngredients_on_mealPlanItemID_sortOrder"
+        ON "mealPlanItemIngredients"("mealPlanItemID", "sortOrder")
+        """).execute(db)
+      try #sql("""
+        CREATE TABLE "menuItemIngredients" (
+          "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
+          "menuItemID" TEXT NOT NULL REFERENCES "menuItems"("id") ON DELETE CASCADE,
+          "originalText" TEXT NOT NULL,
+          "quantity" REAL,
+          "quantityText" TEXT,
+          "unit" TEXT,
+          "item" TEXT,
+          "canonicalName" TEXT,
+          "preparation" TEXT,
+          "comment" TEXT,
+          "sortOrder" INTEGER NOT NULL
+        ) STRICT
+        """).execute(db)
+      try #sql("""
+        CREATE INDEX "index_menuItemIngredients_on_menuItemID_sortOrder"
+        ON "menuItemIngredients"("menuItemID", "sortOrder")
+        """).execute(db)
+      try #sql("""
+        ALTER TABLE "groceryItemSources" ADD COLUMN "noteIngredientID" TEXT
+        """).execute(db)
+    }
+
     return migrator
   }
 }

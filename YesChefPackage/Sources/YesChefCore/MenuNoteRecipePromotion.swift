@@ -9,17 +9,19 @@ public struct MenuNoteRecipePromotion: Equatable, Sendable {
   public var originalProse: String
   public var draftRecipe: WorkbenchDraftRecipe
 
-  public init?(menuItem: MenuItem) {
+  public init?(menuItem: MenuItem, ingredientLines: [String] = []) {
     guard menuItem.kind == .note else { return nil }
 
     let prose = menuItem.notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    guard !prose.isEmpty else { return nil }
+    guard !prose.isEmpty || !ingredientLines.isEmpty else { return nil }
 
     sourceItemID = menuItem.id
     menuID = menuItem.menuID
     originalTitle = menuItem.title
-    originalProse = prose
+    originalProse = ([prose].filter { !$0.isEmpty } + (ingredientLines.isEmpty
+      ? [] : ["Ingredients:\n" + ingredientLines.joined(separator: "\n")])).joined(separator: "\n\n")
     draftRecipe = RecipeParseBuilder.draftRecipe(title: menuItem.title, prose: prose)
+    if !ingredientLines.isEmpty { draftRecipe.ingredientLines = ingredientLines }
   }
 
   public func editorDraft(

@@ -54,3 +54,23 @@ final class GroceryCalendarRangeModel {
     }
   }
 }
+
+extension GroceryLibraryModel {
+  func calendarRangePresentation(from: Date, to: Date) async throws -> GroceryIngredientSelectionPresentation {
+    try await database.read { db in
+      let rows = try GroceryCalendarRange.rows(from: from, to: to, in: db)
+      let choices = try GroceryIngredientChoiceRequest(rows: rows).fetch(db)
+      let title = GroceryCalendarRange.title(from: from, to: to)
+      let prepSteps = try PrepPlanStepRecord.fetchAll(db)
+      return GroceryIngredientSelectionPresentation(
+        context: .init(source: .calendarRange(from: from, to: to), title: title, subtitle: "Meal Calendar"),
+        choices: choices,
+        calendarRows: rows,
+        neededBy: GroceryCalendarRange.neededByDayOffsets(from: from, rows: rows, prepSteps: prepSteps),
+        noteNeededBy: GroceryCalendarRange.neededByNoteDayOffsets(from: from, rows: rows, prepSteps: prepSteps),
+        coverage: GroceryCoverage.listTitles(for: rows, sources: try GroceryItemSource.fetchAll(db),
+          lists: try GroceryList.fetchAll(db), items: try GroceryItem.fetchAll(db))
+      )
+    }
+  }
+}

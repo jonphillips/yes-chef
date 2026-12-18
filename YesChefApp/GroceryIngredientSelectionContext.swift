@@ -7,6 +7,7 @@ struct GroceryIngredientSelectionPresentation: Identifiable, Sendable {
   var tripPlanning: GroceryMenuTripPlanning? = nil
   var calendarRows: [MealPlanItemRowData] = []
   var neededBy: [Recipe.ID: Int] = [:]
+  var noteNeededBy: [NoteIngredientParent: Int] = [:]
   var coverage: [MealPlanItemRowID: [String]] = [:]
 
   var id: GroceryIngredientSelectionContext { context }

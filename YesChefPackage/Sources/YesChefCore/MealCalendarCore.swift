@@ -23,6 +23,7 @@ public struct MealPlanItemRowData: Identifiable, Equatable, Sendable {
   public var item: MealPlanItem
   public var recipe: Recipe?
   public var recipeIngredientLines: [String]
+  public var noteIngredientLines: [String]
   public var source: RecipeSource?
   public var thumbnailData: Data?
   public var menu: Menu?
@@ -33,6 +34,7 @@ public struct MealPlanItemRowData: Identifiable, Equatable, Sendable {
     item: MealPlanItem,
     recipe: Recipe? = nil,
     recipeIngredientLines: [String] = [],
+    noteIngredientLines: [String] = [],
     source: RecipeSource? = nil,
     thumbnailData: Data? = nil,
     menu: Menu? = nil,
@@ -42,6 +44,7 @@ public struct MealPlanItemRowData: Identifiable, Equatable, Sendable {
     self.item = item
     self.recipe = recipe
     self.recipeIngredientLines = recipeIngredientLines
+    self.noteIngredientLines = noteIngredientLines
     self.source = source
     self.thumbnailData = thumbnailData
     self.menu = menu
@@ -119,6 +122,8 @@ enum MealCalendarProjection {
         .filter { recipeIDs.contains($0.recipeID) },
       by: \.recipeID
     )
+    let mealNoteLines = Dictionary(grouping: try MealPlanItemIngredient.fetchAll(db), by: \.mealPlanItemID)
+    let menuNoteLines = Dictionary(grouping: try MenuItemIngredient.fetchAll(db), by: \.menuItemID)
     let sourcesByRecipeID = Dictionary(grouping: try RecipeSource.fetchAll(db), by: \.recipeID)
     let photoRows = try RecipePhoto
       .select {
@@ -159,6 +164,7 @@ enum MealCalendarProjection {
               .sorted { $0.sortOrder < $1.sortOrder }
               .map(\.originalText)
           } ?? [],
+          noteIngredientLines: (mealNoteLines[item.id] ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.originalText),
           source: recipe.map { sourcesByRecipeID[$0.id]?.first } ?? nil,
           thumbnailData: recipe.flatMap { thumbnailsByRecipeID[$0.id]?.listImageData }
         )
@@ -168,6 +174,7 @@ enum MealCalendarProjection {
       db,
       recipesByID: recipesByID,
       ingredientLinesByRecipeID: ingredientLinesByRecipeID,
+      menuNoteLines: menuNoteLines,
       sourcesByRecipeID: sourcesByRecipeID,
       thumbnailsByRecipeID: thumbnailsByRecipeID
     )
@@ -180,6 +187,7 @@ enum MealCalendarProjection {
     _ db: Database,
     recipesByID: [Recipe.ID: Recipe],
     ingredientLinesByRecipeID: [Recipe.ID: [IngredientLine]],
+    menuNoteLines: [MenuItem.ID: [MenuItemIngredient]],
     sourcesByRecipeID: [Recipe.ID: [RecipeSource]],
     thumbnailsByRecipeID: [Recipe.ID: MealCalendarPhotoRow]
   ) throws -> [MealPlanItemRowData] {
@@ -218,6 +226,7 @@ enum MealCalendarProjection {
               .sorted { $0.sortOrder < $1.sortOrder }
               .map(\.originalText)
           } ?? [],
+          noteIngredientLines: (menuNoteLines[menuItem.id] ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.originalText),
           source: recipe.map { sourcesByRecipeID[$0.id]?.first } ?? nil,
           thumbnailData: recipe.flatMap { thumbnailsByRecipeID[$0.id]?.listImageData },
           menu: menu,
@@ -480,6 +489,7 @@ public enum MealCalendarRepository {
     }
 
     let isMoving = item.scheduledDate != scheduledDate || item.mealSlot != mealSlot
+    try NoteIngredientRepository.delete(for: .mealPlan(itemID), in: db)
     item.kind = .recipe
     item.recipeID = recipeID
     item.title = recipe.title

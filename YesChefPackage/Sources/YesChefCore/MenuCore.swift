@@ -115,6 +115,7 @@ public struct MenuItemRowData: Identifiable, Equatable, Sendable {
   public var item: MenuItem
   public var recipe: Recipe?
   public var recipeIngredientLines: [String]
+  public var noteIngredientLines: [String]
   public var recipeMethodLines: [String]
   public var thumbnailData: Data?
 
@@ -122,12 +123,14 @@ public struct MenuItemRowData: Identifiable, Equatable, Sendable {
     item: MenuItem,
     recipe: Recipe? = nil,
     recipeIngredientLines: [String] = [],
+    noteIngredientLines: [String] = [],
     recipeMethodLines: [String] = [],
     thumbnailData: Data? = nil
   ) {
     self.item = item
     self.recipe = recipe
     self.recipeIngredientLines = recipeIngredientLines
+    self.noteIngredientLines = noteIngredientLines
     self.recipeMethodLines = recipeMethodLines
     self.thumbnailData = thumbnailData
   }
@@ -204,6 +207,7 @@ public struct MenuDetailRequest: FetchKeyRequest {
         .filter { recipeIDs.contains($0.recipeID) },
       by: \.recipeID
     )
+    let noteLines = Dictionary(grouping: try MenuItemIngredient.fetchAll(db), by: \.menuItemID)
     let recipeMethodLinesByRecipeID = try recipeMethodLinesByRecipeID(recipeIDs, in: db)
     let itemRows = try MenuItem
       .where { $0.menuID.eq(menuID) }
@@ -233,6 +237,7 @@ public struct MenuDetailRequest: FetchKeyRequest {
           item: item,
           recipe: recipe,
           recipeIngredientLines: recipeIngredientLines,
+          noteIngredientLines: (noteLines[item.id] ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.originalText),
           recipeMethodLines: recipeMethodLines,
           thumbnailData: thumbnailData
         )
@@ -535,6 +540,7 @@ public enum MenuRepository {
     }
 
     let isMoving = item.dayOffset != dayOffset || item.mealSlot != mealSlot
+    try NoteIngredientRepository.delete(for: .menu(itemID), in: db)
     item.kind = .recipe
     item.recipeID = recipeID
     item.title = recipe.title
@@ -599,6 +605,7 @@ public enum MenuRepository {
       throw MenuRepositoryError.recipeNotFound(recipeID)
     }
 
+    try NoteIngredientRepository.delete(for: .menu(itemID), in: db)
     item.kind = .recipe
     item.recipeID = recipeID
     item.title = recipe.title

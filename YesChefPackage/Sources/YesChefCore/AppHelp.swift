@@ -34,7 +34,8 @@ public struct AppHelpPage: Equatable, Sendable {
     sections: [
       Section(heading: "A menu", bullets: [
         "A menu plans an event: one dinner or a whole week. Dishes sit on Day 1, Day 2 and so on, not on dates.",
-        "Tap **+** on a day to add a dish. Long-press a dish to edit it, move it to another day, or make a note into a recipe."
+        "Tap **+** on a day to add a dish. Long-press a dish to edit it, move it to another day, or make a note into a recipe.",
+        "A note dish can hold ingredients, one per line. They appear under the note and can go on the grocery list."
       ]),
       Section(heading: "Dates", bullets: [
         "To give a menu real dates, tap **Edit** (the pencil), then **Place on Calendar…**. Its dishes then show on the Calendar.",
@@ -60,7 +61,7 @@ public struct AppHelpPage: Equatable, Sendable {
     sections: [
       Section(heading: "Adding ingredients", bullets: [
         "**Add Ingredients** adds days or a menu. Pick the lines to add. **Add Day to Groceries** on a menu adds one menu day.",
-        "**Add Days to Groceries** takes every recipe in a range of days, including menu dishes. Dishes already on a list start unchecked under **Already on a list**, and show a cart on the calendar. Clearing purchased items clears the cart.",
+        "**Add Days to Groceries** adds recipes and note ingredients for a date range, including menus. Listed dishes start unchecked under **Already on a list** and show a calendar cart. Clearing purchased items clears the cart.",
         "Chat adds to the default list without review; long-press an item for **From Chat**.",
         "Lines matching a pantry item set to **Always have it** start unchecked under **Skipped Pantry Staples**. Check one to buy it anyway.",
         "Turn on **Split into two trips** to send lines to **Advance** or **Fresh**; tap a line's tag to switch it. Lines needed before the Fresh trip go on Advance."
