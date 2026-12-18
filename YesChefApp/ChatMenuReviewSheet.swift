@@ -265,6 +265,9 @@ struct ChatMenuDayReviewSheet: View {
               VStack(alignment: .leading, spacing: 3) {
                 Text(item.title).font(.headline)
                 Text(item.mealSlot.title).font(.caption).foregroundStyle(.secondary)
+                if let ingredients = model.plan.noteIngredients[item.id], !ingredients.isEmpty {
+                  Text(ingredients.joined(separator: "\n")).font(.subheadline).foregroundStyle(.secondary)
+                }
               }
             }
           }
