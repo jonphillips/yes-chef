@@ -1,11 +1,11 @@
 import Foundation
 
 public struct GroceryTripLine: Equatable, Sendable {
-  public var id: IngredientLine.ID
+  public var id: GroceryIngredientLineID
   public var canonicalName: String?
   public var neededByDayOffset: Int?
 
-  public init(id: IngredientLine.ID, canonicalName: String?, neededByDayOffset: Int? = nil) {
+  public init(id: GroceryIngredientLineID, canonicalName: String?, neededByDayOffset: Int? = nil) {
     self.id = id
     self.canonicalName = canonicalName
     self.neededByDayOffset = neededByDayOffset
@@ -48,10 +48,12 @@ public enum GroceryTripPlanning {
   }
 
   /// The day before the last recipe dish, bounded to the menu's first day.
-  public static func defaultFreshDayOffset(menu: Menu, dishes: [MenuItem]) -> Int? {
+  public static func defaultFreshDayOffset(
+    menu: Menu, dishes: [MenuItem], noteItemIDs: Set<MenuItem.ID> = []
+  ) -> Int? {
     guard menu.dayCount > 1 else { return nil }
     let lastDishDay = dishes
-      .filter { $0.kind == .recipe && $0.recipeID != nil }
+      .filter { ($0.kind == .note && noteItemIDs.contains($0.id)) || ($0.kind == .recipe && $0.recipeID != nil) }
       .map(\.dayOffset)
       .max() ?? 0
     return max(0, lastDishDay - 1)
@@ -61,7 +63,7 @@ public enum GroceryTripPlanning {
     for lines: [GroceryTripLine],
     freshDayOffset: Int,
     tripsByCanonicalName: [String: GroceryTrip]
-  ) -> [IngredientLine.ID: GroceryTripLinePlacement] {
+  ) -> [GroceryIngredientLineID: GroceryTripLinePlacement] {
     Dictionary(uniqueKeysWithValues: lines.map { line in
       let isNeededEarly = line.neededByDayOffset.map { $0 < freshDayOffset } ?? false
       let trip = isNeededEarly

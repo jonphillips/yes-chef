@@ -233,6 +233,7 @@ final class MealCalendarModel {
         recipeID: row.item.recipeID,
         title: row.displayTitle,
         notes: row.item.notes ?? "",
+        ingredients: row.noteIngredientLines.joined(separator: "\n"),
         date: row.item.scheduledDate,
         mealSlot: row.item.mealSlot
       )
@@ -339,6 +340,7 @@ final class MealCalendarModel {
     itemID: MealPlanItem.ID? = nil,
     title: String,
     notes: String,
+    ingredients: String = "",
     date: Date,
     mealSlot: MealPlanItemSlot
   ) -> Bool {
@@ -368,6 +370,7 @@ final class MealCalendarModel {
             uuid: { uuid() }
           )
         }
+        try NoteIngredientRepository.save(ingredients, for: .mealPlan(savedItemID), in: db, uuid: { uuid() })
         return (savedItemID, try MealCalendarRequest().fetch(db))
       }
       applyOptimisticRows(result.1, updatedItemIDs: [result.0])
@@ -654,6 +657,7 @@ struct MealPlanItemDraftContext: Hashable, Sendable {
   var recipeID: Recipe.ID?
   var title: String
   var notes: String
+  var ingredients: String
   var date: Date
   var mealSlot: MealPlanItemSlot
 
@@ -663,6 +667,7 @@ struct MealPlanItemDraftContext: Hashable, Sendable {
     recipeID: Recipe.ID? = nil,
     title: String = "",
     notes: String = "",
+    ingredients: String = "",
     date: Date,
     mealSlot: MealPlanItemSlot
   ) {
@@ -671,6 +676,7 @@ struct MealPlanItemDraftContext: Hashable, Sendable {
     self.recipeID = recipeID
     self.title = title
     self.notes = notes
+    self.ingredients = ingredients
     self.date = date
     self.mealSlot = mealSlot
   }

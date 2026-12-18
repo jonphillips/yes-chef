@@ -771,6 +771,10 @@ public enum InstructionParser {
 
 public enum IngredientScaler {
   public static func scaledText(for line: IngredientLine, factor: Double) -> String {
+    scaledText(for: GroceryIngredientLine(line), factor: factor)
+  }
+
+  public static func scaledText(for line: GroceryIngredientLine, factor: Double) -> String {
     if factor != 1,
        let range = QuantityParser.leadingIngredientRange(in: line.originalText),
        let upperBound = range.upperBound {

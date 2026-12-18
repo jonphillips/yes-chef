@@ -16,6 +16,12 @@ public enum GroceryPantryAssumptions {
     pantryStaples: [String],
     fixes: IngredientNameFixes
   ) -> Bool {
+    isPantryStaple(GroceryIngredientLine(line), pantryStaples: pantryStaples, fixes: fixes)
+  }
+
+  public static func isPantryStaple(
+    _ line: GroceryIngredientLine, pantryStaples: [String], fixes: IngredientNameFixes
+  ) -> Bool {
     let pantryStapleSet = Set(pantryStaples.compactMap(fixes.canonicalName))
     if let canonicalName = line.canonicalIngredientName,
        isPantryStapleName(
@@ -31,7 +37,7 @@ public enum GroceryPantryAssumptions {
     }
   }
 
-  private static func pantryStapleTexts(for line: IngredientLine) -> [String] {
+  private static func pantryStapleTexts(for line: GroceryIngredientLine) -> [String] {
     [
       line.item,
       line.originalText,

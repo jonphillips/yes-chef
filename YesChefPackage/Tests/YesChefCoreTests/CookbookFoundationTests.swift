@@ -93,6 +93,7 @@ struct CookbookFoundationTests {
       "Create guests",
       "Create calendar prep steps and planning handoff ranges",
       "Add Serve With edit timestamp",
+      "Create note item ingredients",
     ])
   }
 

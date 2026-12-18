@@ -7,24 +7,24 @@ import YesChefCore
 struct GroceryIngredientChoiceSection: View {
   let title: String
   let choices: [GroceryIngredientChoice]
-  @Binding var selectedIngredientLineIDs: Set<IngredientLine.ID>
+  @Binding var selectedIngredientLineIDs: Set<GroceryIngredientLineID>
   var showsRecipeTitle: Bool
   var scale: Double
-  var tripByLineID: [IngredientLine.ID: GroceryTrip]? = nil
-  var neededDayLabelsByLineID: [IngredientLine.ID: String]? = nil
-  var ingredientNamesByLineID: [IngredientLine.ID: String]? = nil
-  var switchTrip: ((IngredientLine.ID) -> Void)? = nil
+  var tripByLineID: [GroceryIngredientLineID: GroceryTrip]? = nil
+  var neededDayLabelsByLineID: [GroceryIngredientLineID: String]? = nil
+  var ingredientNamesByLineID: [GroceryIngredientLineID: String]? = nil
+  var switchTrip: ((GroceryIngredientLineID) -> Void)? = nil
 
   init(
     title: String,
     choices: [GroceryIngredientChoice],
-    selectedIngredientLineIDs: Binding<Set<IngredientLine.ID>>,
+    selectedIngredientLineIDs: Binding<Set<GroceryIngredientLineID>>,
     showsRecipeTitle: Bool,
     scale: Double,
-    tripByLineID: [IngredientLine.ID: GroceryTrip]? = nil,
-    neededDayLabelsByLineID: [IngredientLine.ID: String]? = nil,
-    ingredientNamesByLineID: [IngredientLine.ID: String]? = nil,
-    switchTrip: ((IngredientLine.ID) -> Void)? = nil
+    tripByLineID: [GroceryIngredientLineID: GroceryTrip]? = nil,
+    neededDayLabelsByLineID: [GroceryIngredientLineID: String]? = nil,
+    ingredientNamesByLineID: [GroceryIngredientLineID: String]? = nil,
+    switchTrip: ((GroceryIngredientLineID) -> Void)? = nil
   ) {
     self.title = title
     self.choices = choices
@@ -42,24 +42,24 @@ struct GroceryIngredientChoiceSection: View {
       ForEach(choices) { choice in
         HStack {
           Button {
-            toggle(choice.line.id)
+            toggle(choice.lineID)
           } label: {
             GroceryIngredientChoiceRow(
               choice: choice,
-              isSelected: selectedIngredientLineIDs.contains(choice.line.id),
+              isSelected: selectedIngredientLineIDs.contains(choice.lineID),
               showsRecipeTitle: showsRecipeTitle,
               scale: scale
             )
           }
           .buttonStyle(.plain)
           Spacer(minLength: 8)
-          if let trip = tripByLineID?[choice.line.id],
+          if let trip = tripByLineID?[choice.lineID],
              let switchTrip {
             Button {
-              switchTrip(choice.line.id)
+              switchTrip(choice.lineID)
             } label: {
               HStack(spacing: 6) {
-                if let neededDay = neededDayLabelsByLineID?[choice.line.id] {
+                if let neededDay = neededDayLabelsByLineID?[choice.lineID] {
                   Text(neededDay).foregroundStyle(.secondary)
                 }
                 Text(trip.title)
@@ -78,13 +78,13 @@ struct GroceryIngredientChoiceSection: View {
   }
 
   private func accessibilityLabel(for choice: GroceryIngredientChoice, movingTo trip: GroceryTrip) -> String {
-    let name = ingredientNamesByLineID?[choice.line.id] ?? choice.line.item ?? "ingredient"
+    let name = ingredientNamesByLineID?[choice.lineID] ?? choice.line.item ?? "ingredient"
     let movement = "Move \(name) to \(trip.title)"
-    guard let neededDay = neededDayLabelsByLineID?[choice.line.id] else { return movement }
+    guard let neededDay = neededDayLabelsByLineID?[choice.lineID] else { return movement }
     return "\(neededDay). \(movement)"
   }
 
-  private func toggle(_ lineID: IngredientLine.ID) {
+  private func toggle(_ lineID: GroceryIngredientLineID) {
     if selectedIngredientLineIDs.contains(lineID) {
       selectedIngredientLineIDs.remove(lineID)
     } else {
@@ -123,9 +123,9 @@ private struct GroceryIngredientChoiceRow: View {
   private var detailText: String? {
     var parts: [String] = []
     if showsRecipeTitle {
-      parts.append(choice.recipe.title)
+      parts.append(choice.title)
     }
-    if let sectionName = choice.section.name?.nonEmptyGroceryViewText {
+    if let sectionName = choice.section?.name?.nonEmptyGroceryViewText {
       parts.append(sectionName)
     }
     if let item = choice.line.item?.nonEmptyGroceryViewText,

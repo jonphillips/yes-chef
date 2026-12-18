@@ -9,6 +9,10 @@ struct GroceryGeneratedItemDraft {
   var notes: String?
 
   init(line: IngredientLine, scale: Double = 1.0, fixes: IngredientNameFixes) {
+    self.init(line: GroceryIngredientLine(line), scale: scale, fixes: fixes)
+  }
+
+  init(line: GroceryIngredientLine, scale: Double = 1.0, fixes: IngredientNameFixes) {
     self.title = fixes.displayName(line.groceryItemTitle)
     self.canonicalName = line.canonicalIngredientName ?? CanonicalIngredient.baseName(line.groceryItemTitle)
     self.fixedName = fixes.canonicalName(self.canonicalName)

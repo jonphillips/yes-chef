@@ -79,6 +79,11 @@ struct MealPlanItemRowView: View {
             .font(.caption)
             .foregroundStyle(.secondary)
         }
+        if !row.noteIngredientLines.isEmpty {
+          Text(row.noteIngredientLines.joined(separator: "\n"))
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
         if let notes = row.displayNotes {
           Text(notes)
             .font(.subheadline)

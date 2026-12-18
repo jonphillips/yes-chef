@@ -108,7 +108,8 @@ final class MenuLibraryModel {
         mealSlot: row.item.mealSlot,
         recipeID: row.item.recipeID,
         noteTitle: row.item.kind == .recipe ? "" : row.item.title,
-        notes: row.item.notes ?? ""
+        notes: row.item.notes ?? "",
+        ingredients: row.noteIngredientLines.joined(separator: "\n")
       )
     )
   }
@@ -361,12 +362,13 @@ final class MenuLibraryModel {
     menuID: CoreMenu.ID,
     title: String,
     notes: String,
+    ingredients: String = "",
     dayOffset: Int,
     mealSlot: MealPlanItemSlot
   ) -> Bool {
     do {
-      _ = try database.write { db in
-        try MenuRepository.addNoteItem(
+      try database.write { db in
+        let itemID = try MenuRepository.addNoteItem(
           menuID: menuID,
           title: title,
           notes: notes,
@@ -376,6 +378,7 @@ final class MenuLibraryModel {
           now: now,
           uuid: { uuid() }
         )
+        try NoteIngredientRepository.save(ingredients, for: .menu(itemID), in: db, uuid: { uuid() })
       }
       destination = nil
       return true
@@ -390,6 +393,7 @@ final class MenuLibraryModel {
     itemID: MenuItem.ID,
     title: String,
     notes: String,
+    ingredients: String = "",
     dayOffset: Int,
     mealSlot: MealPlanItemSlot
   ) -> Bool {
@@ -404,6 +408,7 @@ final class MenuLibraryModel {
           in: db,
           now: now
         )
+        try NoteIngredientRepository.save(ingredients, for: .menu(itemID), in: db, uuid: { uuid() })
       }
       destination = nil
       return true
@@ -587,7 +592,10 @@ final class MenuDetailModel {
 
   /// ADR-0036 S1: make a reviewed, editable recipe proposal from a recipe-shaped menu note.
   func makeRecipeFromNoteButtonTapped(_ item: MenuItem) {
-    guard let promotion = MenuNoteRecipePromotion(menuItem: item) else {
+    let lines = (try? database.read { db in
+      try NoteIngredientRepository.lines(for: .menu(item.id), in: db).map(\.originalText)
+    }) ?? []
+    guard let promotion = MenuNoteRecipePromotion(menuItem: item, ingredientLines: lines) else {
       errorMessage = "This note needs recipe prose before it can become a recipe."
       isShowingError = true
       return
@@ -1047,51 +1055,4 @@ struct MenuNoteReplacementOffer: Identifiable {
   let recipeTitle: String
 
   var id: Recipe.ID { recipeID }
-}
-
-struct MenuItemDraftContext: Hashable, Sendable {
-  var itemID: MenuItem.ID?
-  var menuID: CoreMenu.ID
-  var menuTitle: String
-  var dayCount: Int
-  var kind: MealPlanItemKind = .recipe
-  var dayOffset: Int = 0
-  var mealSlot: MealPlanItemSlot = .dinner
-  var recipeID: Recipe.ID?
-  var noteTitle: String = ""
-  var notes: String = ""
-
-  var isEditing: Bool { itemID != nil }
-}
-
-struct MenuItemDeletionContext: Identifiable, Hashable, Sendable {
-  var itemID: MenuItem.ID
-  var title: String
-
-  var id: MenuItem.ID { itemID }
-}
-
-struct MenuBringInPresentation: Hashable, Identifiable {
-  var menuID: CoreMenu.ID
-  var menuTitle: String
-  var offer: MenuBringInOffer
-
-  var id: CoreMenu.ID { menuID }
-
-  var message: String {
-    var lines: [String] = []
-    if offer.looseCalendarItemCount > 0 {
-      let count = offer.looseCalendarItemCount
-      lines.append("\(count) calendar item\(count == 1 ? "" : "s")")
-    }
-    lines += offer.containedPlacements.map { placement in
-      let dishes = "\(placement.dishCount) dish\(placement.dishCount == 1 ? "" : "es")"
-      let steps = "\(placement.prepStepCount) prep step\(placement.prepStepCount == 1 ? "" : "s")"
-      return "\(placement.title) — \(dishes), \(steps)"
-    }
-    lines += offer.partiallyOverlappingMenuTitles.map {
-      "\($0) overlaps these days but runs past them, so it stays as is."
-    }
-    return lines.joined(separator: "\n")
-  }
 }

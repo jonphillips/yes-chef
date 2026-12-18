@@ -398,7 +398,7 @@ public enum GroceryRepository {
     in db: Database,
     now: Date,
     uuid: () -> UUID,
-    includedIngredientLineIDs: Set<IngredientLine.ID>? = nil
+    includedIngredientLineIDs: Set<GroceryIngredientLineID>? = nil
   ) throws -> [GroceryItem.ID] {
     let fixes = try IngredientNameFixes.load(in: db)
     let folded = try RecipeRepository.fetchDetailApplyingActiveVariation(recipeID: recipe.id, in: db)
@@ -423,7 +423,7 @@ public enum GroceryRepository {
     let lines = allLines
       .filter(\.isShoppableForGroceries)
       .filter { line in
-        includedIngredientLineIDs?.contains(line.id) ?? true
+        includedIngredientLineIDs?.contains(.recipe(line.id)) ?? true
       }
       .sorted { lhs, rhs in
         let lhsSectionSort = sectionsByID[lhs.sectionID]?.sortOrder ?? 0
@@ -486,7 +486,7 @@ public enum GroceryRepository {
     return itemIDs
   }
 
-  private static func addOrConsolidateGeneratedItem(
+  static func addOrConsolidateGeneratedItem(
     _ draft: GroceryGeneratedItemDraft,
     groceryListID: GroceryList.ID,
     source: PendingGroceryItemSource,
@@ -553,6 +553,7 @@ public enum GroceryRepository {
         origin: source.origin,
         recipeID: source.recipeID,
         ingredientLineID: source.ingredientLineID,
+        noteIngredientID: source.noteIngredientID,
         mealPlanItemID: source.mealPlanItemID,
         menuID: source.menuID,
         menuItemID: source.menuItemID,
@@ -634,7 +635,7 @@ public enum GroceryRepository {
     (try GroceryList.fetchAll(db).map(\.sortOrder).max() ?? -1) + 1
   }
 
-  private static func nextItemSortOrder(
+  static func nextItemSortOrder(
     groceryListID: GroceryList.ID,
     in db: Database
   ) throws -> Int {
@@ -925,11 +926,12 @@ struct GroceryItemSourceDraft {
   var sourceSubtitle: String? = nil
 }
 
-private struct PendingGroceryItemSource {
+struct PendingGroceryItemSource {
   var id: UUID
   var origin: GroceryItemOrigin
   var recipeID: Recipe.ID? = nil
   var ingredientLineID: IngredientLine.ID? = nil
+  var noteIngredientID: UUID? = nil
   var mealPlanItemID: MealPlanItem.ID? = nil
   var menuID: Menu.ID? = nil
   var menuItemID: MenuItem.ID? = nil
@@ -1028,12 +1030,15 @@ private func generatedMeasure(
 ) throws -> Measure? {
   var measure: Measure?
   for source in sources {
-    guard let lineID = source.ingredientLineID,
-          let line = try IngredientLine.find(lineID).fetchOne(db),
-          let lineQuantity = line.quantity
-    else {
-      return nil
+    let line: GroceryIngredientLine?
+    if let lineID = source.ingredientLineID {
+      line = try IngredientLine.find(lineID).fetchOne(db).map(GroceryIngredientLine.init)
+    } else if source.noteIngredientID != nil {
+      line = try NoteIngredientRepository.groceryLine(for: source, in: db)
+    } else {
+      line = nil
     }
+    guard let line, let lineQuantity = line.quantity else { return nil }
     let scale = try groceryScale(
       recipeID: source.recipeID,
       menuItemID: source.menuItemID,
@@ -1051,7 +1056,7 @@ private func generatedMeasure(
   return measure
 }
 
-private func groceryScale(
+func groceryScale(
   recipeID: Recipe.ID?,
   menuItemID: MenuItem.ID?,
   mealPlanItemID: MealPlanItem.ID?,

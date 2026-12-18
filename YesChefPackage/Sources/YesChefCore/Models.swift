@@ -546,6 +546,7 @@ public struct GroceryItemSource: Codable, Identifiable, Equatable, Sendable {
   public var origin: GroceryItemOrigin
   public var recipeID: Recipe.ID?
   public var ingredientLineID: IngredientLine.ID?
+  public var noteIngredientID: UUID?
   public var mealPlanItemID: MealPlanItem.ID?
   public var menuID: Menu.ID?
   public var menuItemID: MenuItem.ID?
@@ -563,6 +564,7 @@ public struct GroceryItemSource: Codable, Identifiable, Equatable, Sendable {
     origin: GroceryItemOrigin,
     recipeID: Recipe.ID? = nil,
     ingredientLineID: IngredientLine.ID? = nil,
+    noteIngredientID: UUID? = nil,
     mealPlanItemID: MealPlanItem.ID? = nil,
     menuID: Menu.ID? = nil,
     menuItemID: MenuItem.ID? = nil,
@@ -579,6 +581,7 @@ public struct GroceryItemSource: Codable, Identifiable, Equatable, Sendable {
     self.origin = origin
     self.recipeID = recipeID
     self.ingredientLineID = ingredientLineID
+    self.noteIngredientID = noteIngredientID
     self.mealPlanItemID = mealPlanItemID
     self.menuID = menuID
     self.menuItemID = menuItemID

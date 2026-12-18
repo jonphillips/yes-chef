@@ -263,7 +263,10 @@ private struct MenuDaySection: View {
         }
         .accessibilityLabel("Add recipe to Day \(dayNumber)")
 
-        if rows.contains(where: { $0.item.kind == .recipe && $0.item.recipeID != nil }), model.onAddMenuDayToGroceries != nil {
+        if rows.contains(where: {
+          ($0.item.kind == .recipe && $0.item.recipeID != nil)
+            || ($0.item.kind == .note && !$0.noteIngredientLines.isEmpty)
+        }), model.onAddMenuDayToGroceries != nil {
           Button {
             model.onAddMenuDayToGroceries?(menu.id, dayOffset)
           } label: {
@@ -465,6 +468,11 @@ private struct MenuDishRowView: View {
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
+        if !row.noteIngredientLines.isEmpty {
+          Text(row.noteIngredientLines.joined(separator: "\n"))
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
         if let notes = row.displayNotes {
           Text(notes)
             .font(.subheadline)
