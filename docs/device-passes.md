@@ -59,7 +59,6 @@ Dev, on CloudKit Development.
   procedure gates it** (quiesce peers → restore on one → reinstall peers). When it runs, follow that procedure —
   and **Undo Last Restore** is untested at all and rode the same broken binding as restore, so exercise it too.
   `PROD-CUTOVER.md` Step 9 has since run a real-device restore; Undo Last Restore still has no recorded pass.
-- **note-item-ingredients CloudKit deploy (Held):** Architect imports mealPlanItemIngredients, menuItemIngredients and groceryItemSources noteIngredientID into Development with cktool → Jon deploys them to Production → only then upload a TestFlight build containing S1. ([brief](efforts/archive/note-item-ingredients.md))
 
 ## Run sheet
 
