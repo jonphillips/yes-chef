@@ -53,9 +53,12 @@ struct CalendarPrepFullScreen: View {
         ToolbarItemGroup(placement: .primaryAction) {
           Button("Previous range", systemImage: "chevron.left") { model.moveRange(-1) }
           Button { showingRange = true } label: {
-            Label(rangeTitle, systemImage: "chevron.down")
-              .labelStyle(.titleAndIcon)
+            HStack(spacing: 4) {
+              Text(rangeTitle)
+              Image(systemName: "chevron.down").imageScale(.small)
+            }
           }
+          .accessibilityLabel("Prep days, \(rangeTitle)")
           Button("Next range", systemImage: "chevron.right") { model.moveRange(1) }
           Button("Add Step", systemImage: "plus") { editor = model.newStepDraft }
         }

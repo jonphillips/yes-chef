@@ -73,5 +73,11 @@ struct CalendarPrepLayoutTests {
     #expect(sections[2].groups.map(\.title) == ["Christmas"])
     #expect(sections[2].groups[0].entries.map(\.id) == [menuStep.id.uuidString + placement.id.uuidString])
     #expect(sections[4].groups.flatMap(\.entries).map(\.id) == [steps[4].id.uuidString])
+
+    let sameDay = CalendarPrepStepRecord(id: UUID(), workDate: date(1), sortOrder: 0, session: "Morning", task: "Peel")
+    let mixed = CalendarPrepLayout.make(from: day, to: date(2), calendarSteps: steps + [sameDay], menuSteps: [menuStep],
+      menus: [menu], placements: [placement], dishes: [dish])
+    let dec23 = try #require(mixed.first { $0.id == key(date(1)) })
+    #expect(dec23.groups.map(\.id) == ["calendar", placement.id.uuidString])
   }
 }
