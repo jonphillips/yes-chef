@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-17 — A note item carries ingredients to the grocery list, S1 (`effort/note-item-ingredients-s1`)
+
+- **Result:** Calendar and menu notes now store parsed ingredient lines, preserve their IDs on edits, and carry them through grocery generation, copying, and recipe promotion. An appended migration adds the two synced tables and the nullable grocery-source field.
+- **Verification:** Ran against b201eb3 (pushed to origin/effort/note-item-ingredients-s1). Passed: xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation test; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. Core passed 965 tests with 3 known issues. MCP passed 22 tests. The app target passed 207 tests.
+- **Owed:** note-item-ingredients S1's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-17 — CloudKit Production deploy: `recipeServeWith editedAt`
 
 - **Result:** The architect imported `recipeServeWith editedAt` and `sqlitedata_icloud_userModificationTime_editedAt` into Development with `cktool` at #588's review, and Jon deployed them to Production. The Held deploy line for serve-with-edits-survive (ADR-0062 Amendment 1) is removed.
