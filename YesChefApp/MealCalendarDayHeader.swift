@@ -5,6 +5,7 @@ import YesChefCore
 
 struct MealCalendarDayHeader: View {
   let model: MealCalendarModel
+  @Binding var isAskActive: Bool
   var cookSession: (() -> Void)?
   var onMenuSelected: ((CoreMenu.ID) -> Void)?
   @State private var showingPrep = false
@@ -13,21 +14,11 @@ struct MealCalendarDayHeader: View {
   @State private var transport = HandoffInAppTransport()
 
   var body: some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(alignment: .firstTextBaseline) {
-        titleBlock
-        Spacer()
-        cookButton
-        prepButton
-        dayActionsMenu
-      }
-      VStack(alignment: .leading, spacing: 12) {
-        titleBlock
-        HStack(spacing: 8) {
-          cookButton
-          prepButton
-          dayActionsMenu
-        }
+    VStack(alignment: .leading, spacing: 12) {
+      titleBlock
+      ViewThatFits(in: .horizontal) {
+        dayTools(iconsOnly: false)
+        dayTools(iconsOnly: true)
       }
     }
     .fullScreenCover(isPresented: $showingPrep, onDismiss: {
@@ -43,6 +34,22 @@ struct MealCalendarDayHeader: View {
     }
     .sheet(isPresented: $showingRange) { PlanningRangeSheet(date: model.selectedDate, transport: transport) }
     .handoffTransportAlert(transport)
+    .onAppear { transport.toastCenter = model.toastCenter }
+  }
+
+  private func dayTools(iconsOnly: Bool) -> some View {
+    HStack(spacing: 8) {
+      cookButton
+      prepButton
+      if model.canAddSelectedDayToGroceries {
+        groceriesButton(iconsOnly: iconsOnly)
+      }
+      if iconsOnly {
+        handoffMenu.labelStyle(.iconOnly)
+      } else {
+        handoffMenu.labelStyle(.titleAndIcon)
+      }
+    }
   }
 
   private var titleBlock: some View {
@@ -63,34 +70,54 @@ struct MealCalendarDayHeader: View {
     if let cookSession {
       Button(action: cookSession) {
         Label("Cook these", systemImage: "flame")
+          .lineLimit(1)
+          .fixedSize()
       }
       .buttonStyle(.borderedProminent)
     }
   }
 
   private var prepButton: some View {
-    Button { showingPrep = true } label: { Label("Prep", systemImage: "flame.gauge.open") }
-      .buttonStyle(.bordered)
-  }
-
-  private var dayActionsMenu: some View {
-    Menu {
-      Button("Hand off Days…", systemImage: HandoffSymbol.handOff) { showingRange = true }
-      Button("Paste Hand-off", systemImage: HandoffSymbol.paste) {
-        let source = HandoffExportSource.calendarRange(from: model.selectedDate, to: model.selectedDate)
-        Task { await transport.pastedResultsReceived([UIPasteboard.general.string ?? ""], source: source) }
-      }
-      if model.canAddSelectedDayToGroceries {
-        Button { model.addSelectedDayToGroceriesButtonTapped() } label: {
-          Label("Add Days to Groceries…", symbol: .addToGroceries)
-        }
-      }
-    } label: {
-      Label("Day actions", systemImage: "ellipsis").labelStyle(.iconOnly)
+    Button { showingPrep = true } label: {
+      Label("Prep", systemImage: "flame.gauge.open")
+        .lineLimit(1)
+        .fixedSize()
     }
     .buttonStyle(.bordered)
-    .controlSize(.large)
-    .accessibilityLabel("Day actions")
+  }
+
+  private func groceriesButton(iconsOnly: Bool) -> some View {
+    Button { model.addSelectedDayToGroceriesButtonTapped() } label: {
+      if iconsOnly {
+        Label("Groceries", symbol: .addToGroceries).labelStyle(.iconOnly)
+      } else {
+        Label("Groceries", symbol: .addToGroceries).labelStyle(.titleAndIcon)
+      }
+    }
+    .buttonStyle(.bordered)
+    .lineLimit(1)
+    .fixedSize()
+    .accessibilityLabel("Groceries")
+  }
+
+  private var handoffMenu: some View {
+    HandoffMenu(
+      paste: {
+        let source = HandoffExportSource.calendarRange(from: model.selectedDate, to: model.selectedDate)
+        Task { await transport.pastedResultsReceived([UIPasteboard.general.string ?? ""], source: source) }
+      },
+      isAskActive: $isAskActive
+    ) {
+      Button("This Day") {
+        let source = HandoffExportSource.calendarRange(from: model.selectedDate, to: model.selectedDate)
+        Task { await transport.copyPrompt(for: source) }
+      }
+      Button("Days…") { showingRange = true }
+    }
+    .buttonStyle(.bordered)
+    .lineLimit(1)
+    .fixedSize()
+    .accessibilityLabel("AI")
   }
 
   private var itemCountTitle: String {

@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-18 — The calendar tools move into the day column, S1 (`effort/calendar-day-tools-and-range-prep-s1`)
+
+- **Result:** Moved Groceries and the AI menu into the day header, removed the toolbar and week-cell hand-offs, and updated help and device instructions. The header stacks its title above a row that can use icons for Groceries and AI.
+- **Verification:** Ran against 09ae1e4 (pushed to origin/effort/calendar-day-tools-and-range-prep-s1). Passed: xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation -only-testing:YesChefTests test; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build. Failed: none. Core passed 969 tests with 3 known issues, MCP passed 23 tests, and YesChefTests passed 207 tests. Strict lint and the generic iOS build passed.
+- **Owed:** calendar-day-tools-and-range-prep, S1 then S2's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-18 — CloudKit Production deploy: note-item-ingredients
 
 - **Result:** The architect imported the `mealPlanItemIngredients` and `menuItemIngredients` record types (29 fields each) and `groceryItemSources noteIngredientID` with its modification-time field into Development with `cktool`, following jon-platform `persistence-and-sync.md` § *Adding a synced table or column*. Jon deployed them to Production. A fresh Production export matches Development field for field, and all 79 of these types' lines in `cloudkit-expected-fields.txt` are present. The Held deploy line for note-item-ingredients (ADR-0074) is removed, so a TestFlight build with S1 and S2 may upload.

@@ -20,7 +20,7 @@ struct CalendarPrepFullScreen: View {
     NavigationStack {
       List {
         if model.sections.isEmpty {
-          Text("No prep for this day. Add a step, or use ⋯ › Hand off Days… to plan it.")
+          Text("No prep for this day. Add a step, or use **AI › Hand off › Days…** to plan it.")
             .foregroundStyle(.secondary)
         }
         ForEach(model.sections) { section in
