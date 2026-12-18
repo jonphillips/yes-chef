@@ -15,6 +15,7 @@ struct CalendarPrepModelTests {
     try withDependencies {
       try $0.bootstrapDatabase()
       $0.date.now = today
+      $0.uuid = .incrementing
     } operation: {
       @Dependency(\.defaultDatabase) var database
       let model = CalendarPrepModel(date: from)
