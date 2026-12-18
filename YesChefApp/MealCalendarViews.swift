@@ -1,6 +1,4 @@
-import LLMHandoffUI
 import SwiftUI
-import UIKit
 import YesChefCore
 
 struct MealCalendarWorkspaceView: View {
@@ -12,7 +10,6 @@ struct MealCalendarWorkspaceView: View {
   var isFocusActive = false
   var focusButtonTapped: (() -> Void)?
   @State private var chatModel: RecipeChatModel?
-  @State private var handoffTransport = HandoffInAppTransport()
 
   var body: some View {
     calendarContent
@@ -36,14 +33,12 @@ struct MealCalendarWorkspaceView: View {
         )
       }
     }
-    .onAppear { handoffTransport.toastCenter = model.toastCenter }
     .onAppear { model.onRecipeSelected = onRecipeSelected }
     // Inside the calendar tab's NavigationStack: a navigationDestination above the stack is ignored.
     .navigationDestination(isPresented: Binding(
       get: { if case .guests? = model.destination { true } else { false } },
       set: { if !$0, case .guests? = model.destination { model.destination = nil } }
     )) { GuestsView(calendarModel: model) }
-    .handoffTransportAlert(handoffTransport)
     .onChange(of: mealPlanChatContext) { _, context in
       chatModel?.updateContext(context)
     }
@@ -54,12 +49,7 @@ struct MealCalendarWorkspaceView: View {
           FocusToolbarButton(isActive: isFocusActive, action: focusButtonTapped)
         }
       }
-      MealCalendarNavigationToolbar(
-        model: model,
-        chatButtonTapped: chatButtonTapped,
-        handoffTransport: handoffTransport,
-        isChatOpen: chatModel != nil
-      )
+      MealCalendarNavigationToolbar(model: model)
     }
   }
 
@@ -68,6 +58,7 @@ struct MealCalendarWorkspaceView: View {
       if geometry.size.width >= 840 && model.displayMode != .day {
         MealCalendarWideWorkspace(
           model: model,
+          isAskActive: isAskActive,
           agendaWidth: agendaWidth(for: geometry.size.width),
           weekCellMinHeight: weekCellHeight(for: geometry.size.height),
           onMenuSelected: onMenuSelected,
@@ -77,6 +68,7 @@ struct MealCalendarWorkspaceView: View {
       } else {
         MealCalendarStackedContent(
           model: model,
+          isAskActive: isAskActive,
           showsSelectedDayAgenda: true,
           monthCellMinHeight: 104,
           weekCellMinHeight: 260,
@@ -103,6 +95,13 @@ struct MealCalendarWorkspaceView: View {
     WideLayout.isEnabled(horizontalSizeClass: horizontalSizeClass)
   }
 
+  private var isAskActive: Binding<Bool> {
+    Binding(
+      get: { chatModel != nil },
+      set: { if $0 != (chatModel != nil) { chatButtonTapped() } }
+    )
+  }
+
   private func chatButtonTapped() {
     if chatModel != nil {
       chatModel = nil
@@ -123,6 +122,7 @@ struct MealCalendarWorkspaceView: View {
 
 private struct MealCalendarWideWorkspace: View {
   let model: MealCalendarModel
+  @Binding var isAskActive: Bool
   let agendaWidth: CGFloat
   let weekCellMinHeight: CGFloat
   var onMenuSelected: ((CoreMenu.ID) -> Void)?
@@ -133,6 +133,7 @@ private struct MealCalendarWideWorkspace: View {
     HStack(spacing: 0) {
       MealCalendarStackedContent(
         model: model,
+        isAskActive: $isAskActive,
         showsSelectedDayAgenda: false,
         monthCellMinHeight: 118,
         weekCellMinHeight: weekCellMinHeight,
@@ -147,6 +148,7 @@ private struct MealCalendarWideWorkspace: View {
 
       MealCalendarAgendaRail(
         model: model,
+        isAskActive: $isAskActive,
         onMenuSelected: onMenuSelected,
         onRecipeSelected: onRecipeSelected,
         onCookSessionRequested: onCookSessionRequested
@@ -159,6 +161,7 @@ private struct MealCalendarWideWorkspace: View {
 
 private struct MealCalendarStackedContent: View {
   let model: MealCalendarModel
+  @Binding var isAskActive: Bool
   var showsSelectedDayAgenda: Bool
   var monthCellMinHeight: CGFloat
   var weekCellMinHeight: CGFloat
@@ -174,6 +177,7 @@ private struct MealCalendarStackedContent: View {
 
         MealCalendarCalendarBody(
           model: model,
+          isAskActive: $isAskActive,
           monthCellMinHeight: monthCellMinHeight,
           weekCellMinHeight: weekCellMinHeight,
           onMenuSelected: onMenuSelected,
@@ -185,6 +189,7 @@ private struct MealCalendarStackedContent: View {
           Divider()
           MealCalendarDayAgendaView(
             model: model,
+            isAskActive: $isAskActive,
             showsHeader: true,
             onMenuSelected: onMenuSelected,
             onRecipeSelected: onRecipeSelected,
@@ -203,6 +208,7 @@ private struct MealCalendarStackedContent: View {
 private struct MealCalendarCalendarBody: View {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   let model: MealCalendarModel
+  @Binding var isAskActive: Bool
   var monthCellMinHeight: CGFloat
   var weekCellMinHeight: CGFloat
   var onMenuSelected: ((CoreMenu.ID) -> Void)?
@@ -229,6 +235,7 @@ private struct MealCalendarCalendarBody: View {
     case .day:
       MealCalendarDayAgendaView(
         model: model,
+        isAskActive: $isAskActive,
         showsHeader: true,
         onMenuSelected: onMenuSelected,
         onRecipeSelected: onRecipeSelected,
@@ -240,6 +247,7 @@ private struct MealCalendarCalendarBody: View {
 
 private struct MealCalendarAgendaRail: View {
   let model: MealCalendarModel
+  @Binding var isAskActive: Bool
   var onMenuSelected: ((CoreMenu.ID) -> Void)?
   var onRecipeSelected: ((RecipeDetailPresentation) -> Void)?
   var onCookSessionRequested: ((CookSessionPresentation) -> Void)?
@@ -248,6 +256,7 @@ private struct MealCalendarAgendaRail: View {
     ScrollView {
       MealCalendarDayAgendaView(
         model: model,
+        isAskActive: $isAskActive,
         showsHeader: true,
         onMenuSelected: onMenuSelected,
         onRecipeSelected: onRecipeSelected,
@@ -263,9 +272,6 @@ private struct MealCalendarAgendaRail: View {
 
 private struct MealCalendarNavigationToolbar: ToolbarContent {
   let model: MealCalendarModel
-  let chatButtonTapped: () -> Void
-  let handoffTransport: HandoffInAppTransport
-  var isChatOpen: Bool
 
   var body: some ToolbarContent {
     ToolbarItemGroup(placement: .primaryAction) {
@@ -276,15 +282,6 @@ private struct MealCalendarNavigationToolbar: ToolbarContent {
       }
       Button { model.guestsButtonTapped() } label: {
         Label("Guests", symbol: .guest)
-      }
-      HandoffMenu(
-        paste: { performHandoff(paste: true) },
-        isAskActive: Binding(
-          get: { isChatOpen },
-          set: { if $0 != isChatOpen { chatButtonTapped() } }
-        )
-      ) {
-        Button("Hand off this day") { performHandoff(paste: false) }
       }
       Menu {
         Button {
@@ -305,19 +302,11 @@ private struct MealCalendarNavigationToolbar: ToolbarContent {
       }
     }
   }
-
-  private func performHandoff(paste: Bool) {
-    let source = HandoffExportSource.calendarRange(from: model.selectedDate, to: model.selectedDate)
-    if paste {
-      Task { await handoffTransport.pastedResultsReceived([UIPasteboard.general.string ?? ""], source: source) }
-    } else {
-      Task { await handoffTransport.copyPrompt(for: source) }
-    }
-  }
 }
 
 struct MealCalendarDayAgendaView: View {
   let model: MealCalendarModel
+  @Binding var isAskActive: Bool
   var showsHeader: Bool
   var onMenuSelected: ((CoreMenu.ID) -> Void)?
   var onRecipeSelected: ((RecipeDetailPresentation) -> Void)?
@@ -332,6 +321,7 @@ struct MealCalendarDayAgendaView: View {
       if showsHeader {
         MealCalendarDayHeader(
           model: model,
+          isAskActive: $isAskActive,
           cookSession: cookSessionAction,
           onMenuSelected: onMenuSelected
         )
@@ -724,8 +714,7 @@ private struct MealCalendarWeekGrid: View {
             summary: summary,
             isSelected: model.isSelectedDate(summary.date),
             isToday: model.isToday(summary.date),
-            minHeight: cellMinHeight,
-            toastCenter: model.toastCenter
+            minHeight: cellMinHeight
           ) {
             model.selectDateButtonTapped(summary.date)
           }
@@ -856,66 +845,46 @@ private struct MealCalendarWeekCell: View {
   let isSelected: Bool
   let isToday: Bool
   let minHeight: CGFloat
-  let toastCenter: AppToastCenter?
   let action: () -> Void
-  @State private var handoffTransport = HandoffInAppTransport()
 
   var body: some View {
-    ZStack(alignment: .topTrailing) {
-      Button(action: action) {
-        VStack(alignment: .leading, spacing: 8) {
-          HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-              Text(summary.date, format: .dateTime.weekday(.abbreviated))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-              Text(summary.date, format: .dateTime.day())
-                .font(.title3.weight(.bold))
-                .foregroundStyle(isToday ? Color.accentColor : Color.primary)
-            }
-            Spacer(minLength: 32)
-            if summary.hasGuests { Image(symbol: .guest).font(.caption).foregroundStyle(.secondary) }
-          }
-
-          if summary.rows.isEmpty {
-            Text("Open")
-              .font(.caption)
+    Button(action: action) {
+      VStack(alignment: .leading, spacing: 8) {
+        HStack(alignment: .firstTextBaseline) {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(summary.date, format: .dateTime.weekday(.abbreviated))
+              .font(.caption.weight(.semibold))
               .foregroundStyle(.secondary)
-          } else {
-            ForEach(summary.rows.prefix(5)) { row in
-              MealCalendarChip(row: row, titleLineLimit: 3)
-            }
+            Text(summary.date, format: .dateTime.day())
+              .font(.title3.weight(.bold))
+              .foregroundStyle(isToday ? Color.accentColor : Color.primary)
           }
+          Spacer(minLength: 8)
+          if summary.hasGuests { Image(symbol: .guest).font(.caption).foregroundStyle(.secondary) }
+        }
 
-          Spacer(minLength: 0)
+        if summary.rows.isEmpty {
+          Text("Open")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        } else {
+          ForEach(summary.rows.prefix(5)) { row in
+            MealCalendarChip(row: row, titleLineLimit: 3)
+          }
         }
-        .padding(8)
-        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
-        .background(isSelected ? Color.accentColor.opacity(0.12) : Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(.rect(cornerRadius: 8))
-        .overlay {
-          RoundedRectangle(cornerRadius: 8)
-            .stroke(isSelected ? Color.accentColor : Color(uiColor: .separator), lineWidth: isSelected ? 1.5 : 0.5)
-        }
-      }
-      .buttonStyle(.plain)
 
-      Menu {
-        Button("Hand off this day") {
-          Task { await handoffTransport.copyPrompt(for: .calendarRange(from: summary.date, to: summary.date)) }
-        }
-        Button("Paste") {
-          Task { await handoffTransport.pastedResultsReceived([UIPasteboard.general.string ?? ""],
-            source: .calendarRange(from: summary.date, to: summary.date)) }
-        }
-      } label: {
-        Label("Hand off", systemImage: HandoffSymbol.handOff)
+        Spacer(minLength: 0)
       }
       .padding(8)
-      .accessibilityLabel("Hand off actions for \(summary.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))")
+      .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+      .background(isSelected ? Color.accentColor.opacity(0.12) : Color(uiColor: .secondarySystemGroupedBackground))
+      .clipShape(.rect(cornerRadius: 8))
+      .overlay {
+        RoundedRectangle(cornerRadius: 8)
+          .stroke(isSelected ? Color.accentColor : Color(uiColor: .separator), lineWidth: isSelected ? 1.5 : 0.5)
+      }
     }
-    .handoffTransportAlert(handoffTransport)
-    .onAppear { handoffTransport.toastCenter = toastCenter }
+    .buttonStyle(.plain)
   }
 }
 

@@ -62,7 +62,7 @@ public struct AppHelpPage: Equatable, Sendable {
     sections: [
       Section(heading: "Adding ingredients", bullets: [
         "**Add Ingredients** adds days or a menu. Pick the lines to add. **Add Day to Groceries** on a menu adds one menu day.",
-        "**Add Days to Groceries** adds recipes and note ingredients for a date range, including menus. Listed dishes start unchecked under **Already on a list** and show a calendar cart. Clearing purchased items clears the cart.",
+        "**Groceries** on a calendar day adds recipes and note ingredients for a date range, including menus. Listed dishes start unchecked under **Already on a list** and show a calendar cart. Clearing purchased items clears the cart.",
         "Chat adds to the default list without review; long-press an item for **From Chat**.",
         "Lines matching a pantry item set to **Always have it** start unchecked under **Skipped Pantry Staples**. Check one to buy it anyway.",
         "Turn on **Split into two trips** to send lines to **Advance** or **Fresh**; tap a line's tag to switch it. Lines needed before the Fresh trip go on Advance."
