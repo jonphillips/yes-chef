@@ -43,11 +43,6 @@ Dev, on CloudKit Development.
 
 ## Held
 
-- **Serve With `editedAt` CloudKit deploy:** Architect imports the two fields into Development with `cktool` → export differs only by those fields.
-  The fields are `recipeServeWith editedAt` and `sqlitedata_icloud_userModificationTime_editedAt`.
-  Jon deploys them in the CloudKit Console → Production contains both fields. Hold TestFlight uploads until this is done.
-  ([brief](efforts/archive/serve-with-edits-survive.md))
-
 - **Cockpit Find handoff — the two-app round trip ([ADR-0058](decisions/ADR-0058-cockpit-find-referral-transport.md), PRs [#322](https://github.com/jonphillips/yes-chef/pull/322) + [#325](https://github.com/jonphillips/yes-chef/pull/325)), no schema.** This is Cockpit's S-join, so it is owed **after Cockpit S-c2** (verdict drain) lands; until then, Yes
   Chef's half can only be seen in `AppLog.handoff`. On device:
   - Send a multi-recipe email from Cockpit; Create Recipe opens with its provenance.
