@@ -35,7 +35,8 @@ public struct AppHelpPage: Equatable, Sendable {
       Section(heading: "A menu", bullets: [
         "A menu plans an event: one dinner or a whole week. Dishes sit on Day 1, Day 2 and so on, not on dates.",
         "Tap **+** on a day to add a dish. Long-press a dish to edit it, move it to another day, or make a note into a recipe.",
-        "A note dish can hold ingredients, one per line. They appear under the note and can go on the grocery list."
+        "A note dish can hold ingredients, one per line. They appear under the note and can go on the grocery list.",
+        "When ChatGPT stages a menu or a menu day, review the note dishes' ingredients before accepting them."
       ]),
       Section(heading: "Dates", bullets: [
         "To give a menu real dates, tap **Edit** (the pencil), then **Place on Calendar…**. Its dishes then show on the Calendar.",
