@@ -27,5 +27,4 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [calendar-day-tools-and-range-prep.md](calendar-day-tools-and-range-prep.md) | ADR-0075 | Ready |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |

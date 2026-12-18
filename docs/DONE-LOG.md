@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-18 — Prep shows a range and calendar steps move, S2 (`effort/calendar-day-tools-and-range-prep-s2`)
+
+- **Result:** Prep now selects and shifts a range of days, groups work by day and source, and lets calendar steps move to a work day or become flexible when linked to a dish. Moved steps retain completion and append to the destination day.
+- **Verification:** Ran against 47ebb17 (pushed to origin/effort/calendar-day-tools-and-range-prep-s2). Passed: xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation test; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build. Failed: none. Core passed 971 tests with 3 known issues, MCP passed 23, and YesChefTests passed 208 with the documented signed test command. The unsigned test host in check-drift crashed during CloudKit initialization; the signed run passed.
+- **Owed:** calendar-day-tools-and-range-prep S2's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-18 — The calendar tools move into the day column, S1 (`effort/calendar-day-tools-and-range-prep-s1`)
 
 - **Result:** Moved Groceries and the AI menu into the day header, removed the toolbar and week-cell hand-offs, and updated help and device instructions. The header stacks its title above a row that can use icons for Groceries and AI.
