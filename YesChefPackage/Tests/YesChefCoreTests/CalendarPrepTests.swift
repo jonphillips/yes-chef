@@ -5,6 +5,44 @@ import Testing
 import YesChefCore
 
 struct CalendarPrepTests {
+  @Test func movingStepAppendsToNewDayAndPreservesCompletion() throws {
+    let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".sqlite").path
+    let database = try withDependencies {
+      $0.context = .live
+    } operation: {
+      var dependencies = DependencyValues()
+      try dependencies.bootstrapDatabase(path: path)
+      return dependencies.defaultDatabase
+    }
+    let day = Calendar.current.startOfDay(for: .now)
+    let later = PlanningHandoffParser.date(offset: 2, from: day)
+    let moved = UUID()
+    let first = UUID()
+    let second = UUID()
+    let remaining = UUID()
+    try database.write { db in
+      for step in [
+        CalendarPrepStepRecord(id: first, workDate: day, sortOrder: 0, session: "Day of", task: "First"),
+        CalendarPrepStepRecord(id: second, workDate: day, sortOrder: 3, session: "Day of", task: "Second"),
+        CalendarPrepStepRecord(id: moved, workDate: later, sortOrder: 0, session: "Day of", task: "Moved", completedAt: later),
+        CalendarPrepStepRecord(id: remaining, workDate: later, sortOrder: 1, session: "Day of", task: "Remaining"),
+      ] { try CalendarPrepStepRecord.insert { step }.execute(db) }
+      try CalendarPrepRepository.update(id: moved, draft: .init(workDate: day, session: "Day of", task: "Moved"), in: db)
+      let result = try #require(try CalendarPrepStepRecord.find(moved).fetchOne(db))
+      #expect(result.workDate == day)
+      #expect(result.sortOrder == 4)
+      #expect(result.completedAt == later)
+      #expect(try CalendarPrepStepRecord.find(remaining).fetchOne(db)?.sortOrder == 1)
+      #expect(try CalendarPrepStepRecord.find(first).fetchOne(db)?.sortOrder == 0)
+      #expect(try CalendarPrepStepRecord.find(second).fetchOne(db)?.sortOrder == 3)
+      #expect(throws: CalendarPrepError.missingWorkDate) {
+        try CalendarPrepRepository.update(id: moved, draft: .init(workDate: nil, session: "Day of", task: "Moved"), in: db)
+      }
+      #expect(try CalendarPrepStepRecord.find(moved).fetchOne(db) == result)
+    }
+    try database.close()
+  }
+
   @Test func replacementPreservesIdentityAndOutsideScope() throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".sqlite").path
     let database = try withDependencies {
@@ -98,7 +136,7 @@ struct CalendarPrepTests {
       PrepPlanStepRecord(id: UUID(), menuID: past.id, sortOrder: 0, session: "Any time", task: "Old flexible"),
       PrepPlanStepRecord(id: UUID(), menuID: coming.id, sortOrder: 0, session: "Any time", task: "New flexible"),
     ]
-    let sections = CalendarPrepLayout.make(date: day, calendarSteps: [], menuSteps: steps, menus: [past, coming],
+    let sections = CalendarPrepLayout.make(from: day, to: day, calendarSteps: [], menuSteps: steps, menus: [past, coming],
       placements: placements, dishes: [], calendar: calendar)
     let ahead = sections.first { $0.id == "ahead" }
     let tasks = ahead?.groups.flatMap(\.entries).compactMap { entry -> String? in

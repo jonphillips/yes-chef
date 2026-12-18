@@ -6,7 +6,7 @@ menu. The toolbar's AI menu and the week grid's per-day hand-off go, which also 
 overlap and the day header's mid-word wrapping. Prep shows a range of days, and a calendar step can move to another
 work day. No schema change. Two slices.
 
-Implements: [ADR-0075](../decisions/ADR-0075-calendar-tools-in-the-day-column.md). Read it whole: D1–D5 are the spec,
+Implements: [ADR-0075](../../decisions/ADR-0075-calendar-tools-in-the-day-column.md). Read it whole: D1–D5 are the spec,
 and this brief orders the work and names the code. One PR per slice, S1 first. It's for Christmas week, so S1 is
 small enough to ship on its own.
 
@@ -112,7 +112,7 @@ No new tests: S1 is controls and layout. Existing tests pass.
 
 ## Verify
 
-The generic iOS build, `swift test` for the package, and `YesChefTests` ([`verification.md`](../verification.md)).
+The generic iOS build, `swift test` for the package, and `YesChefTests` ([`verification.md`](../../verification.md)).
 No schema change, so no CloudKit work.
 
 ## Done when

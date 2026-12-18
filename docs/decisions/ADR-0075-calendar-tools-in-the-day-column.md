@@ -5,8 +5,9 @@
 > there's one place to do each thing. Prep shows a range of days the way groceries already can, and a calendar step
 > can move to another work day.
 
-Status: **Proposed** — 2026-12-18.
-Brief: [`calendar-day-tools-and-range-prep`](../efforts/calendar-day-tools-and-range-prep.md).
+Status: **Accepted** — 2026-12-18, on the merge of [#593](https://github.com/jonphillips/yes-chef/pull/593).
+Built in [#594](https://github.com/jonphillips/yes-chef/pull/594) (S1) and [#595](https://github.com/jonphillips/yes-chef/pull/595) (S2).
+Brief: [`calendar-day-tools-and-range-prep`](../efforts/archive/calendar-day-tools-and-range-prep.md).
 Origin: Jon, 2026-12-18, on iPad while planning Christmas week. The calendar had shopping for a range of days but not
 prep for one. The toolbar's AI menu could hand off only one day, and the same day's hand-off was also in the day
 column's `⋯` and in each week-grid cell. In the week grid, each cell's hand-off button printed "Han / d off" over the

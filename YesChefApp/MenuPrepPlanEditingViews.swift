@@ -97,6 +97,7 @@ struct PrepPlanStepEditorDraft: Identifiable {
   var serves: String
   var sourceDish: MenuItem.ID?
   var workDayOffset: Int?
+  var calendarWorkDate: Date?
   var id: String { stepID?.uuidString ?? "new" }
 
   init() {
@@ -109,6 +110,7 @@ struct PrepPlanStepEditorDraft: Identifiable {
     serves = ""
     sourceDish = nil
     workDayOffset = nil
+    calendarWorkDate = nil
   }
 
   init(step: PrepPlanStepRecord) {
@@ -121,6 +123,7 @@ struct PrepPlanStepEditorDraft: Identifiable {
     serves = step.serves ?? ""
     sourceDish = step.sourceDish
     workDayOffset = step.workDayOffset
+    calendarWorkDate = nil
   }
 
   init(calendarStep: CalendarPrepStepRecord) {
@@ -133,6 +136,7 @@ struct PrepPlanStepEditorDraft: Identifiable {
     serves = calendarStep.serves ?? ""
     sourceDish = calendarStep.sourceDish
     workDayOffset = 0
+    calendarWorkDate = calendarStep.workDate
   }
 
   var step: PrepPlanStep {
@@ -151,11 +155,13 @@ struct PrepPlanStepEditorDraft: Identifiable {
 struct PrepPlanStepEditorSheet: View {
   @Environment(\.dismiss) private var dismiss
   @State private var draft: PrepPlanStepEditorDraft
+  @State private var selectedWorkDay: Date
   private let itemRows: [MenuItemRowData]
   private let suggestedSourceDish: MenuItem.ID?
   private let calendarDishes: [MealPlanItem]
   private let dayCount: Int
   private let placementStartDate: Date?
+  private let calendarRange: ClosedRange<Date>?
   let save: (PrepPlanStepEditorDraft) -> Void
 
   init(
@@ -164,6 +170,7 @@ struct PrepPlanStepEditorSheet: View {
     dayCount: Int,
     placementStartDate: Date?,
     calendarDishes: [MealPlanItem] = [],
+    calendarRange: ClosedRange<Date>? = nil,
     save: @escaping (PrepPlanStepEditorDraft) -> Void
   ) {
     let suggestion = draft.sourceDish == nil
@@ -175,10 +182,12 @@ struct PrepPlanStepEditorSheet: View {
     var initialDraft = draft
     initialDraft.sourceDish = suggestion ?? initialDraft.sourceDish
     _draft = State(initialValue: initialDraft)
+    _selectedWorkDay = State(initialValue: draft.calendarWorkDate ?? calendarRange?.lowerBound ?? .now)
     self.itemRows = itemRows
     self.calendarDishes = calendarDishes
     self.dayCount = dayCount
     self.placementStartDate = placementStartDate
+    self.calendarRange = calendarRange
     suggestedSourceDish = suggestion
     self.save = save
   }
@@ -189,7 +198,22 @@ struct PrepPlanStepEditorSheet: View {
         VStack(alignment: .leading) { Text("Session"); Picker("Session", selection: $draft.sessionBand) {
           ForEach(PrepPlanSessionBand.allCases) { Text($0.title).tag($0) }
         }.labelsHidden() }
-        if dayCount > 1 {
+        if calendarRange != nil {
+          VStack(alignment: .leading) {
+            Text("Work day")
+            if draft.calendarWorkDate != nil {
+              DatePicker("Work day", selection: Binding(
+                get: { selectedWorkDay },
+                set: { selectedWorkDay = $0; draft.calendarWorkDate = Calendar.current.startOfDay(for: $0) }
+              ), displayedComponents: .date).labelsHidden()
+            }
+            Toggle("Any time before the dish", isOn: Binding(
+              get: { draft.calendarWorkDate == nil },
+              set: { draft.calendarWorkDate = $0 ? nil : Calendar.current.startOfDay(for: selectedWorkDay) }
+            ))
+            .disabled(draft.sourceDish == nil)
+          }
+        } else if dayCount > 1 {
           VStack(alignment: .leading) {
             Text("Day")
             Picker("Day", selection: $draft.workDayOffset) {
@@ -237,6 +261,11 @@ struct PrepPlanStepEditorSheet: View {
           }
         }
       }
+      .onChange(of: draft.sourceDish) { _, dish in
+        if calendarRange != nil, dish == nil, draft.calendarWorkDate == nil {
+          draft.calendarWorkDate = Calendar.current.startOfDay(for: selectedWorkDay)
+        }
+      }
       .navigationTitle(draft.stepID == nil ? "Add Prep Step" : "Edit Prep Step")
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -249,6 +278,7 @@ struct PrepPlanStepEditorSheet: View {
     !draft.task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       && (draft.sessionBand != .other
         || !draft.customSession.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      && (calendarRange == nil || draft.calendarWorkDate != nil || draft.sourceDish != nil)
   }
 
   private func workDayTitle(_ offset: Int) -> String {

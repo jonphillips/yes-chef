@@ -91,17 +91,18 @@ public enum CalendarPrepError: Error, Equatable, Sendable {
 
 public enum CalendarPrepRepository {
   public static func create(_ draft: CalendarPrepStep, in db: Database, uuid: () -> UUID) throws {
-    let order = try CalendarPrepStepRecord.fetchAll(db)
-      .filter { $0.workDate == draft.workDate }.map(\.sortOrder).max().map { $0 + 1 } ?? 0
+    let order = try nextOrder(on: draft.workDate, in: db)
     let record = try draft.record(id: uuid(), order: order, completedAt: nil)
     try CalendarPrepStepRecord.insert { record }.execute(db)
   }
 
   public static func update(id: UUID, draft: CalendarPrepStep, in db: Database) throws {
     guard let existing = try CalendarPrepStepRecord.find(id).fetchOne(db) else { return }
-    _ = try draft.record(id: id, order: existing.sortOrder, completedAt: existing.completedAt)
+    let order = try draft.workDate == existing.workDate ? existing.sortOrder : nextOrder(on: draft.workDate, in: db)
+    _ = try draft.record(id: id, order: order, completedAt: existing.completedAt)
     try CalendarPrepStepRecord.find(id).update {
       $0.workDate = #bind(draft.workDate)
+      $0.sortOrder = #bind(order)
       $0.session = #bind(draft.session)
       $0.task = #bind(draft.task)
       $0.serves = #bind(draft.serves)
@@ -109,6 +110,11 @@ public enum CalendarPrepRepository {
       $0.timeOfDay = #bind(draft.timeOfDay)
       $0.sourceDish = #bind(draft.sourceDish)
     }.execute(db)
+  }
+
+  private static func nextOrder(on date: Date?, in db: Database) throws -> Int {
+    try CalendarPrepStepRecord.fetchAll(db)
+      .filter { $0.workDate == date }.map(\.sortOrder).max().map { $0 + 1 } ?? 0
   }
 
   public static func delete(id: UUID, in db: Database) throws {
@@ -209,12 +215,14 @@ public struct CalendarPrepSection: Equatable, Identifiable, Sendable {
 }
 
 public enum CalendarPrepLayout {
-  public static func make(date: Date, calendarSteps: [CalendarPrepStepRecord], menuSteps: [PrepPlanStepRecord],
+  public static func make(from: Date, to: Date, calendarSteps: [CalendarPrepStepRecord], menuSteps: [PrepPlanStepRecord],
     menus: [Menu], placements: [MenuPlacement], dishes: [MealPlanItem], calendar: Calendar = .current
   ) -> [CalendarPrepSection] {
-    let day = calendar.startOfDay(for: date)
+    let day = calendar.startOfDay(for: from)
+    let end = max(day, calendar.startOfDay(for: to))
+    let isRange = day != end
     let lower = calendar.date(byAdding: .day, value: -7, to: day) ?? day
-    let upper = calendar.date(byAdding: .day, value: 7, to: day) ?? day
+    let upper = calendar.date(byAdding: .day, value: 7, to: end) ?? end
     let tomorrow = calendar.date(byAdding: .day, value: 1, to: day) ?? day
     let dishDates = Dictionary(uniqueKeysWithValues: dishes.map { ($0.id, $0.scheduledDate) })
     var sections: [String: [String: CalendarPrepSection.Group]] = [:]
@@ -222,10 +230,18 @@ public enum CalendarPrepLayout {
     func section(for work: Date?, dishDate: Date?, done: Bool) -> String? {
       if let work {
         let work = calendar.startOfDay(for: work)
-        if work >= lower && work < day && !done { return "open:" + String(work.timeIntervalSinceReferenceDate) }
+        if work >= lower && work < day && !done {
+          return isRange ? "open" : "open:" + String(work.timeIntervalSinceReferenceDate)
+        }
+        if isRange, work >= day, work <= end { return "day:" + String(work.timeIntervalSinceReferenceDate) }
         if work == day { return "today" }
         if work == tomorrow { return "tomorrow" }
-      } else if let dishDate, dishDate >= tomorrow && dishDate <= upper { return "ahead" }
+      } else if let dishDate {
+        let dishDay = calendar.startOfDay(for: dishDate)
+        if isRange ? (dishDay >= day && dishDay <= end) : (dishDate >= tomorrow && dishDate <= upper) {
+          return "ahead"
+        }
+      }
       return nil
     }
     func add(_ entry: CalendarPrepEntry, section: String, group: String, title: String?) {
@@ -240,37 +256,51 @@ public enum CalendarPrepLayout {
       add(.init(source: .calendar(step), done: done), section: key, group: "calendar", title: nil)
     }
     let menuByID = Dictionary(uniqueKeysWithValues: menus.map { ($0.id, $0) })
-    for placement in placements.sorted(by: { $0.startDate < $1.startDate }) {
-      guard placement.startDate >= lower, placement.startDate <= upper, let menu = menuByID[placement.menuID] else { continue }
+    for placement in placements.sorted(by: {
+      $0.startDate == $1.startDate ? $0.id.uuidString < $1.id.uuidString : $0.startDate < $1.startDate
+    }) {
+      let start = calendar.startOfDay(for: placement.startDate)
+      guard start >= lower, start <= upper, let menu = menuByID[placement.menuID] else { continue }
       let steps = menuSteps.filter { $0.menuID == menu.id }.sorted { $0.sortOrder < $1.sortOrder }
-      let done = PrepPlanProgress.doneStepIDs(steps: steps, dayCount: menu.dayCount, placements: placements.filter { $0.menuID == menu.id },
-        today: day, calendar: calendar)
+      let menuPlacements = placements.filter { $0.menuID == menu.id }
       let group = placement.id.uuidString
       groupOrder.append(group)
       let lastDay = calendar.date(byAdding: .day, value: max(menu.dayCount, 1) - 1,
-        to: calendar.startOfDay(for: placement.startDate)) ?? placement.startDate
+        to: start) ?? start
       for step in steps {
         let work = step.workDayOffset.flatMap { MenuPlacementDay.date(for: $0, from: placement, calendar: calendar) }
+        let done = PrepPlanProgress.doneStepIDs(steps: steps, dayCount: menu.dayCount, placements: menuPlacements,
+          today: isRange ? (work ?? max(day, start)) : day, calendar: calendar).contains(step.id)
         let key = work == nil
-          ? (lastDay >= day ? "ahead" : nil)
-          : section(for: work, dishDate: nil, done: done.contains(step.id))
+          ? (lastDay >= day && (!isRange || start <= end) ? "ahead" : nil)
+          : section(for: work, dishDate: nil, done: done)
         guard let key else { continue }
-        add(.init(source: .menu(step, placement, menu), done: done.contains(step.id)), section: key, group: group, title: menu.title)
+        add(.init(source: .menu(step, placement, menu), done: done), section: key, group: group, title: menu.title)
       }
     }
-    let open = sections.keys.filter { $0.hasPrefix("open:") }.sorted {
+    let open = isRange ? ["open"] : sections.keys.filter { $0.hasPrefix("open:") }.sorted {
       (Double($0.dropFirst(5)) ?? 0) < (Double($1.dropFirst(5)) ?? 0)
     }
-    return (open + ["today", "ahead", "tomorrow"]).compactMap { key in
+    let days = sections.keys.filter { $0.hasPrefix("day:") }.sorted {
+      (Double($0.dropFirst(4)) ?? 0) < (Double($1.dropFirst(4)) ?? 0)
+    }
+    let keys = isRange ? open + days + ["ahead"] : open + ["today", "ahead", "tomorrow"]
+    return keys.compactMap { key in
       guard let groups = sections[key], !groups.isEmpty else { return nil }
       let title: String
       switch key {
       case "today": title = calendar.isDateInToday(day) ? "Today" : day.formatted(date: .abbreviated, time: .omitted)
       case "ahead": title = "Get ahead"
       case "tomorrow": title = "Tomorrow"
+      case "open": title = "Still open · before " + day.formatted(date: .abbreviated, time: .omitted)
       default:
-        let date = Date(timeIntervalSinceReferenceDate: Double(key.dropFirst(5)) ?? 0)
-        title = "Still open · " + date.formatted(date: .abbreviated, time: .omitted)
+        if key.hasPrefix("day:") {
+          let date = Date(timeIntervalSinceReferenceDate: Double(key.dropFirst(4)) ?? 0)
+          title = calendar.isDateInToday(date) ? "Today" : date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        } else {
+          let date = Date(timeIntervalSinceReferenceDate: Double(key.dropFirst(5)) ?? 0)
+          title = "Still open · " + date.formatted(date: .abbreviated, time: .omitted)
+        }
       }
       return CalendarPrepSection(id: key, title: title, groups: groupOrder.compactMap { groups[$0] })
     }

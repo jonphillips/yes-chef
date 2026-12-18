@@ -26,23 +26,47 @@ final class CalendarPrepModel {
   @ObservationIgnored @Dependency(\.defaultDatabase) var database
   @ObservationIgnored @Dependency(\.date.now) var now
   @ObservationIgnored @Dependency(\.uuid) var uuid
-  var date: Date
+  var from: Date
+  var to: Date
   var errorMessage: String?
 
-  init(date: Date) { self.date = date }
+  init(date: Date) {
+    let day = Calendar.current.startOfDay(for: date)
+    from = day
+    to = day
+  }
 
   var sections: [CalendarPrepSection] {
-    CalendarPrepLayout.make(date: date, calendarSteps: data.calendarSteps, menuSteps: data.menuSteps,
+    CalendarPrepLayout.make(from: from, to: to, calendarSteps: data.calendarSteps, menuSteps: data.menuSteps,
       menus: data.menus, placements: data.placements, dishes: data.dishes)
   }
 
-  /// The dishes a step can serve: those within 7 days of the shown date.
   var nearbyDishes: [MealPlanItem] {
-    let day = Calendar.current.startOfDay(for: date)
-    guard let lower = Calendar.current.date(byAdding: .day, value: -7, to: day),
-      let upper = Calendar.current.date(byAdding: .day, value: 7, to: day) else { return [] }
-    return data.dishes.filter { $0.scheduledDate >= lower && $0.scheduledDate <= upper }
+    guard let lower = Calendar.current.date(byAdding: .day, value: -7, to: from),
+      let upper = Calendar.current.date(byAdding: .day, value: 7, to: to) else { return [] }
+    return data.dishes.filter { Calendar.current.startOfDay(for: $0.scheduledDate) >= lower
+      && Calendar.current.startOfDay(for: $0.scheduledDate) <= upper }
       .sorted { $0.scheduledDate < $1.scheduledDate }
+  }
+
+  var newStepDraft: PrepPlanStepEditorDraft {
+    let today = Calendar.current.startOfDay(for: now)
+    var draft = PrepPlanStepEditorDraft()
+    draft.calendarWorkDate = (from...to).contains(today) ? today : from
+    return draft
+  }
+
+  func setRange(from: Date, to: Date) {
+    self.from = Calendar.current.startOfDay(for: from)
+    self.to = max(self.from, Calendar.current.startOfDay(for: to))
+  }
+
+  func moveRange(_ direction: Int) {
+    let calendar = Calendar.current
+    let length = (calendar.dateComponents([.day], from: from, to: to).day ?? 0) + 1
+    guard let start = calendar.date(byAdding: .day, value: direction * length, to: from),
+      let end = calendar.date(byAdding: .day, value: direction * length, to: to) else { return }
+    setRange(from: start, to: end)
   }
 
   func write(_ action: (Database) throws -> Void) {
@@ -60,10 +84,8 @@ final class CalendarPrepModel {
 
   func save(_ draft: PrepPlanStepEditorDraft) {
     let step = draft.step
-    let original = data.calendarSteps.first { $0.id == draft.stepID }
-    let workDate = original?.workDate ?? (original == nil ? Calendar.current.startOfDay(for: date) : nil)
-    let value = CalendarPrepStep(workDate: workDate, session: step.session, task: step.task,
-      serves: step.serves, makeAheadWindow: step.makeAheadWindow, timeOfDay: step.timeOfDay, sourceDish: step.sourceDish)
+    let value = CalendarPrepStep(workDate: draft.calendarWorkDate, session: step.session, task: step.task,
+      serves: step.serves, makeAheadWindow: step.makeAheadWindow, timeOfDay: draft.timeOfDay, sourceDish: step.sourceDish)
     write { db in
       if let id = draft.stepID { try CalendarPrepRepository.update(id: id, draft: value, in: db) }
       else { try CalendarPrepRepository.create(value, in: db, uuid: { uuid() }) }
