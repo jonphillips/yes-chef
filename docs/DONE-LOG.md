@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-17 — CloudKit Production deploy: `recipeServeWith editedAt`
+
+- **Result:** The architect imported `recipeServeWith editedAt` and `sqlitedata_icloud_userModificationTime_editedAt` into Development with `cktool` at #588's review, and Jon deployed them to Production. The Held deploy line for serve-with-edits-survive (ADR-0062 Amendment 1) is removed.
+- **Verification:** The Production and Development exports are identical after the deploy.
+- **Owed:** serve-with-edits-survive's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-17 — An edited Serve With suggestion survives regeneration (`effort/serve-with-edits-survive`)
 
 - **Result:** Suggested Serve With rows record edits and survive regeneration with their identity and order intact. Copies and bundles retain the timestamp, and the editor shows Suggested, edited.
