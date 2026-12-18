@@ -141,13 +141,10 @@ private struct PlanningRangeSheet: View {
     self.transport = transport
   }
 
-  private var limit: Date { Calendar.current.date(byAdding: .day, value: 30, to: from) ?? from }
-
   var body: some View {
     NavigationStack {
       Form {
-        DatePicker("From", selection: $from, displayedComponents: .date)
-        DatePicker("To", selection: $to, in: from...max(from, limit), displayedComponents: .date)
+        PlanningRangePickers(from: $from, to: $to)
         Button("Copy Prompt") {
           Task {
             await transport.copyPrompt(for: .calendarRange(from: from, to: to))
@@ -157,8 +154,20 @@ private struct PlanningRangeSheet: View {
       }
       .navigationTitle("Hand off Days")
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-      .onChange(of: from) { _, _ in to = min(max(to, from), limit) }
       .handoffTransportAlert(transport)
     }
+  }
+}
+
+struct PlanningRangePickers: View {
+  @Binding var from: Date
+  @Binding var to: Date
+
+  private var limit: Date { Calendar.current.date(byAdding: .day, value: 30, to: from) ?? from }
+
+  var body: some View {
+    DatePicker("From", selection: $from, displayedComponents: .date)
+    DatePicker("To", selection: $to, in: from...max(from, limit), displayedComponents: .date)
+      .onChange(of: from) { _, _ in to = min(max(to, from), limit) }
   }
 }

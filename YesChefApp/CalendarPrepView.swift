@@ -9,6 +9,7 @@ struct CalendarPrepFullScreen: View {
   @Environment(\.dismiss) private var dismiss
   @State private var model: CalendarPrepModel
   @State private var editor: PrepPlanStepEditorDraft?
+  @State private var showingRange = false
   var onMenuSelected: (CoreMenu.ID) -> Void
 
   init(date: Date, onMenuSelected: @escaping (CoreMenu.ID) -> Void) {
@@ -20,7 +21,9 @@ struct CalendarPrepFullScreen: View {
     NavigationStack {
       List {
         if model.sections.isEmpty {
-          Text("No prep for this day. Add a step, or use **AI › Hand off › Days…** to plan it.")
+          Text(model.from == model.to
+            ? "No prep for this day. Add a step, or use **AI › Hand off › Days…** to plan it."
+            : "No prep for these days.")
             .foregroundStyle(.secondary)
         }
         ForEach(model.sections) { section in
@@ -48,15 +51,21 @@ struct CalendarPrepFullScreen: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
         ToolbarItemGroup(placement: .primaryAction) {
-          Button("Previous day", systemImage: "chevron.left") { changeDay(-1) }
-          Text(model.date.formatted(date: .abbreviated, time: .omitted))
-          Button("Next day", systemImage: "chevron.right") { changeDay(1) }
-          Button("Add Step", systemImage: "plus") { editor = PrepPlanStepEditorDraft() }
+          Button("Previous range", systemImage: "chevron.left") { model.moveRange(-1) }
+          Button { showingRange = true } label: {
+            Label(rangeTitle, systemImage: "chevron.down")
+              .labelStyle(.titleAndIcon)
+          }
+          Button("Next range", systemImage: "chevron.right") { model.moveRange(1) }
+          Button("Add Step", systemImage: "plus") { editor = model.newStepDraft }
         }
+      }
+      .sheet(isPresented: $showingRange) {
+        CalendarPrepRangeSheet(from: model.from, to: model.to) { model.setRange(from: $0, to: $1) }
       }
       .sheet(item: $editor) { draft in
         PrepPlanStepEditorSheet(draft: draft, itemRows: [], dayCount: 1, placementStartDate: nil,
-          calendarDishes: model.nearbyDishes) { model.save($0) }
+          calendarDishes: model.nearbyDishes, calendarRange: model.from...model.to) { model.save($0) }
       }
       .alert("Could Not Save Prep", isPresented: Binding(
         get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }
@@ -64,8 +73,10 @@ struct CalendarPrepFullScreen: View {
     }
   }
 
-  private func changeDay(_ offset: Int) {
-    model.date = Calendar.current.date(byAdding: .day, value: offset, to: model.date) ?? model.date
+  private var rangeTitle: String {
+    let from = model.from.formatted(.dateTime.month(.abbreviated).day())
+    guard model.from != model.to else { return from }
+    return from + " – " + model.to.formatted(.dateTime.month(.abbreviated).day())
   }
 
   private func row(_ entry: CalendarPrepEntry) -> some View {
@@ -91,6 +102,26 @@ struct CalendarPrepFullScreen: View {
         Button("Move Later") { model.write { try CalendarPrepRepository.reorder(id: step.id, direction: .later, in: $0) } }
         Button("Delete", role: .destructive) { model.write { try CalendarPrepRepository.delete(id: step.id, in: $0) } }
       }
+    }
+  }
+}
+
+private struct CalendarPrepRangeSheet: View {
+  @Environment(\.dismiss) private var dismiss
+  @State var from: Date
+  @State var to: Date
+  let save: (Date, Date) -> Void
+
+  var body: some View {
+    NavigationStack {
+      Form { PlanningRangePickers(from: $from, to: $to) }
+        .navigationTitle("Prep Days")
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Done") { save(from, to); dismiss() }
+          }
+        }
     }
   }
 }
