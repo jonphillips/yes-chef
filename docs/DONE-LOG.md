@@ -9,6 +9,11 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-18 — CloudKit Production deploy: note-item-ingredients
+
+- **Result:** The architect imported the `mealPlanItemIngredients` and `menuItemIngredients` record types (29 fields each) and `groceryItemSources noteIngredientID` with its modification-time field into Development with `cktool`, following jon-platform `persistence-and-sync.md` § *Adding a synced table or column*. Jon deployed them to Production. A fresh Production export matches Development field for field, and all 79 of these types' lines in `cloudkit-expected-fields.txt` are present. The Held deploy line for note-item-ingredients (ADR-0074) is removed, so a TestFlight build with S1 and S2 may upload.
+
+---
 ## 2026-12-17 — A note item carries ingredients to the grocery list, S2 (`effort/note-item-ingredients-s2`)
 
 - **Result:** ChatGPT stages and reads note ingredients, and planning handoffs review Shop lines while warning on recipe blocks.
