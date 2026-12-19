@@ -68,13 +68,5 @@ overrides those unless a Yes Chef ADR says so explicitly.
 
 ## Working mode
 
-Two agents build this repo under the architect/executor protocol
-(`~/code/jon-platform/docs/agent-collaboration.md`): **Claude as architect** (owns
-these docs, the ADRs, and the milestone and effort briefs; reviews slice PRs) and
-**Codex as executor** (one branch + PR per dispatch, green before ready). The dispatch
-is [NEXT_UP.md](NEXT_UP.md), which points at the live brief sections that are the contract.
-
-## Forthcoming (not yet written)
-
-- `technical-architecture.md` — module/layout boundaries and the ratified Pass-1
-  rules in one place.
+Architect and executor, per jon-platform `AGENTS.md` and `docs/agent-collaboration.md`. The executor's
+one dispatch is [NEXT_UP.md](NEXT_UP.md); what each check runs is [verification.md](verification.md).
