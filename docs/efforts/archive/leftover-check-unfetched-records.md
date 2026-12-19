@@ -6,9 +6,9 @@ Summary: On 2026-12-18 the iPhone's Check iCloud listed about two hours of the i
 fetched them yet; a fetch a few minutes later brought in all 268 rows. A record is a leftover only if it's older than
 the last fetch this device saw finish. Anything newer is listed as "not on this device yet", with no delete.
 
-Origin: Jon, 2026-12-18. Related: [missing-from-icloud-check](archive/missing-from-icloud-check.md) (added the two-way
-check) · [sync-activity-log](archive/sync-activity-log.md) (the ledger this uses) ·
-[overwrite-sync-loss](overwrite-sync-loss.md) · jon-platform
+Origin: Jon, 2026-12-18. Related: [missing-from-icloud-check](missing-from-icloud-check.md) (added the two-way
+check) · [sync-activity-log](sync-activity-log.md) (the ledger this uses) ·
+[overwrite-sync-loss](../overwrite-sync-loss.md) · jon-platform
 `packages/CloudSyncKit/Sources/CloudSyncKit/CloudSyncLeftoverCheck.swift` (`leftoverCheck`, about line 357) · Yes Chef
 `SyncHealthModel.checkForLeftovers` (about line 637) and `SyncStatusSection` (the iCloud check section, about line 229).
 
@@ -114,7 +114,7 @@ for `missing` and `untracked`, because those compare local edit times.
 
 - Slice 1 is merged in jon-platform with its `CloudSyncKit` tests passing, and Galavant still builds against it.
 - Slice 2 is merged with the app build, `YesChefCoreTests` and `YesChefTests`, per
-  [`verification.md`](../verification.md), and closeout (ADR-0005 D16).
+  [`verification.md`](../../verification.md), and closeout (ADR-0005 D16).
 - **Jon's device gate:** with Yes Chef closed on the iPhone, change several grocery items on the iPad. Open Yes Chef
   on the iPhone and run **Check iCloud** at once. Pass if the iPad's new rows are either under **Not on this device
   yet** or not listed at all, and never above **Delete from iCloud…**. Running it again a minute later reads "No

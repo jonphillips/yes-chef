@@ -27,5 +27,4 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [leftover-check-unfetched-records.md](leftover-check-unfetched-records.md) | missing-from-icloud-check follow-up | Ready |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |

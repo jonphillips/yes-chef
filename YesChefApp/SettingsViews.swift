@@ -237,7 +237,7 @@ struct SettingsView: View {
       Button("Restore", role: .destructive) {
         Task {
           if await backupRestore.restorePreparedBackup() {
-            syncHealth.clearMissingRowsAfterRestore()
+            await syncHealth.clearMissingRowsAfterRestore(activityRecorder: activityRecorder)
             isPresentingRestoreRestartCover = true
           }
         }

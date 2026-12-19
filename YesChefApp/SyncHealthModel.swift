@@ -632,9 +632,33 @@ final class SyncHealthModel {
 }
 
 extension SyncHealthModel {
+  // The recorder polls once per second, so its observed start can be late.
+  // Allow a minute for that delay and CloudKit's ordering of server timestamps.
+  private static let fetchOrderingMargin: TimeInterval = 60
+
   /// Fetch remote changes first, then compare the private zones with this device's
   /// rows. This is intentionally an on-demand network operation; zone scans are large.
-  func checkForLeftovers() async {
+  func checkForLeftovers(activityRecorder: SyncActivityRecorder) async {
+    let client = CloudKitLeftoverClient(
+      database: CKContainer(identifier: YesChefCloudSync.containerIdentifier).privateCloudDatabase
+    )
+    await checkForLeftovers(
+      activityLedger: { activityRecorder.ledger },
+      client: client,
+      fetchChanges: { try await self.syncEngine.fetchChanges() },
+      syncState: {
+        let running = self.syncEngine.isRunning
+        return (running, await self.currentPendingCount(), running && self.syncEngine.isSendingChanges)
+      }
+    )
+  }
+
+  func checkForLeftovers(
+    activityLedger: @MainActor () -> SyncActivityLedger,
+    client: any CloudSyncLeftoverClient,
+    fetchChanges: @MainActor () async throws -> Void,
+    syncState: @MainActor () async -> (running: Bool, pending: Int, sending: Bool)
+  ) async {
     guard !isCheckingLeftovers, !isDeletingLeftovers else { return }
     isCheckingLeftovers = true
     leftoverCheckError = nil
@@ -644,21 +668,20 @@ extension SyncHealthModel {
     defer { isCheckingLeftovers = false }
 
     let fetchStartedAt = Date.now
-    let client = CloudKitLeftoverClient(
-      database: CKContainer(identifier: YesChefCloudSync.containerIdentifier).privateCloudDatabase
-    )
     var shouldRefreshAfterLeftoverCheck = false
     do {
-      try await syncEngine.fetchChanges()
-      let engineRunning = syncEngine.isRunning
-      let pending = await currentPendingCount()
+      try await fetchChanges()
+      let fetchedThrough = activityLedger().lastCompletedFetchStart?
+        .addingTimeInterval(-Self.fetchOrderingMargin)
+      let state = await syncState()
       switch try await YesChefCloudSync.leftoverCheck(
         in: database,
         client: client,
-        isEngineRunning: engineRunning,
-        pendingChangeCount: pending,
-        isSendingChanges: engineRunning && syncEngine.isSendingChanges,
-        fetchStartedAt: fetchStartedAt
+        isEngineRunning: state.running,
+        pendingChangeCount: state.pending,
+        isSendingChanges: state.sending,
+        fetchStartedAt: fetchStartedAt,
+        fetchedThrough: fetchedThrough
       ) {
       case .notIdle:
         leftoverCheckError = "Sync has pending changes. Wait for it to finish, then check again."
@@ -1007,9 +1030,10 @@ extension SyncHealthModel {
     }
   }
 
-  func clearMissingRowsAfterRestore() {
+  func clearMissingRowsAfterRestore(activityRecorder: SyncActivityRecorder) async {
     recordMissingRows([])
     recordUntrackedRows([])
+    await activityRecorder.invalidateFetchHistory()
   }
 
   func recordMissingRows(_ rows: [CloudSyncMissingRow]) {
@@ -1068,54 +1092,4 @@ struct LeftoverDisplayRow: Identifiable, Sendable {
   let kind: String
   let detail: String
   let tableName: String
-}
-
-/// Device-local persistence for findings that must keep Sync yellow after the detail
-/// sheet closes. This deliberately lives outside the synced recipe database.
-struct MissingICloudRowsStore {
-  private let defaults: UserDefaults
-  private let key = "YesChef.missingICloudRows.v1"
-
-  init(defaults: UserDefaults = .standard) { self.defaults = defaults }
-
-  var rows: [CloudSyncMissingRow] {
-    guard let data = defaults.data(forKey: key),
-          let rows = try? JSONDecoder().decode([CloudSyncMissingRow].self, from: data)
-    else { return [] }
-    return rows
-  }
-
-  func replace(with rows: [CloudSyncMissingRow]) {
-    guard !rows.isEmpty, let data = try? JSONEncoder().encode(rows) else {
-      clear()
-      return
-    }
-    defaults.set(data, forKey: key)
-  }
-
-  func clear() { defaults.removeObject(forKey: key) }
-}
-
-struct UntrackedICloudRowsStore {
-  private let defaults: UserDefaults
-  private let key = "YesChef.untrackedICloudRows.v1"
-
-  init(defaults: UserDefaults = .standard) { self.defaults = defaults }
-
-  var rows: [CloudSyncUntrackedRow] {
-    guard let data = defaults.data(forKey: key),
-          let rows = try? JSONDecoder().decode([CloudSyncUntrackedRow].self, from: data)
-    else { return [] }
-    return rows
-  }
-
-  func replace(with rows: [CloudSyncUntrackedRow]) {
-    guard !rows.isEmpty, let data = try? JSONEncoder().encode(rows) else {
-      clear()
-      return
-    }
-    defaults.set(data, forKey: key)
-  }
-
-  func clear() { defaults.removeObject(forKey: key) }
 }

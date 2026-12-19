@@ -76,6 +76,38 @@ struct SyncActivityLedgerTests {
   }
 
   @Test
+  func completedFetchStartRequiresAPairAndIgnoresAnUnfinishedFetch() {
+    let base = Date(timeIntervalSince1970: 1_000)
+    func entry(_ offset: TimeInterval, _ kind: SyncActivityLedger.Kind) -> SyncActivityLedger.Entry {
+      .init(date: base.addingTimeInterval(offset), kind: kind, tableCounts: [:])
+    }
+    var ledger = SyncActivityLedger(entries: [entry(0, .fetchEnded), entry(1, .fetchStarted)])
+    #expect(ledger.lastCompletedFetchStart == nil)
+    ledger.append(entry(2, .fetchEnded))
+    ledger.append(entry(3, .fetchStarted))
+    #expect(ledger.lastCompletedFetchStart == base.addingTimeInterval(1))
+    ledger.append(entry(4, .fetchEnded))
+    #expect(ledger.lastCompletedFetchStart == base.addingTimeInterval(3))
+  }
+
+  @Test
+  func invalidatingFetchesKeepsHistoryButRequiresANewCompletedFetch() throws {
+    let base = Date(timeIntervalSince1970: 1_000)
+    func entry(_ offset: TimeInterval, _ kind: SyncActivityLedger.Kind) -> SyncActivityLedger.Entry {
+      .init(date: base.addingTimeInterval(offset), kind: kind, tableCounts: [:])
+    }
+    var ledger = SyncActivityLedger(entries: [entry(0, .fetchStarted), entry(1, .fetchEnded), entry(2, .fetchStarted)])
+    ledger.invalidateFetches(through: base.addingTimeInterval(3))
+    ledger.append(entry(4, .fetchEnded))
+    let restored = try JSONDecoder().decode(SyncActivityLedger.self, from: JSONEncoder().encode(ledger))
+    #expect(restored.lastCompletedFetchStart == nil)
+    #expect(restored.fetchSummary(since: base).total == 2)
+    ledger.append(entry(5, .fetchStarted))
+    ledger.append(entry(6, .fetchEnded))
+    #expect(ledger.lastCompletedFetchStart == base.addingTimeInterval(5))
+  }
+
+  @Test
   func csvHasHeaderAndEachTableColumn() {
     let ledger = SyncActivityLedger(entries: [
       .init(date: Date(timeIntervalSince1970: 1), kind: .launch, tableCounts: ["recipes": 4, "menus": 2]),
