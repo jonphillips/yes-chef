@@ -147,7 +147,7 @@ struct SyncStatusDetailView: View {
 
         Section {
           Button {
-            Task { await model.checkForLeftovers() }
+            Task { await model.checkForLeftovers(activityRecorder: activityRecorder) }
           } label: {
             HStack {
               Text("Check iCloud")
@@ -227,7 +227,7 @@ struct SyncStatusDetailView: View {
           }
 
           if let report = model.leftoverReport {
-            if report.leftovers.isEmpty && model.missingRows.isEmpty && model.untrackedRows.isEmpty {
+            if report.leftovers.isEmpty && report.notYetFetched.isEmpty && model.missingRows.isEmpty && model.untrackedRows.isEmpty {
               Text("No missing or leftover records found.")
                 .foregroundStyle(.secondary)
             }
@@ -242,6 +242,21 @@ struct SyncStatusDetailView: View {
                     .textSelection(.enabled)
                     .padding(.leading, 8)
                 }
+              }
+              .padding(.vertical, 4)
+            }
+
+            if !report.notYetFetched.isEmpty {
+              VStack(alignment: .leading, spacing: 4) {
+                Text("Not on this device yet")
+                  .font(.headline)
+                ForEach(report.notYetFetchedCountsByTable.keys.sorted(), id: \.self) { type in
+                  LabeledContent(type, value: report.notYetFetchedCountsByTable[type, default: 0].formatted())
+                    .font(.footnote)
+                }
+                Text("These are in iCloud but haven't downloaded here yet, usually because they're new from another device. Give sync a minute, then check again.")
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
               }
               .padding(.vertical, 4)
             }
@@ -282,7 +297,7 @@ struct SyncStatusDetailView: View {
         } header: {
           Text("iCloud check")
         } footer: {
-          Text("This on-demand check compares iCloud with this device after fetching changes. Re-upload queues the listed rows for retry. Review every leftover record before deleting; other devices will remove the copies after they sync.")
+          Text("This on-demand check compares iCloud with this device after fetching changes. Re-upload queues the listed rows for retry. Review every leftover record before deleting; other devices will remove the copies after they sync. Records that haven't downloaded yet are never offered for deletion.")
         }
 
         Section {

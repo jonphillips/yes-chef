@@ -29,6 +29,8 @@ public struct SyncActivityLedger: Codable, Equatable, Sendable {
   public private(set) var entries: [Entry]
   public private(set) var startedAt: Date?
   public private(set) var rowsSinceStart: Int
+  /// Fetches from a previous sync session cannot establish the current device's cutoff.
+  public private(set) var fetchesValidAfter: Date?
 
   public init(entries: [Entry] = []) {
     self.entries = Array(entries.suffix(Self.maximumEntries))
@@ -66,11 +68,36 @@ public struct SyncActivityLedger: Codable, Equatable, Sendable {
   public func fetchSummary(since date: Date) -> (total: Int, empty: Int) {
     let fetchIndices = entries.indices.filter { entries[$0].kind == .fetchEnded && entries[$0].date >= date }
     return (fetchIndices.count, fetchIndices.filter { index in
-      guard let startIndex = (0..<index).reversed().first(where: { entries[$0].kind == .fetchStarted }) else {
+      guard let startIndex = fetchStartIndex(before: index) else {
         return true
       }
       return entries[index].totalCount <= entries[startIndex].totalCount
     }.count)
+  }
+
+  public var lastCompletedFetchStart: Date? {
+    for index in entries.indices.reversed() where entries[index].kind == .fetchEnded {
+      guard let startIndex = fetchStartIndex(before: index) else { continue }
+      let date = entries[startIndex].date
+      if let fetchesValidAfter, date <= fetchesValidAfter { continue }
+      return date
+    }
+    return nil
+  }
+
+  public mutating func invalidateFetches(through date: Date) {
+    fetchesValidAfter = date
+  }
+
+  private func fetchStartIndex(before endIndex: Int) -> Int? {
+    for index in (0..<endIndex).reversed() {
+      switch entries[index].kind {
+      case .fetchStarted: return index
+      case .fetchEnded: return nil
+      default: continue
+      }
+    }
+    return nil
   }
 
   public var csv: String {

@@ -78,7 +78,7 @@ struct MissingICloudRowsStoreTests {
   }
 
   @Test
-  func untrackedFindingsSurviveReopeningAndRestoreClearsThem() {
+  func untrackedFindingsSurviveReopeningAndRestoreClearsThem() async {
     let defaults = makeDefaults()
     let model = SyncHealthModel(defaults: defaults)
     let rows = [CloudSyncUntrackedRow(recordType: "recipes", primaryKey: "recipe-1", reason: .markedDeleted)]
@@ -88,13 +88,15 @@ struct MissingICloudRowsStoreTests {
     #expect(model.health.missingFromICloudCount == 1)
     #expect(SyncHealthModel(defaults: defaults).untrackedRows == rows)
 
-    model.clearMissingRowsAfterRestore()
+    let (recorder, url) = makeRecorder()
+    defer { try? FileManager.default.removeItem(at: url) }
+    await model.clearMissingRowsAfterRestore(activityRecorder: recorder)
     #expect(model.untrackedRows.isEmpty)
     #expect(SyncHealthModel(defaults: defaults).untrackedRows.isEmpty)
   }
 
   @Test
-  func cleanCheckAndRestoreClearTheFinding() {
+  func cleanCheckAndRestoreClearTheFinding() async {
     let defaults = makeDefaults()
     let model = SyncHealthModel(defaults: defaults)
     model.recordMissingRows([CloudSyncMissingRow(recordType: "recipes", primaryKey: "recipe-1")])
@@ -103,7 +105,9 @@ struct MissingICloudRowsStoreTests {
     #expect(SyncHealthModel(defaults: defaults).missingRows.isEmpty)
 
     model.recordMissingRows([CloudSyncMissingRow(recordType: "recipes", primaryKey: "recipe-2")])
-    model.clearMissingRowsAfterRestore()
+    let (recorder, url) = makeRecorder()
+    defer { try? FileManager.default.removeItem(at: url) }
+    await model.clearMissingRowsAfterRestore(activityRecorder: recorder)
     #expect(model.missingRows.isEmpty)
     #expect(SyncHealthModel(defaults: defaults).missingRows.isEmpty)
   }
@@ -113,5 +117,10 @@ struct MissingICloudRowsStoreTests {
     let defaults = UserDefaults(suiteName: name)!
     defaults.removePersistentDomain(forName: name)
     return defaults
+  }
+
+  private func makeRecorder() -> (SyncActivityRecorder, URL) {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
+    return (SyncActivityRecorder(ledgerURL: url), url)
   }
 }

@@ -347,7 +347,8 @@ public enum YesChefCloudSync {
     isEngineRunning: Bool,
     pendingChangeCount: Int,
     isSendingChanges: Bool,
-    fetchStartedAt: Date
+    fetchStartedAt: Date,
+    fetchedThrough: Date?
   ) async throws -> CloudSyncLeftoverCheckResult {
     try await CloudSync.leftoverCheck(
       in: database,
@@ -356,7 +357,8 @@ public enum YesChefCloudSync {
       isEngineRunning: isEngineRunning,
       pendingChangeCount: pendingChangeCount,
       isSendingChanges: isSendingChanges,
-      fetchStartedAt: fetchStartedAt
+      fetchStartedAt: fetchStartedAt,
+      fetchedThrough: fetchedThrough
     )
   }
 

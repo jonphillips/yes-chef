@@ -44,6 +44,7 @@ final class SyncActivityRecorder {
   @ObservationIgnored private var saveGeneration: UInt64 = 0
   @ObservationIgnored private var didLaunchRecord = false
   @ObservationIgnored private var wasEnabled = false
+  @ObservationIgnored private var invalidatedWhileDisabled = false
   @ObservationIgnored private var previousFetching = false
   @ObservationIgnored private var lastCountedAt: Date?
   @ObservationIgnored private var lastSampledAt: Date?
@@ -91,8 +92,15 @@ final class SyncActivityRecorder {
     guard isEnabled() else {
       wasEnabled = false
       previousFetching = false
+      if !invalidatedWhileDisabled {
+        invalidatedWhileDisabled = true
+        if ledger.entries.contains(where: { $0.kind == .fetchStarted }) {
+          await invalidateFetchHistory(now: now)
+        }
+      }
       return
     }
+    invalidatedWhileDisabled = false
     if !didLaunchRecord { await begin(now: now) }
     if !wasEnabled {
       wasEnabled = true
@@ -121,6 +129,12 @@ final class SyncActivityRecorder {
 
   func flushPendingSave() async {
     await pendingSave?.value
+  }
+
+  func invalidateFetchHistory(now: Date = .now) async {
+    ledger.invalidateFetches(through: now)
+    scheduleSave()
+    await flushPendingSave()
   }
 
   private func begin(now: Date) async {
