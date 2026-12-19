@@ -69,7 +69,7 @@ section is work.**
 - **`PlaybookSectionMeta` is not queued anywhere — do not resurrect it.** ADR-0041 closed at S2.6, S3
   withdrawn ([Amd 3](decisions/ADR-0041-playbook-section-toolbar-and-scoped-handoff.md#amendment-3--s3-is-withdrawn-the-conversation-url-does-not-exist-2026-07-19)).
   If section provenance is ever wanted it designs its own storage against its own consumer
-  ([[withdraw-not-defer-orphaned-schema]]).
+  (synced schema with no reader is withdrawn, not kept for later).
 - **Both candidates Jon named 2026-07-21 are discharged** — variations (ADR-0021 V1–V3, shipped + device-passed;
   Amd 4 is a *later* 2026-08-01 reopening, queued separately in Next Up) and "Menu is under-served by hand-off
   verbs" (ADR-0043's load test). Parked **ADR-0013** meal-planner verbs are separate and unscoped — see Ready
@@ -116,8 +116,7 @@ a durable, app-independent store of Jon's recipes.
 
 **Treat "the export must stay re-extractable without the app" as a standing design
 constraint, not a build item.** It reinforces the direction already in motion — draining
-opaque BLOBs into typed rows ([[decompose-notes-into-typed-homes]],
-[[editable-at-the-grain-stored]]) makes each successive backup *more* legible, not less. The
+opaque BLOBs into typed rows ([ADR-0040](decisions/ADR-0040-editable-at-the-grain-it-is-stored.md)) makes each successive backup *more* legible, not less. The
 only thing that would erode the property is reintroducing app-specific opaque blobs. ADR-0030
 S3's automatic snapshots would turn this from a manual artifact into a real rolling archive.
 Raised 2026-07-29 (Jon), acknowledged as sound; no slice.

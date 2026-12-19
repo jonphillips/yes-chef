@@ -56,7 +56,7 @@ the same minute. Revisit if a duplicate menu ever shows up: claim first and rest
 The iPhone read "Up to date" while missing 199 `ingredientLines` that the iPad had. Sync status counts only a
 device's own unsent or unapplied rows, so a record that was never delivered is invisible to it. The open question
 is whether status should also compare against the server (per-type server counts) or offer a "check for missing
-records" pass. Related: [[no-dead-data]] (sync status must never stay quietly green).
+records" pass. Sync status must never stay quietly green.
 **Three more blind spots (found 2026-10-28, PROD-CUTOVER Step 9),** all in CloudSyncKit's status inputs:
 - The pending count reads `sqlitedata_icloud_pendingRecordZoneChanges`, which SQLiteData fills only while the
   engine is stopped. While it runs, the queue lives in CKSyncEngine's own state, so a full re-seed reads 0 pending.
@@ -84,7 +84,7 @@ replaying the repair migrations and the ones that call live app code. Galavant (
 same.
 
 **[ADR-0030](decisions/ADR-0030-local-backup-and-restore.md) leftovers — two unbuilt slices.** The measurement
-arc is closed ([[restore-is-authoritative]]); restore is authoritative **only against settled peer state**. Do
+arc is closed ([ADR-0030](decisions/ADR-0030-local-backup-and-restore.md)); restore is authoritative **only against settled peer state**. Do
 **not** re-run the measurement.
 - **Enforce the restore procedure (scope with Jon).** A peer's unsent or held delete that syncs *after* a restore
   silently re-deletes the restored record on every peer (OQ6). Restore must walk the user through *quiesce every
@@ -92,7 +92,7 @@ arc is closed ([[restore-is-authoritative]]); restore is authoritative **only ag
   app clears the app-group container; the whole mitigation rests on it.
 - **S3 — automatic snapshots.** Local-only, keep N. **Build the pre-migration snapshot first** (D4): a rolling
   snapshot taken right before `migrator.migrate` runs, the cheapest catch for the
-  [[debug-erase-vs-sync-triggers]] class of bug. App-update and periodic snapshots follow.
+  class of bug where a debug erase fires the sync triggers. App-update and periodic snapshots follow.
 - **Loose end — file a point-free bug report:** SQLiteData never clears `_isDeleted` in `upsertFromServerRecord`
   (and `syncChanges` sends before it fetches), the root of OQ6. Check 1.13.0's conflict fix (#574) first.
 

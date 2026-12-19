@@ -391,7 +391,7 @@ arriving in about 15 minutes.
   build came from code that isn't on GitHub, so don't try to reinstall that one.
 - **Step 9's first attempt:** the iPad's library is short 669 rows. The fix is Step 9c itself, a restore of the Step
   4 backup. Never restore it on the unpatched build 1168, because the next sync would delete the same rows again.
-- **After Step 11:** restore the Step 4 backup. Restore is authoritative ([[restore-is-authoritative]]), but quiesce
+- **After Step 11:** restore the Step 4 backup. Restore is authoritative ([ADR-0030](decisions/ADR-0030-local-backup-and-restore.md)), but quiesce
   the other device first, so a held delete there can't re-delete a restored record (ADR-0030 Amd 3).
 
 ---

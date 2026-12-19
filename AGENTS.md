@@ -59,8 +59,8 @@ now house law are one-line pointers to where the rule lives.
    structured children + tag/category names). There is no separate, lossy snapshot format.
 7. A review that finds a data-preservation bug gets a regression test, covering at least stable IDs
    and the preservation of out-of-scope structured data.
-8. Codex owns compiler and package verification, not simulator-driving or screenshot automation
-   unless asked. Jon does the primary UI testing pass.
+8. No agent drives or screenshots a simulator; Jon does the UI pass (jon-platform
+   `agent-collaboration.md` § The loop, "A runtime check is either a UI test or Jon's").
 9. Verify lean, per [`docs/verification.md`](docs/verification.md).
 
 ## Data Preservation Rules
