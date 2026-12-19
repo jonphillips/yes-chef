@@ -43,14 +43,16 @@ and everything downstream move forward without waiting on it.
   instead of stacked `Form` sections. It needs a custom layout (not `Form`), so it was kept out of
   `calendar-rail-and-editor-columns`. It pairs naturally with that effort's adaptive-row helper.
 
+**Complement text loss in proposal review, unconfirmed (reported 2026-11-06, moved here 2026-12-19).** Jon once saw
+text vanish while editing a Calendar complement's note in the proposal review. create-recipe-calendar-review-fixes
+fixed the keyboard-up commit path, but the report was never reproduced, and its device step was pruned. If it happens
+again, note where you typed, how many proposals there were and which button you tapped. That is enough to reproduce it.
+
 **A staged menu opened on both devices at once can be created twice (found 2026-11-10, reviewing #473).**
 Create Menu writes the menu and then claims the `.ycmenu` file, as the brief specified. Claiming first would lose the
 staged menu if the write then failed. If the iPhone and iPad both open the review before either claims, both can
 create the menu; the second device's `alreadyClaimed` is swallowed. It needs one person reviewing on two devices in
 the same minute. Revisit if a duplicate menu ever shows up: claim first and restore the file on a failed write.
-
-**A calendar day gets a real plan** is now [ADR-0073](decisions/ADR-0073-the-calendar-plans-by-range.md) D7, briefed in
-[`planning-handoff-and-calendar-prep`](efforts/archive/planning-handoff-and-calendar-prep.md) (Designed, after Christmas 2026).
 
 **"Up to date" can't see inbound records that never arrived (found 2026-10-27, PROD-CUTOVER Step 4 audit).**
 The iPhone read "Up to date" while missing 199 `ingredientLines` that the iPad had. Sync status counts only a

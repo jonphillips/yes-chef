@@ -9,6 +9,30 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-19 — Device passes pruned, 31 → 23 (architect)
+
+- **Result:** `device-passes.md` owed 31 gates, so this plan PR pruned it by jon-platform `agent-collaboration.md`
+  § Device gates and the [2026-12-12 triage](https://github.com/jonphillips/jon-platform/blob/main/docs/reviews/2026-12-12-device-pass-triage.md),
+  and every line now carries `(risk)` or `(feel)`. 16 are risk and 7 are feel; the earliest feel line lapses on 2027-01-03.
+- **Lapsed (feel, owed more than 21 days):** dogfood-polish-2026-11-13, lenses-tab and grocery-move-items whole.
+  create-recipe-calendar-review-fixes keeps only Discard and the blank-space isolation; its Source navigation and From
+  Chat Copy steps lapsed. family-cookbooks S5 keeps invitation acceptance, the full photo and Copy Them Too; In My
+  Recipes, Lens shelves and Focus lapsed. Daily use covers them: Jon reports what looks wrong.
+- **Replaced by a later gate:** SQLiteData 1.13.0 rebase, by suspend-shared-store (cross-device edits and share-extension
+  saves; its note-and-step edit folded in) and overwrite-sync-loss S2 (0 couldn't be saved here). ChatAccessKit export
+  adoption, by chat-access-export-refresh and chat-export-on-change; its stale-ref and eviction steps folded into the
+  former. planning-handoff-and-calendar-prep's Prep step, by calendar-day-tools-and-range-prep S2.
+  note-item-ingredients S1 and S2, and calendar-day-tools-and-range-prep S1 and S2, each became one line.
+- **Passed:** sync-not-applied-diagnosis. Its readout reached the architect on 2026-12-09 and became
+  [overwrite-sync-loss](efforts/overwrite-sync-loss.md); the iPhone "section absent" check lapsed as feel.
+- **Files, checked by the architect on the mini:** shared-icloud-folder's Mac side. `jon-platform/Yes Chef/Backups`
+  holds the automatic backups from 2026-10-27 on, with nightly ones landing there through 2026-12-18. The gate keeps
+  the Files, Save-sheet and Finder checks.
+- **To open-questions:** the complement text-loss report from create-recipe-calendar-review-fixes. It was never
+  reproduced and stays a candidate until it recurs.
+- **Run sheet:** rewritten against build 1375, which carries every gate but Check iCloud across devices (#597).
+
+---
 ## 2026-12-19 — Check iCloud protects records this device has not fetched (`effort/leftover-check-unfetched-records-slice`)
 
 - **Result:** Use the latest completed fetch, with a one-minute margin, to identify possible leftovers. Show newer records separately and invalidate the cutoff when sync is off or a backup is restored.
