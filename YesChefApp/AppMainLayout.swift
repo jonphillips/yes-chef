@@ -60,9 +60,9 @@ struct AppMainLayout: View {
           powerBrowserTab
           if !cookbookLibraryModel.contexts.isEmpty { cookbooksTab }
         }
-        menusTab
         mealCalendarTab
         groceriesTab
+        menusTab
         browserTab
         workbenchesTab
         fromChatTab
