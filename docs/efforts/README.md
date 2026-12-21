@@ -27,4 +27,5 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
+| [verify-in-tiers.md](verify-in-tiers.md) | jon-platform verify-in-tiers D1 | Ready |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
