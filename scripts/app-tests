@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode-beta.app/Contents/Developer ]]; then
+  export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
+fi
+xcodegen generate --use-cache --quiet
+available_simulator_udids="$(xcrun simctl list devices available | grep -oE '[0-9A-Fa-f-]{36}')"
+app_test_udid="${available_simulator_udids%%$'\n'*}"
+if [[ -z "$app_test_udid" ]]; then
+  echo 'app-tests: no available iOS simulator was found.' >&2
+  exit 1
+fi
+quiet_run="${JON_PLATFORM:-$HOME/code/jon-platform}/scripts/quiet-run"
+"$quiet_run" xcodebuild test -onlyUsePackageVersionsFromResolvedFile \
+  -scheme YesChef -destination "platform=iOS Simulator,id=$app_test_udid" \
+  -only-testing:YesChefTests -skipMacroValidation CODE_SIGNING_ALLOWED=NO

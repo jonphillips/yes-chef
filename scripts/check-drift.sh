@@ -133,56 +133,8 @@ fi
 $qr swift test --package-path YesChefPackage
 $qr swift test --package-path YesChefMCP
 
-# ---------------------------------------------------------------------------
-# The app test target (YesChefAppTests → the YesChefTests bundle)
-#
-# Until 2026-07-27 this script ended at the line above, and that was the whole
-# problem: `swift test --package-path YesChefPackage` covers the package and
-# nothing else. YesChefAppTests held 26 tests that no command in this repo —
-# not this script, not ci.yml, not the standing `generic/platform=iOS` build —
-# ever compiled, let alone ran. They had drifted for months and this script
-# reported green the entire time. That is the same "a check that reports the
-# wrong thing when it finds nothing" failure the bundle-id and ChatSurface
-# guards above are written to prevent, arriving from an unguarded direction:
-# not a search that matched nothing, but a target that was never asked.
-#
-# What runs here is `build-for-testing`, not `test`. That is a deliberate split:
-#
-#   • `build-for-testing` compiles AND LINKS the test bundle. It needs a
-#     simulator *destination* but never boots one, and it costs ~10s
-#     incrementally. It is what catches the failure mode that actually
-#     accumulated — code that was not even known to compile.
-#   • Running the tests boots a simulator. That is exactly the loop the
-#     Verification Pattern keeps Codex out of, and empirically `xcodebuild
-#     test-without-building` hung past 10 minutes in its teardown phase on 2 of
-#     3 local runs even though the tests themselves finished in 0.6s. An
-#     unattended gate cannot depend on that.
-#
-# So execution is opt-in via YESCHEF_RUN_APP_TESTS=1, and the block below always
-# prints where app-test execution stands so the gap is never silent again.
-#
-# 26 of the current 29 were verified passing 2026-07-27. The 3 added by Playbook
-# S0.1 have NEVER been compiled or run: as of 2026-07-29 this stage does not
-# reach them, because build-for-testing dies at
-#   Ld .../PackageFrameworks/SQLiteData.framework/SQLiteData
-# with missing StructuredQueriesCore symbols (exit 65) — the upstream defect
-# described in CURRENT_HANDOFF's standing guard, reproduced on clean main. So
-# "26 pass" is a fact about 2026-07-27, not a statement about today's tree.
-#
-# Do NOT bump this count from a report. Bump it only from the tail of an actual
-# test-without-building run, because that is exactly how it went wrong: on
-# 2026-07-29 it was raised to 29 on the strength of a summary, while the stage
-# below had exited 65 and the tests had never been built.
-#
-# Execution stays opt-in because of the teardown hang above, not because
-# anything is known-red. If this stage ever
-# goes red, read docs/efforts/archive/app-target-tests-to-core.md first: three of the
-# five original failures were stale expectations left behind by an API swap that
-# nothing ever ran, so "the test is wrong" and "the code is wrong" are both live
-# possibilities. Do not edit assertions to match today's behavior without
-# establishing which side moved.
-# ---------------------------------------------------------------------------
-
+# Compile and link the app test target on every drift check. Execution is handled
+# separately by scripts/app-tests, so its result has its own verification record.
 app_test_scheme="YesChef"
 available_simulator_udids="$(xcrun simctl list devices available | grep -oE '[0-9A-Fa-f-]{36}')"
 app_test_udid="${available_simulator_udids%%$'\n'*}"
@@ -261,23 +213,7 @@ EOF
     exit 1
   fi
 
-  if [[ -n "${YESCHEF_RUN_APP_TESTS:-}" ]]; then
-    echo "Running the app test target (YESCHEF_RUN_APP_TESTS is set)..."
-    $qr xcodebuild test-without-building \
-      -onlyUsePackageVersionsFromResolvedFile \
-      -scheme "$app_test_scheme" \
-      -destination "$app_test_destination" \
-      -skipMacroValidation \
-      CODE_SIGNING_ALLOWED=NO
-  else
-    cat <<'EOF'
 
-App test target: COMPILED AND LINKED, NOT RUN.
-Set YESCHEF_RUN_APP_TESTS=1 to execute it (boots a simulator; 26 of 29 last
-verified 2026-07-27 — the 3 from Playbook S0.1 have never been run).
-
-EOF
-  fi
 fi
 
 # ---------------------------------------------------------------------------
