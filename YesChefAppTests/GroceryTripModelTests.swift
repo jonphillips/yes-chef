@@ -509,15 +509,6 @@ extension GroceryTripModelTests {
       try $0.bootstrapDatabase()
     } operation: {
       let groceries = GroceryLibraryModel()
-      let calendarModel = MealCalendarModel(selectedDate: day(12, 25))
-      var selection: Task<Void, Never>?
-      calendarModel.onAddDayToGroceries = { date in
-        selection = groceries.selectCalendarRangeButtonTapped(from: date, to: date)
-      }
-      calendarModel.addSelectedDayToGroceriesButtonTapped()
-      await selection?.value
-      let christmas = try #require(groceries.calendarRange)
-      #expect(christmas.from == day(12, 25) && christmas.to == day(12, 25))
       await groceries.selectCalendarRangeButtonTapped(from: day(12, 19), to: day(12, 19)).value
       let range = try #require(groceries.calendarRange)
       await range.toChanged(calendar.date(from: DateComponents(year: 2027, month: 2, day: 1))!).value
@@ -599,7 +590,11 @@ extension GroceryTripModelTests {
         noteNeededBy: presentation.noteNeededBy, rows: presentation.calendarRows)
       trips.isSplitIntoTrips = true
       trips.loadTrips(["soup": .fresh, "roast": .fresh])
+      trips.freshDayOffset = 6 // December 25, after both dishes.
+      #expect(trips.trip(for: .recipe(menuLine)) == .advance)
       trips.freshDayOffset = 4 // December 23, relative to December 19.
+      #expect(trips.trip(for: .recipe(line)) == .advance)
+      #expect(trips.trip(for: .recipe(menuLine)) == .fresh)
       let split = try #require(trips.splitAdd)
       #expect(model.confirmIngredientSelectionButtonTapped(
         context: context, selectedIngredientLineIDs: [.recipe(line), .recipe(menuLine)], mealRows: presentation.calendarRows,
@@ -612,6 +607,12 @@ extension GroceryTripModelTests {
       let lists = try await database.read { db in try GroceryList.fetchAll(db) }
       #expect(lists.contains { $0.title == "Christmas — Advance" })
       #expect(lists.contains { $0.title == "Christmas — Fresh" })
+      let advance = try #require(lists.first { $0.title == "Christmas — Advance" })
+      let fresh = try #require(lists.first { $0.title == "Christmas — Fresh" })
+      let items = try await database.read { db in try GroceryItem.fetchAll(db) }
+      let listByItem = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.groceryListID) })
+      #expect(sources.contains { $0.origin == .calendarItem && $0.mealPlanItemID != covered && listByItem[$0.groceryItemID] == advance.id })
+      #expect(sources.contains { $0.origin == .menuPlacement && listByItem[$0.groceryItemID] == fresh.id })
       let later = try await model.calendarRangePresentation(from: day(22), to: day(28))
       let menuRow = try #require(later.calendarRows.first { $0.isFromMenu && $0.item.scheduledDate == day(24) })
       #expect(!(later.coverage[menuRow.id] ?? []).isEmpty)

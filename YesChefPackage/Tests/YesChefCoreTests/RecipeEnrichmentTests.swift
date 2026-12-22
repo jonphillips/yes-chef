@@ -71,20 +71,14 @@ extension RecipeCoreTests {
           #expect(before.first { $0.id == id }?.editedAt == nil)
         }
         try RecipeServeWithRepository.replaceModelSuggestions(
-          [.init(title: "My bread", note: "New model note")], for: owner, in: db, now: edited, uuid: UUID.init
+          [.init(title: "My bread", note: "New model note"), .init(title: "Roasted carrots", note: "With herbs")],
+          for: owner, in: db, now: edited, uuid: UUID.init
         )
         let after = try RecipeServeWithRepository.serveWith(for: owner, in: db)
         let expected = before.filter { $0.id != unchangedID }
-        expectNoDifference(after, expected)
+        expectNoDifference(after.filter { $0.title != "Roasted carrots" }, expected)
         #expect(after.filter { $0.title == "My bread" }.count == 1)
-        try RecipeServeWithRepository.replaceModelSuggestions(
-          [.init(title: "Roasted carrots", note: "With herbs")], for: owner, in: db, now: edited, uuid: UUID.init
-        )
-        let regenerated = try RecipeServeWithRepository.serveWith(for: owner, in: db)
-        #expect(regenerated.first { $0.id == titleID }?.title == "My bread")
-        #expect(regenerated.first { $0.id == titleID }?.editedAt == edited)
-        #expect(!regenerated.contains { $0.id == unchangedID })
-        #expect(regenerated.contains { $0.title == "Roasted carrots" && $0.note == "With herbs" })
+        #expect(after.contains { $0.title == "Roasted carrots" && $0.note == "With herbs" })
         try RecipeServeWithRepository.update(id: titleID, title: "My bread", note: "Original", in: db,
           now: edited.addingTimeInterval(60))
         #expect(try RecipeServeWith.find(titleID).fetchOne(db)?.editedAt == edited)

@@ -13,15 +13,20 @@ extension RecipeCoreTests {
   })
   struct KitchenKnowledgeTests {
     @Test
-    func promotedYogurtAliasRemovesTheRedundantNameFix() throws {
+    func promotedYogurtAliasRemovesTheRedundantNameFix() async throws {
       @Dependency(\.defaultDatabase) var database
       let now = Date(timeIntervalSinceReferenceDate: 900_800_000)
-      try database.write { db in
+      try await database.write { db in
+        try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_metadata" ("recordPrimaryKey" TEXT NOT NULL, "recordType" TEXT NOT NULL, "lastKnownServerRecord" BLOB, "hasLastKnownServerRecord" INTEGER NOT NULL DEFAULT 0, "_lastKnownServerRecordAllFields" BLOB, PRIMARY KEY ("recordPrimaryKey", "recordType"))"#)
+        try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_recordTypes" ("tableName" TEXT NOT NULL)"#)
+        try db.execute(sql: "INSERT OR REPLACE INTO localDataPassState (id, version) VALUES (1, 0)")
         try IngredientNameFix.insert {
           IngredientNameFix(id: UUID(), fromName: "plain greek yogurt", toName: "plain whole milk greek yogurt", dateModified: now)
         }.execute(db)
         #expect(BuiltInKnowledge.current.aliases["plain greek yogurt"] == "plain whole milk greek yogurt")
-        _ = try BuiltInKnowledgeCleanup.run(in: db, knowledge: .current)
+      }
+      await YesChefDataPasses.runIfNeeded(in: database)
+      try await database.read { db throws in
         #expect(try IngredientNameFix.fetchAll(db).isEmpty)
       }
     }

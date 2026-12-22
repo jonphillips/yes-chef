@@ -91,6 +91,7 @@ struct PlanningHandoffDevicePassTests {
       try $0.bootstrapDatabase()
       $0.date.now = day
       $0.uuid = .incrementing
+      $0.continuousClock = ContinuousClock()
     } operation: {
       @Dependency(\.defaultDatabase) var database
       let handoffID = UUID()
@@ -115,24 +116,38 @@ struct PlanningHandoffDevicePassTests {
       let coordinator = HandoffReviewCoordinator()
       let item = try #require(coordinator.planningDishReviewItems(dishes).first)
       try await item.commit(item.unmodifiedApprovedText)
-      try await database.write { db in
+      let manualID = try await database.write { db in
         let rows = try GroceryCalendarRange.rows(from: day, to: day, in: db)
         let row = try #require(rows.first { $0.displayTitle == "Roast broccolini" })
         #expect(try NoteIngredientRepository.lines(for: .mealPlan(row.item.id), in: db).map(\.originalText)
           == ["1 bunch broccolini", "1/4 cup sliced almonds"])
-        let listID = try GroceryRepository.ensureDefaultList(in: db, now: day, uuid: { UUID() })
-        _ = try GroceryRepository.addMealPlanRows(rows, groceryListID: listID, in: db, now: day, uuid: { UUID() })
-        let items = try GroceryItem.where { $0.groceryListID.eq(listID) }.fetchAll(db)
-        let sources = try GroceryItemSource.fetchAll(db).filter { items.map(\.id).contains($0.groceryItemID) }
-        #expect(items.count == 2)
-        #expect(items.contains { $0.title.localizedCaseInsensitiveContains("broccolini") })
-        #expect(items.contains { $0.title.localizedCaseInsensitiveContains("almond") })
-        #expect(sources.count == 2)
-        #expect(sources.allSatisfy { $0.sourceTitle == "Roast broccolini" })
-        let source = try #require(sources.first)
-        try GroceryRepository.deleteContribution(containingSourceID: source.id, in: db, now: day)
-        #expect(try GroceryItem.where { $0.groceryListID.eq(listID) }.fetchAll(db).isEmpty)
+        let id = try MealCalendarRepository.addNoteItem(title: "Manual vegetables", notes: nil, on: day,
+          mealSlot: .dinner, in: db, now: day, uuid: { UUID() })
+        try NoteIngredientRepository.save("1 bunch broccolini\n1/4 cup sliced almonds", for: .mealPlan(id), in: db, uuid: { UUID() })
+        return id
       }
+      let groceries = GroceryLibraryModel()
+      await groceries.selectCalendarRangeButtonTapped(from: day, to: day).value
+      let presentation = try #require(groceries.calendarRange?.presentation)
+      let selected = GroceryCalendarSelection.initialLines(choices: presentation.choices, rows: presentation.calendarRows,
+        coverage: presentation.coverage, pantryStaples: [], fixes: groceries.ingredientFixes)
+      let selections = GroceryCalendarSelection.linesByRow(rows: presentation.calendarRows, choices: presentation.choices,
+        coverage: presentation.coverage, selected: selected, coveredSelections: [:])
+      #expect(presentation.choices.count == 4)
+      #expect(groceries.confirmIngredientSelectionButtonTapped(context: presentation.context,
+        selectedIngredientLineIDs: selected, mealRows: presentation.calendarRows, choices: presentation.choices,
+        calendarSelections: selections))
+      let groceryItems = try await database.read { db in try GroceryItem.fetchAll(db) }
+      #expect(groceryItems.contains { $0.title.localizedCaseInsensitiveContains("broccolini") })
+      #expect(groceryItems.contains { $0.title.localizedCaseInsensitiveContains("almond") })
+      let sources = try await database.read { db in try GroceryItemSource.fetchAll(db) }
+      #expect(sources.filter { $0.sourceTitle == "Roast broccolini" }.count == 2)
+      let manual = sources.filter { $0.mealPlanItemID == manualID && $0.sourceTitle == "Manual vegetables" }
+      #expect(manual.count == 2)
+      groceries.deleteContributionButtonTapped(sourceID: try #require(manual.first).id)
+      let remaining = try await database.read { db in try GroceryItemSource.fetchAll(db) }
+      #expect(!remaining.contains { $0.mealPlanItemID == manualID })
+      #expect(remaining.filter { $0.sourceTitle == "Roast broccolini" }.count == 2)
     }
   }
 }
