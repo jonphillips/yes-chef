@@ -33,6 +33,12 @@ struct CalendarPrepModelTests {
       model.moveRange(-1)
       #expect(model.from == from)
       #expect(model.to == to)
+      let dec20 = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 20)))
+      let dec26 = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 26)))
+      model.setRange(from: dec20, to: dec26)
+      model.moveRange(1)
+      #expect(model.from == calendar.date(from: DateComponents(year: 2026, month: 12, day: 27)))
+      #expect(model.to == calendar.date(from: DateComponents(year: 2027, month: 1, day: 2)))
       #expect(model.errorMessage == nil)
     }
   }

@@ -79,5 +79,11 @@ struct CalendarPrepLayoutTests {
       menus: [menu], placements: [placement], dishes: [dish])
     let dec23 = try #require(mixed.first { $0.id == key(date(1)) })
     #expect(dec23.groups.map(\.id) == ["calendar", placement.id.uuidString])
+
+    let week = CalendarPrepLayout.make(from: date(-2), to: date(4), calendarSteps: steps, menuSteps: [menuStep],
+      menus: [menu], placements: [placement], dishes: [dish])
+    #expect(week.last?.id == "ahead")
+    #expect(week.first { $0.id == key(date(1)) }?.groups.first?.title == "Christmas")
+    #expect(week.last?.groups.flatMap(\.entries).contains { $0.id == steps[4].id.uuidString } == true)
   }
 }
