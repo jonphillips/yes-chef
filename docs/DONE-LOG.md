@@ -9,8 +9,10 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
-## 2026-12-22 — Device-pass claims covered by tests
+## 2026-12-22 — Owed device passes become tests where no device is needed (`effort/gates-to-tests`)
 
+- **Result:** Local-data claims in the owed device passes are now asserted by package and app tests. Five lines are retired and ten shortened, taking the owed list from 23 to 18. calendar-day-tools-and-range-prep stays unchanged because its Dec 25 default is wired in a view. No app or package source changed.
+- **Verification:** Ran against 4c01d86 (pushed to origin/effort/gates-to-tests). Passed: scripts/app-tests; xcodebuild test -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -only-testing:YesChefTests -skipMacroValidation; scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. Core passed 977 tests with 3 known issues, MCP passed 23 and YesChefTests passed 217.
 - **Retired:** make-ahead-advance-trip; `GroceryTripModelTests.thanksgivingWeekPlansSharedIngredientAcrossTrips` covers the default, needed days and changing the fresh day; `splitAddWritesSameIngredientToBothListsAndDoesNotRememberDaySwitch` covers writing the shared ingredient to both lists.
 - **Retired:** bring-in-places-by-time; `MenuAddMenuTests.addMenuPlacesTimedStepsAmongTargetSteps` covers timed placement and `AIHandoffTests.recipeAdjustmentHandoffStagesAProseBriefAndLearningsWithoutWritingTheRecipe` covers all three changes in the staged review.
 - **Retired:** ingredient-parser-misses; `IngredientScalingTests.ingredientParserMatchesRealMissFixtures` and `GroceryDevicePassTests.parserMissesReachGroceriesWithoutNameFixes` cover parsing, grocery names and areas without the old fixes.
