@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+full=0 list=0 base=""
+for arg in "$@"; do
+  case "$arg" in
+    --full) full=1 ;;
+    --list) list=1 ;;
+    -*) echo "verify: unknown option $arg" >&2; exit 1 ;;
+    *) if [[ -n "$base" ]]; then echo 'verify: too many bases' >&2; exit 1; fi; base="$arg" ;;
+  esac
+done
+build='scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build'
+commands=('scripts/check-drift.sh')
+if [[ "$full" == 1 ]]; then
+  commands+=("$build" 'scripts/app-tests')
+else
+  base="${base:-$(git merge-base HEAD origin/main)}"
+  selections="$(python3 - "$base" <<'PYCODE'
+import subprocess
+import sys
+
+base = sys.argv[1]
+tracked = subprocess.check_output(['git', 'diff', '--no-renames', '--name-only', '-z', base])
+untracked = subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard', '-z'])
+paths = (tracked + untracked).split(b'\0')
+if any(p.startswith((b'YesChefApp/', b'YesChefShareExtension/', b'YesChefPackage/Sources/')) or p == b'project.yml' for p in paths):
+    print('build')
+if any(p.startswith((b'YesChefApp/', b'YesChefAppTests/')) or p == b'project.yml' for p in paths):
+    print('tests')
+PYCODE
+)"
+  if printf '%s\n' "$selections" | grep -qx build; then commands+=("$build"); fi
+  if printf '%s\n' "$selections" | grep -qx tests; then commands+=('scripts/app-tests'); fi
+fi
+if [[ "$list" == 1 ]]; then printf '%s\n' "${commands[@]}"; exit 0; fi
+quiet_run="${JON_PLATFORM:-$HOME/code/jon-platform}/scripts/quiet-run"
+for command in "${commands[@]}"; do
+  read -r -a args <<< "$command"
+  "$quiet_run" "${args[@]}"
+done

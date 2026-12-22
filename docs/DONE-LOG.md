@@ -9,6 +9,12 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-21 — Verify in tiers (`effort/verify-in-tiers`)
+
+- **Result:** Add path-selected verification and a signed app-test runner for slice and nightly checks.
+- **Verification:** Ran against 2c60dcd (pushed to origin/effort/verify-in-tiers). Passed: scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache; scripts/app-tests; xcodebuild test -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -only-testing:YesChefTests -skipMacroValidation; scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build. Failed: none. Full tier passed; app tests: 211 tests in 39 suites. Fixture checks passed under Bash 3.2 and Bash 5.
+
+---
 ## 2026-12-19 — Device passes pruned, 31 → 23 (architect)
 
 - **Result:** `device-passes.md` owed 31 gates, so this plan PR pruned it by jon-platform `agent-collaboration.md`
