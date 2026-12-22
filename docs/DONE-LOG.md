@@ -9,6 +9,12 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-22 — Device-pass claims covered by tests
+
+- **Retired:** handoff-paste-errors; `PastedHandoffReturnTests.malformedPastedJSONReportsTheJSONErrorWithoutImporting` and `correctedPastedJSONKeepsEveryTipAndItsBackingComments` cover both claims.
+- **Shortened:** serve-with-edits-survive; `RecipeEnrichmentTests.editedServeWithRowsSurviveRegeneration` covers editing and regeneration; cross-device sync remains owed.
+
+---
 ## 2026-12-21 — Verify in tiers (`effort/verify-in-tiers`)
 
 - **Result:** Add path-selected verification and a signed app-test runner for slice and nightly checks.
