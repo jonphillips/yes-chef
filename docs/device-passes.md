@@ -30,7 +30,7 @@ Dev, on CloudKit Development.
 - **planning-handoff-and-calendar-prep (risk):** TestFlight, iPad then iPhone. On Calendar select Dec 22 → AI › Hand off › Days… → Dec 22–27 → Copy Prompt → plan dishes, a new recipe and prep in ChatGPT → the recipe appears in From Chat. AI › Paste a return → accept → the dishes are on their dates. Open Prep on Dec 23 → check a step → it's checked on iPhone. ([brief](efforts/archive/planning-handoff-and-calendar-prep.md))
 - **serve-with-edits-survive (risk):** TestFlight after the CloudKit deploy, iPhone then iPad. Edit a suggested Serve With title on iPhone → on iPad the item has your words and reads Suggested, edited. ([brief](efforts/archive/serve-with-edits-survive.md))
 - **note-item-ingredients S1 + S2 (risk):** TestFlight after the CloudKit deploy, iPhone then iPad. On tonight's calendar add a note with two ingredient lines on iPhone → open the note on iPad → the same lines. Ask ChatGPT in a calendar planning hand-off for a note dish with two Shop lines → accept it → both ingredients are on the calendar. ([brief](efforts/archive/note-item-ingredients.md))
-- **calendar-day-tools-and-range-prep S1 + S2 (feel):** TestFlight build 1375 or later, iPad Pro 13-inch (M5) then iPhone 17 Pro. Open Week for Dec 20–26 → the cells have no hand-off button and weekday labels are readable. Select Dec 25 → Cook these, Prep, Groceries and AI appear without wrapping; the toolbar shows Today, Guests and Add. AI › Ask now → the Dec 25 chat opens, and tapping it again closes it. Groceries → the From/To sheet opens on Dec 25. Prep → the single-day sections. Select Dec 20–26 → days with steps appear, Christmas menu steps sit under the menu title, and Get ahead comes last; tap next → Dec 27–Jan 2. Move a Dec 23 calendar step to Dec 20 → it's last on Dec 20 and gone from Dec 23. Add a dish-linked step with Any time before the dish → it appears in Get ahead. On iPhone, scroll below the Month grid → the same controls fit. ([brief](efforts/archive/calendar-day-tools-and-range-prep.md))
+- **calendar-day-tools-and-range-prep S1 + S2 (feel):** TestFlight build 1375 or later, iPad Pro 13-inch (M5) then iPhone 17 Pro. Open Week for Dec 20–26 → the cells have no hand-off button and weekday labels are readable. Select Dec 25 → Cook these, Prep, Groceries and AI appear without wrapping, and the toolbar shows Today, Guests and Add. AI › Ask now → the Dec 25 chat opens, and tapping it again closes it. Groceries → From and To both read Dec 25. On iPhone, scroll below the Month grid → the same controls fit. ([brief](efforts/archive/calendar-day-tools-and-range-prep.md))
 - **Check iCloud across devices (risk):** Build from main after #597 (not in build 1375), on iPad and iPhone. Close Yes Chef on iPhone and change several grocery items on iPad. Open Yes Chef on iPhone and immediately run Check iCloud → new rows appear under Not on this device yet or are absent, and never appear above Delete from iCloud. Check again a minute later → No missing or leftover records found. ([brief](efforts/archive/leftover-check-unfetched-records.md))
 
 ## Held
@@ -69,12 +69,11 @@ overwrite-sync-loss S2 (its iPhone half).
 
 **2 · The iPad, then the iPhone** (about 75 minutes, after sitting 1). Open the iPad first: chat-grocery-add's and
 chat-recipe-claim-on-save's iPad halves, chat-access-export-refresh's Refresh and "evict" steps, and overwrite-sync-loss
-S2's "whole on the iPad" check. Then kitchen-knowledge-promotion, guests-on-the-calendar, calendar-reorder-and-range-groceries,
+S2's "whole on the iPad" check. Then guests-on-the-calendar, calendar-reorder-and-range-groceries,
 planning-handoff-and-calendar-prep, note-item-ingredients S1 + S2, serve-with-edits-survive and
 calendar-day-tools-and-range-prep S1 + S2, each finishing on the iPhone. Then shared-icloud-folder on the iPhone and the Mac.
 
-**3 · iPad only, any time** (about 30 minutes): ingredient-parser-misses, make-ahead-advance-trip, calendar-drag-one-list,
-handoff-paste-errors, bring-in-places-by-time, chat-labels-and-images.
+**3 · iPad only, any time** (about 10 minutes): calendar-drag-one-list, chat-labels-and-images.
 
 **4 · With Wendy** (her phone and your iPad, about 20 minutes): family-cookbooks S5. If she isn't a tester yet, add
 her to the internal group first.
