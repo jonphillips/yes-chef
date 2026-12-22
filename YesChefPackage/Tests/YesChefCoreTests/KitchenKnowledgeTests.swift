@@ -13,6 +13,20 @@ extension RecipeCoreTests {
   })
   struct KitchenKnowledgeTests {
     @Test
+    func promotedYogurtAliasRemovesTheRedundantNameFix() throws {
+      @Dependency(\.defaultDatabase) var database
+      let now = Date(timeIntervalSinceReferenceDate: 900_800_000)
+      try database.write { db in
+        try IngredientNameFix.insert {
+          IngredientNameFix(id: UUID(), fromName: "plain greek yogurt", toName: "plain whole milk greek yogurt", dateModified: now)
+        }.execute(db)
+        #expect(BuiltInKnowledge.current.aliases["plain greek yogurt"] == "plain whole milk greek yogurt")
+        _ = try BuiltInKnowledgeCleanup.run(in: db, knowledge: .current)
+        #expect(try IngredientNameFix.fetchAll(db).isEmpty)
+      }
+    }
+
+    @Test
     func cleanupDeletesOnlyRowsCoveredByBuiltInKnowledge() throws {
       @Dependency(\.defaultDatabase) var database
       let now = Date(timeIntervalSinceReferenceDate: 900_800_000)

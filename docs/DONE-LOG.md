@@ -11,7 +11,14 @@ Newest first.
 ---
 ## 2026-12-22 — Device-pass claims covered by tests
 
+- **Retired:** make-ahead-advance-trip; `GroceryTripModelTests.thanksgivingWeekPlansSharedIngredientAcrossTrips` covers the default, needed days and changing the fresh day; `splitAddWritesSameIngredientToBothListsAndDoesNotRememberDaySwitch` covers writing the shared ingredient to both lists.
+- **Retired:** bring-in-places-by-time; `MenuAddMenuTests.addMenuPlacesTimedStepsAmongTargetSteps` covers timed placement and `AIHandoffTests.recipeAdjustmentHandoffStagesAProseBriefAndLearningsWithoutWritingTheRecipe` covers all three changes in the staged review.
+- **Retired:** ingredient-parser-misses; `IngredientScalingTests.ingredientParserMatchesRealMissFixtures` and `GroceryDevicePassTests.parserMissesReachGroceriesWithoutNameFixes` cover parsing, grocery names and areas without the old fixes.
+- **Retired:** kitchen-knowledge-promotion; `KitchenKnowledgeTests.promotedYogurtAliasRemovesTheRedundantNameFix` and `GroceryDevicePassTests.promotedYogurtNamesMergeWhenAddingRecipeIngredients` cover cleanup and merging.
 - **Retired:** handoff-paste-errors; `PastedHandoffReturnTests.malformedPastedJSONReportsTheJSONErrorWithoutImporting` and `correctedPastedJSONKeepsEveryTipAndItsBackingComments` cover both claims.
+- **Shortened:** create-recipe-calendar-review-fixes; `ChatAccessInboxModelTests.stagedRecipesDiscardIndependentlyAndReopenAfterRelaunchUntilSaved` covers discard and repeated Open.
+- **Shortened:** calendar-drag-one-list; `GroceryCalendarRangeTests.reorderPreservesDisplayTiesAndProjectedRows` covers persisted order, the agenda partition and the rejection of a placed-menu move.
+- **Shortened:** chat-labels-and-images S2; `CreateRecipeModelTests.stagedPhotoIsFetchedRemovableAndFetchFailureDoesNotBlockSaving` and `chatLabelsFallbackLabelsAndModelSuggestionsKeepTheirDistinctAcceptanceRules` cover photo and label states.
 - **Shortened:** serve-with-edits-survive; `RecipeEnrichmentTests.editedServeWithRowsSurviveRegeneration` covers editing and regeneration; cross-device sync remains owed.
 
 ---
