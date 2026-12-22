@@ -88,6 +88,8 @@ extension AIHandoffTests {
         result: """
         YC-HANDOFF: \(handoffID.uuidString)
         Take the butter to 120g and brown it before creaming — more nutty depth, less spread.
+        Move the salt into the flour.
+        Rest the dough 20 minutes before shaping.
         YC-LEARNINGS:
         - Bacon was considered and rejected because it would overpower the cookie.
         """,
@@ -102,7 +104,11 @@ extension AIHandoffTests {
       expectNoDifference(briefReview.recipeID, recipeID)
       expectNoDifference(
         briefReview.brief,
-        "Take the butter to 120g and brown it before creaming — more nutty depth, less spread."
+        """
+        Take the butter to 120g and brown it before creaming — more nutty depth, less spread.
+        Move the salt into the flour.
+        Rest the dough 20 minutes before shaping.
+        """
       )
       expectNoDifference(
         briefReview.learnings,

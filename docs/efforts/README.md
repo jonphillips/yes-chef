@@ -27,5 +27,4 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [gates-to-tests.md](gates-to-tests.md) | jon-platform § Device gates, Keeping the list short | Ready |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |

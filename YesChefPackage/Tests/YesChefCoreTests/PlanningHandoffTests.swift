@@ -13,6 +13,42 @@ private func planningItem(_ title: String, day: Date, kind: MealPlanItemKind = .
 }
 
 extension AIHandoffTests {
+  @Test func calendarPlanningStagesStandaloneNewRecipeOnTheSameHandoff() throws {
+    @Dependency(\.defaultDatabase) var database
+    let calendar = Calendar.current
+    let from = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 22)))
+    let to = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 27)))
+    let handoffID = UUID()
+    let json = #"{"@context":"https://schema.org","@type":"Recipe","name":"Cabbage","recipeIngredient":["1 cabbage"],"recipeInstructions":[{"@type":"HowToStep","text":"Char it."}]}"#
+    try database.write { db in
+      try AIHandoffRepository.create(AIHandoff(id: handoffID, sourceType: .calendarRange, sourceID: handoffID,
+        taskType: .planning, rangeStart: from, rangeEnd: to, createdAt: from, exportedPrompt: ""), in: db)
+      let dishes = try AIHandoffIntentImport.stageReview(handoffID: handoffID, result: """
+        YC-DISHES:
+        Note: Soup
+        Day 1 - Dinner
+        YC-PREP:
+        Day 2 · Morning:
+        - Chop vegetables
+        """, in: db, now: from)
+      guard case let .planningItems(id, items) = dishes else {
+        Issue.record("Expected the planning review")
+        return
+      }
+      #expect(id == handoffID)
+      #expect(items.contains { if case .planningDishes = $0 { true } else { false } })
+      #expect(items.contains { if case .calendarPrep = $0 { true } else { false } })
+      let recipe = try AIHandoffIntentImport.stageReview(handoffID: handoffID,
+        result: "YC-NEW-RECIPE:\n\(json)", in: db, now: from)
+      guard case let .recipeNew(id, text) = recipe else {
+        Issue.record("Expected the standalone new-recipe review")
+        return
+      }
+      #expect(id == handoffID)
+      #expect(text == json)
+    }
+  }
+
   @Test func calendarPromptIncludesShoppingMenuAndExistingPrep() {
     let day = planningDay()
     let loose = planningItem("Soup", day: day, kind: .recipe)

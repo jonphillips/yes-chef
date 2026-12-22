@@ -253,6 +253,46 @@ struct GroceryTripModelTests {
   }
 
   @Test
+  func thanksgivingWeekPlansSharedIngredientAcrossTrips() {
+    let now = Date(timeIntervalSinceReferenceDate: 900_750_000)
+    let menuID = SampleUUIDSequence.uuid(130_100)
+    let menu = Menu(id: menuID, title: "Thanksgiving Week", dayCount: 5, dateCreated: now, dateModified: now)
+    let recipes = (0..<4).map { index in
+      Recipe(id: SampleUUIDSequence.uuid(130_110 + index), title: "Dish \(index)", dateCreated: now, dateModified: now)
+    }
+    let dishes = recipes.enumerated().map { index, recipe in
+      MenuItem(id: SampleUUIDSequence.uuid(130_120 + index), menuID: menuID, kind: .recipe,
+        recipeID: recipe.id, title: recipe.title, dayOffset: index + 1, mealSlot: .dinner,
+        sortOrder: index, dateCreated: now, dateModified: now)
+    }
+    let choices = recipes.enumerated().map { index, recipe in
+      let section = IngredientSection(id: SampleUUIDSequence.uuid(130_130 + index), recipeID: recipe.id, sortOrder: 0)
+      let name = index == 0 || index == 3 ? "cream" : "onion"
+      return GroceryIngredientChoice(recipe: recipe, section: section,
+        line: IngredientLine(id: SampleUUIDSequence.uuid(130_140 + index), recipeID: recipe.id,
+          sectionID: section.id, originalText: name, item: name, sortOrder: 0))
+    }
+    let steps = [0, 1, 2].map { index in
+      PrepPlanStepRecord(id: SampleUUIDSequence.uuid(130_150 + index), menuID: menuID, sortOrder: index,
+        session: "Ahead", task: "Prepare", sourceDish: dishes[index].id, workDayOffset: index)
+    }
+    let model = GroceryIngredientSelectionModel(choices: choices, fixes: .empty,
+      planning: GroceryMenuTripPlanning(menu: menu, dishes: dishes, prepSteps: steps, placement: nil))
+    model.isSplitIntoTrips = true
+    model.loadTrips(["cream": .fresh, "onion": .fresh])
+
+    #expect(model.freshDayOffset == 3)
+    for index in 0..<3 {
+      #expect(model.trip(for: choices[index].lineID) == .advance)
+      #expect(model.neededDayLabel(for: choices[index].lineID) == "Needed Day \(index + 1)")
+    }
+    #expect(model.trip(for: choices[3].lineID) == .fresh)
+    let advanceBefore = choices.filter { model.trip(for: $0.lineID) == .advance }.count
+    model.freshDayOffset = 1
+    #expect(choices.filter { model.trip(for: $0.lineID) == .advance }.count < advanceBefore)
+  }
+
+  @Test
   func freshDayReplacesLineTripsAndKeepsUnforcedSwitches() {
     let now = Date(timeIntervalSinceReferenceDate: 900_750_000)
     let menuID = SampleUUIDSequence.uuid(90_751)
@@ -525,7 +565,9 @@ extension GroceryTripModelTests {
         return first
       }
       let model = GroceryLibraryModel()
-      let presentation = try await model.calendarRangePresentation(from: day(22), to: day(24))
+      let presentation = try await model.calendarRangePresentation(from: day(19), to: day(27))
+      #expect(presentation.calendarRows.contains { !$0.isFromMenu && $0.item.scheduledDate == day(22) })
+      #expect(presentation.calendarRows.contains { $0.isFromMenu && $0.item.scheduledDate == day(24) })
       let coveredRow = try #require(presentation.calendarRows.first { $0.item.id == covered })
       #expect(!(presentation.coverage[coveredRow.id] ?? []).isEmpty)
       let selected = GroceryCalendarSelection.initialLines(
@@ -543,9 +585,20 @@ extension GroceryTripModelTests {
       #expect(selections[uncovered.id] == [.recipe(line)])
       var context = presentation.context
       context.tripListTitle = "Christmas"
+      let trips = GroceryIngredientSelectionModel(choices: presentation.choices, fixes: model.ingredientFixes,
+        planning: nil, calendarFrom: day(19), calendarTo: day(27), calendarNeededBy: presentation.neededBy,
+        noteNeededBy: presentation.noteNeededBy, rows: presentation.calendarRows)
+      trips.isSplitIntoTrips = true
+      trips.loadTrips(["soup": .fresh, "roast": .fresh])
+      trips.freshDayOffset = 6 // December 25, after both dishes.
+      #expect(trips.trip(for: .recipe(menuLine)) == .advance)
+      trips.freshDayOffset = 4 // December 23, relative to December 19.
+      #expect(trips.trip(for: .recipe(line)) == .advance)
+      #expect(trips.trip(for: .recipe(menuLine)) == .fresh)
+      let split = try #require(trips.splitAdd)
       #expect(model.confirmIngredientSelectionButtonTapped(
         context: context, selectedIngredientLineIDs: [.recipe(line), .recipe(menuLine)], mealRows: presentation.calendarRows,
-        choices: presentation.choices, tripByLineID: [.recipe(line): .advance, .recipe(menuLine): .fresh], calendarSelections: selections
+        choices: presentation.choices, tripByLineID: split.tripByLineID, calendarSelections: selections
       ))
       let sources = try await database.read { db in try GroceryItemSource.fetchAll(db) }
       #expect(sources.filter { $0.mealPlanItemID == covered }.count == 1)
@@ -554,6 +607,20 @@ extension GroceryTripModelTests {
       let lists = try await database.read { db in try GroceryList.fetchAll(db) }
       #expect(lists.contains { $0.title == "Christmas — Advance" })
       #expect(lists.contains { $0.title == "Christmas — Fresh" })
+      let advance = try #require(lists.first { $0.title == "Christmas — Advance" })
+      let fresh = try #require(lists.first { $0.title == "Christmas — Fresh" })
+      let items = try await database.read { db in try GroceryItem.fetchAll(db) }
+      let listByItem = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.groceryListID) })
+      #expect(sources.contains { $0.origin == .calendarItem && $0.mealPlanItemID != covered && listByItem[$0.groceryItemID] == advance.id })
+      #expect(sources.contains { $0.origin == .menuPlacement && listByItem[$0.groceryItemID] == fresh.id })
+      let later = try await model.calendarRangePresentation(from: day(22), to: day(28))
+      let menuRow = try #require(later.calendarRows.first { $0.isFromMenu && $0.item.scheduledDate == day(24) })
+      #expect(!(later.coverage[menuRow.id] ?? []).isEmpty)
+      let laterSelected = GroceryCalendarSelection.initialLines(choices: later.choices, rows: later.calendarRows,
+        coverage: later.coverage, pantryStaples: [], fixes: model.ingredientFixes)
+      let laterSelections = GroceryCalendarSelection.linesByRow(rows: later.calendarRows, choices: later.choices,
+        coverage: later.coverage, selected: laterSelected, coveredSelections: [:])
+      #expect(laterSelections[menuRow.id]?.isEmpty == true)
     }
   }
 }

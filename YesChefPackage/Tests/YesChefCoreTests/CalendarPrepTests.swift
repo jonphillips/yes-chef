@@ -14,8 +14,8 @@ struct CalendarPrepTests {
       try dependencies.bootstrapDatabase(path: path)
       return dependencies.defaultDatabase
     }
-    let day = Calendar.current.startOfDay(for: .now)
-    let later = PlanningHandoffParser.date(offset: 2, from: day)
+    let day = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 20)))
+    let later = PlanningHandoffParser.date(offset: 3, from: day)
     let moved = UUID()
     let first = UUID()
     let second = UUID()
@@ -32,6 +32,7 @@ struct CalendarPrepTests {
       #expect(result.workDate == day)
       #expect(result.sortOrder == 4)
       #expect(result.completedAt == later)
+      #expect(try CalendarPrepStepRecord.fetchAll(db).filter { $0.workDate == later }.map(\.id) == [remaining])
       #expect(try CalendarPrepStepRecord.find(remaining).fetchOne(db)?.sortOrder == 1)
       #expect(try CalendarPrepStepRecord.find(first).fetchOne(db)?.sortOrder == 0)
       #expect(try CalendarPrepStepRecord.find(second).fetchOne(db)?.sortOrder == 3)

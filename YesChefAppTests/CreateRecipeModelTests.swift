@@ -164,6 +164,8 @@ struct CreateRecipeModelTests {
       let new = try #require(chatModel.suggestedLabels.first { $0.categoryName == "Cuisine: Thai" })
       #expect(chatModel.isSuggestedLabelAccepted(existing))
       #expect(!chatModel.isSuggestedLabelAccepted(new))
+      #expect(chatModel.imageSourceURL == nil)
+      #expect(chatModel.editorModel.draft.pendingPhotos.isEmpty)
       #expect(await proposerCalls.count == 0)
 
       let fallbackModel = CreateRecipeModel()

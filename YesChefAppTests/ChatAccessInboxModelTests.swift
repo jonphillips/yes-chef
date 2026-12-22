@@ -10,6 +10,75 @@ import YesChefCore
 @MainActor
 struct ChatAccessInboxModelTests {
   @Test
+  func stagedRecipesDiscardIndependentlyAndReopenAfterRelaunchUntilSaved() async throws {
+    let (folder, defaults, suiteName, temporary) = try fixture()
+    defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }
+    let coordinator = CreateRecipeCoordinator(defaults: defaults)
+    let claims = InboxClaims()
+    let reads = InboxClaims()
+    let (release, releaseContinuation) = AsyncStream.makeStream(of: Void.self)
+    let (started, startedContinuation) = AsyncStream.makeStream(of: Void.self)
+    let first = folder.inboxURL.appending(path: "20261022T190000Z-first.json")
+    let second = folder.inboxURL.appending(path: "20261022T200000Z-second.json")
+    let snapshots = [first, second].map { ChatAccessInbox.MetadataSnapshot(url: $0, name: $0.lastPathComponent, isCurrent: true) }
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.uuid = .incrementing
+      $0.createRecipeCoordinator = coordinator
+      $0.recipeExtractionClient = RecipeExtractionClient(
+        extract: { _ in RecipeExtraction(title: "Soup") },
+        extractMany: { _ in [RecipeExtraction(title: "Soup")] }
+      )
+      $0.labelProposer = LabelProposer { _, _, _, _ in LabelProposal(accepted: []) }
+      $0.chatAccessInboxFileClient = .init(read: { url in
+        await reads.add(url)
+        startedContinuation.yield()
+        for await _ in release { break }
+        return "recipe"
+      },
+        claim: { _, url in await claims.add(url) }, maintain: { _, _, _ in })
+    } operation: {
+      let inbox = ChatAccessInboxModel(folder: folder, defaults: defaults)
+      inbox.updateRows(from: snapshots)
+      await inbox.discard(try #require(inbox.rows.first { $0.url == first }))
+      #expect(inbox.rows.map(\.url) == [second])
+      #expect(await claims.urls == [first])
+
+      let row = try #require(inbox.rows.first)
+      let opening = Task { await inbox.open(row) }
+      for await _ in started { break }
+      startedContinuation.finish()
+      #expect(await reads.urls == [second])
+      for _ in 0..<3 { await inbox.open(row) }
+      #expect(await reads.urls == [second])
+      #expect(coordinator.stagedText == nil)
+      releaseContinuation.yield()
+      releaseContinuation.finish()
+      await opening.value
+      let staged = try #require(coordinator.stagedText)
+      #expect(staged.chatItemLink?.url == second)
+      let create = CreateRecipeModel()
+      await coordinator.applyStagedText(to: create)
+      for _ in 0..<3 { await inbox.open(row, createRecipeModel: create) }
+      #expect(coordinator.stagedText == nil)
+      #expect(create.chatItemLink?.url == second)
+      #expect(await claims.urls == [first])
+
+      let relaunched = ChatAccessInboxModel(folder: folder, defaults: defaults)
+      let freshCreate = CreateRecipeModel()
+      relaunched.updateRows(from: [snapshots[1]])
+      #expect(freshCreate.chatItemLink == nil)
+      await relaunched.open(try #require(relaunched.rows.first), createRecipeModel: freshCreate)
+      #expect(coordinator.stagedText?.chatItemLink?.url == second)
+      #expect(coordinator.stagedText?.id != staged.id)
+      #expect(await reads.urls == [second, second])
+      await relaunched.recipeSaved(from: try #require(coordinator.stagedText?.chatItemLink))
+      #expect(relaunched.rows.isEmpty)
+      #expect(await claims.urls == [first, second])
+    }
+  }
+
+  @Test
   func downloadedGroceryAddAppliesAndClaimsOnceWhileDownloadingWaits() async throws {
     let (folder, defaults, suiteName, temporary) = try fixture()
     defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: temporary) }

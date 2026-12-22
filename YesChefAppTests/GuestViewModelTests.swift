@@ -9,6 +9,32 @@ import YesChefCore
 @MainActor
 struct GuestViewModelTests {
   @Test
+  func calendarShowsGuestNamesAndKeepsGuestOnlyDinner() async throws {
+    let day = Calendar.current.startOfDay(for: Date(timeIntervalSinceReferenceDate: 900_650_000))
+    let future = try #require(Calendar.current.date(byAdding: .day, value: 7, to: day))
+    let beth = SampleUUIDSequence.uuid(131_001), tony = SampleUUIDSequence.uuid(131_002)
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = day
+      $0.uuid = .incrementing
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      try await database.write { db in
+        try Guest.insert { Guest(id: beth, name: "Beth", dateCreated: day, dateModified: day) }.execute(db)
+        try Guest.insert { Guest(id: tony, name: "Tony", dateCreated: day, dateModified: day) }.execute(db)
+        try GuestRepository.setGuests([beth, tony], day: day, mealSlot: .dinner, in: db, now: day)
+        try GuestRepository.setGuests([beth], day: future, mealSlot: .dinner, in: db, now: day)
+      }
+      let calendar = MealCalendarModel(selectedDate: day)
+      try await calendar.$guestRows.load()
+      #expect(calendar.guests(on: day, mealSlot: .dinner).map(\.name) == ["Beth", "Tony"])
+      #expect(calendar.rows(on: future).isEmpty)
+      #expect(calendar.guests(on: future, mealSlot: .dinner).map(\.name) == ["Beth"])
+      #expect(calendar.occupiedMealSlots(on: future).contains(.dinner))
+    }
+  }
+
+  @Test
   func pickerSearchesAddsAndSavesAttendanceAsASet() async throws {
     let now = Date(timeIntervalSinceReferenceDate: 900_650_000)
     let day = Calendar.current.startOfDay(for: now)

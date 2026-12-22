@@ -151,6 +151,11 @@ extension RecipeCoreTests {
             destinationSlot: .dinner, before: nil, in: db, now: later)
         }
       }
+      let reloaded = try database.read { db in try MealCalendarRequest().fetch(db) }
+      let dinner = reloaded.filter { $0.item.mealSlot == .dinner }
+      let agenda = MealPlanItemRowData.partitionForDayAgenda(dinner)
+      #expect(agenda.loose.map(\.displayTitle) == ["Lunch B", "Bread", "Salad", "Move"])
+      #expect(agenda.menu.map(\.displayTitle) == ["Menu dish"])
     }
 
     @Test
