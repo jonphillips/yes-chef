@@ -206,7 +206,8 @@ struct AppContainer: View {
     .onChange(of: scenePhase) { _, phase in
       Task { await syncActivityRecorder.scenePhaseChanged(isForeground: phase == .active) }
       if phase == .background {
-        Task { await chatAccessExportModel.appDidEnterBackground() }
+        // Start the background task before the scene callback returns.
+        Task.immediate { await chatAccessExportModel.appDidEnterBackground() }
       } else if phase == .active {
         Task {
           await chatAccessInboxModel.prepare()
