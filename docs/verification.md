@@ -1,10 +1,13 @@
 # Verification
 
-Run `scripts/verify` before handing off. It selects checks from the changed paths:
+Run `scripts/verify` before handing off. It picks its checks from the paths the slice changed:
 
-- Always run `scripts/check-drift.sh`, including package tests and compiling the app test target.
-- Changes to app, share extension, package sources, or `project.yml` also run the generic iOS build.
-- Changes to the app, app tests, or `project.yml` also run `scripts/app-tests` on a simulator.
+- **Always:** `scripts/check-drift.sh`. It regenerates the project, runs SwiftLint and the repo's
+  guards, `swift test` for `YesChefPackage` and `YesChefMCP`, and compiles the app test target.
+- **`YesChefApp/`, `YesChefShareExtension/`, `YesChefPackage/Sources/` or `project.yml`:** the
+  generic iOS build, the only device-SDK evidence for the app.
+- **`YesChefApp/`, `YesChefAppTests/` or `project.yml`:** `scripts/app-tests`, which runs the
+  `YesChefTests` target on a simulator and drives no UI.
 
 Use `scripts/verify --list` to inspect the selection, and `ran --required` to check the
 record (closeout runs it). The nightly run uses `scripts/verify --full` for every check.
