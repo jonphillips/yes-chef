@@ -154,6 +154,7 @@ if [[ -n "${YESCHEF_SKIP_APP_TEST_BUILD:-}" ]]; then
 ==============================================================================
 
 EOF
+  exit 1
 else
   # Before building: assert the target is still WIRED. A build that compiles
   # nothing exits 0, so the build's own status cannot distinguish "the tests

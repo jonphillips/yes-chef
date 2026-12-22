@@ -26,17 +26,28 @@ tests='scripts/app-tests'
 expected="$drift"
 echo docs > notes.md
 check --list
+rm notes.md
 echo mcp > YesChefMCP/file
 check --list
 rm YesChefMCP/file
+echo original > YesChefPackage/Sources/file
+git add YesChefPackage/Sources/file
+git commit -qm package
+git update-ref refs/remotes/origin/main HEAD
 echo package > YesChefPackage/Sources/file
 expected="$drift"$'\n'"$build"
 check --list
-rm YesChefPackage/Sources/file
+git restore YesChefPackage/Sources/file
 echo app > YesChefApp/file
 expected="$drift"$'\n'"$build"$'\n'"$tests"
 check --list
 rm YesChefApp/file
+echo app > 'YesChefApp/Step "One".swift'
+check --list
+rm 'YesChefApp/Step "One".swift'
+if scripts/verify --list does-not-exist > /dev/null 2>&1; then
+  echo 'verify accepted an invalid base' >&2; exit 1
+fi
 echo test > YesChefAppTests/file
 expected="$drift"$'\n'"$tests"
 check --list

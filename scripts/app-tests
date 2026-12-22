@@ -13,6 +13,14 @@ if [[ -z "$app_test_udid" ]]; then
 fi
 quiet_run="${JON_PLATFORM:-$HOME/code/jon-platform}/scripts/quiet-run"
 # The test host needs simulator signing to carry its CloudKit entitlements.
-"$quiet_run" xcodebuild test -onlyUsePackageVersionsFromResolvedFile \
+set +e
+output="$(QUIET_RUN_MAX_LINES=100000 "$quiet_run" xcodebuild test -onlyUsePackageVersionsFromResolvedFile \
   -scheme YesChef -destination "platform=iOS Simulator,id=$app_test_udid" \
-  -only-testing:YesChefTests -skipMacroValidation
+  -only-testing:YesChefTests -skipMacroValidation 2>&1)"
+status=$?
+set -e
+# Print the Swift Testing verdict first so an enclosing quiet-run cannot truncate it.
+verdict="$(printf '%s\n' "$output" | grep -E 'Test run with [0-9]+ tests?' | tail -1 || true)"
+[[ -z "$verdict" ]] || printf '%s\n' "$verdict"
+printf '%s\n' "$output"
+exit "$status"

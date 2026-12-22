@@ -16,13 +16,22 @@ if [[ "$full" == 1 ]]; then
   commands+=("$build" 'scripts/app-tests')
 else
   base="${base:-$(git merge-base HEAD origin/main)}"
-  changed="$( { git -c core.quotepath=false diff --no-renames --name-only "$base"; git -c core.quotepath=false ls-files --others --exclude-standard; } | LC_ALL=C sort -u)"
-  if printf '%s\n' "$changed" | grep -Eq '^(YesChefApp/|YesChefShareExtension/|YesChefPackage/Sources/|project\.yml$)'; then
-    commands+=("$build")
-  fi
-  if printf '%s\n' "$changed" | grep -Eq '^(YesChefApp/|YesChefAppTests/|project\.yml$)'; then
-    commands+=('scripts/app-tests')
-  fi
+  selections="$(python3 - "$base" <<'PYCODE'
+import subprocess
+import sys
+
+base = sys.argv[1]
+tracked = subprocess.check_output(['git', 'diff', '--no-renames', '--name-only', '-z', base])
+untracked = subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard', '-z'])
+paths = (tracked + untracked).split(b'\0')
+if any(p.startswith((b'YesChefApp/', b'YesChefShareExtension/', b'YesChefPackage/Sources/')) or p == b'project.yml' for p in paths):
+    print('build')
+if any(p.startswith((b'YesChefApp/', b'YesChefAppTests/')) or p == b'project.yml' for p in paths):
+    print('tests')
+PYCODE
+)"
+  if printf '%s\n' "$selections" | grep -qx build; then commands+=("$build"); fi
+  if printf '%s\n' "$selections" | grep -qx tests; then commands+=('scripts/app-tests'); fi
 fi
 if [[ "$list" == 1 ]]; then printf '%s\n' "${commands[@]}"; exit 0; fi
 quiet_run="${JON_PLATFORM:-$HOME/code/jon-platform}/scripts/quiet-run"
