@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-24 — Editing a recipe keeps its rating and difficulty (`effort/edit-keeps-rating`)
+
+- **Result:** Saving the recipe editor carries rating, difficulty and the archived flag over instead of blanking them. Ratings already lost are still in originalSnapshot; no repair written.
+- **Verification:** Ran against e303213 (pushed to origin/effort/edit-keeps-rating). Passed: scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none.
+- **Waits:** no Codex transcript for this branch
+
+---
 ## 2026-12-22 — Owed device passes become tests where no device is needed (`effort/gates-to-tests`)
 
 - **Result:** Local-data claims in the owed device passes are now asserted by package and app tests. Five lines are retired and eleven shortened, taking the owed list from 23 to 18. No app or package source changed.
