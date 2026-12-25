@@ -2,6 +2,7 @@ import CustomDump
 import Dependencies
 import DependenciesTestSupport
 import Foundation
+import SQLiteData
 import Testing
 import YesChefCore
 
@@ -618,6 +619,75 @@ struct RecipeCoreTests {
       expectNoDifference(updated.source?.importedFrom, "Paprika HTML")
       expectNoDifference(updated.source?.dateImported, now)
       expectNoDifference(updated.source?.sourceNotes, "Source metadata stays typed.")
+    }
+  }
+}
+
+extension RecipeCoreTests {
+  @Test
+  func editingARecipeKeepsItsRatingAndDifficulty() throws {
+    @Dependency(\.defaultDatabase) var database
+    let now = Date(timeIntervalSinceReferenceDate: 802_300_000)
+    let recipeID = SampleUUIDSequence.uuid(650)
+    var uuids = SampleUUIDSequence(start: 660)
+
+    try database.write { db in
+      try Recipe.insert {
+        Recipe(
+          id: recipeID,
+          title: "Rated Soup",
+          difficulty: .medium,
+          rating: 5,
+          archived: true,
+          dateCreated: now,
+          dateModified: now
+        )
+      }
+      .execute(db)
+
+      let detail = try #require(
+        try RecipeRepository.fetchDetail(recipeID: recipeID, includingArchivedRecipe: true, in: db))
+      var draft = RecipeEditorDraft(detail: detail)
+      draft.summary = "A tiny edit"
+      try RecipeRepository.save(draft: draft, in: db, now: now, uuid: { uuids.next() })
+
+      let saved = try #require(try Recipe.find(recipeID).fetchOne(db))
+      expectNoDifference(saved.rating, 5)
+      expectNoDifference(saved.difficulty, .medium)
+      expectNoDifference(saved.archived, true)
+    }
+  }
+
+  @Test
+  func editingARecipeKeepsItsImportedTotalTimeUntilItsTimesChange() throws {
+    @Dependency(\.defaultDatabase) var database
+    let now = Date(timeIntervalSinceReferenceDate: 802_300_000)
+    let recipeID = SampleUUIDSequence.uuid(651)
+    var uuids = SampleUUIDSequence(start: 680)
+
+    try database.write { db in
+      try Recipe.insert {
+        Recipe(
+          id: recipeID,
+          title: "Marinated Chicken",
+          prepTimeMinutes: 15,
+          cookTimeMinutes: 30,
+          totalTimeMinutes: 285,
+          dateCreated: now,
+          dateModified: now
+        )
+      }
+      .execute(db)
+
+      var draft = RecipeEditorDraft(
+        detail: try #require(try RecipeRepository.fetchDetail(recipeID: recipeID, in: db)))
+      draft.summary = "A tiny edit"
+      try RecipeRepository.save(draft: draft, in: db, now: now, uuid: { uuids.next() })
+      expectNoDifference(try Recipe.find(recipeID).fetchOne(db)?.totalTimeMinutes, 285)
+
+      draft.cookTimeMinutes = 40
+      try RecipeRepository.save(draft: draft, in: db, now: now, uuid: { uuids.next() })
+      expectNoDifference(try Recipe.find(recipeID).fetchOne(db)?.totalTimeMinutes, 55)
     }
   }
 }

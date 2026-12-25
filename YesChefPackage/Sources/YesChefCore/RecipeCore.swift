@@ -343,7 +343,10 @@ extension RecipeRepository {
     }
     let recipeID = draft.id ?? uuid()
     let dateCreated = draft.dateCreated ?? now
-    let existingDetail = try draft.id.flatMap { try fetchDetail(recipeID: $0, in: db) }
+    // Archived rows too: a missing detail here would write every carried-over column as its default.
+    let existingDetail = try draft.id.flatMap {
+      try fetchDetail(recipeID: $0, includingArchivedRecipe: true, in: db)
+    }
     // `existingDetail.photos` is now a slim projection with no `displayData` bytes
     // (ADR-0029 Amd2 S5b). The photo reconcile below must merge and re-write full
     // rows, so fetch the writable `RecipePhoto`s directly rather than reusing the
@@ -375,6 +378,14 @@ extension RecipeRepository {
 
     let prepTimeMinutes: Int? = draft.prepTimeMinutes == 0 ? nil : draft.prepTimeMinutes
     let cookTimeMinutes: Int? = draft.cookTimeMinutes == 0 ? nil : draft.cookTimeMinutes
+    // The editor has no total field, and an imported total can include resting time that prep + cook
+    // doesn't. Keep it until the cook changes one of the times it was given with.
+    let keepsExistingTotalTime = existingDetail.map {
+      ($0.recipe.prepTimeMinutes ?? 0) == draft.prepTimeMinutes
+        && ($0.recipe.cookTimeMinutes ?? 0) == draft.cookTimeMinutes
+    } ?? false
+    let totalTimeMinutes = (keepsExistingTotalTime ? existingDetail?.recipe.totalTimeMinutes : nil)
+      ?? totalTime(prep: prepTimeMinutes, cook: cookTimeMinutes)
     let appliesEditableProseFields = draft.id == nil || draft.editsMakeAheadAndChefItUp
     var recipe = Recipe(
       id: recipeID,
@@ -386,10 +397,13 @@ extension RecipeRepository {
       yieldText: draft.yieldText.nonEmpty,
       prepTimeMinutes: prepTimeMinutes,
       cookTimeMinutes: cookTimeMinutes,
-      totalTimeMinutes: totalTime(prep: prepTimeMinutes, cook: cookTimeMinutes),
+      totalTimeMinutes: totalTimeMinutes,
       cuisine: draft.cuisine.nonEmpty,
       course: draft.course.nonEmpty,
+      difficulty: existingDetail?.recipe.difficulty,
+      rating: existingDetail?.recipe.rating,
       favorite: draft.favorite,
+      archived: existingDetail?.recipe.archived ?? false,
       libraryPlacement: draft.libraryPlacement,
       dateCreated: dateCreated,
       dateModified: now,
