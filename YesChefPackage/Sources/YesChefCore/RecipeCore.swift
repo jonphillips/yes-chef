@@ -378,6 +378,14 @@ extension RecipeRepository {
 
     let prepTimeMinutes: Int? = draft.prepTimeMinutes == 0 ? nil : draft.prepTimeMinutes
     let cookTimeMinutes: Int? = draft.cookTimeMinutes == 0 ? nil : draft.cookTimeMinutes
+    // The editor has no total field, and an imported total can include resting time that prep + cook
+    // doesn't. Keep it until the cook changes one of the times it was given with.
+    let keepsExistingTotalTime = existingDetail.map {
+      ($0.recipe.prepTimeMinutes ?? 0) == draft.prepTimeMinutes
+        && ($0.recipe.cookTimeMinutes ?? 0) == draft.cookTimeMinutes
+    } ?? false
+    let totalTimeMinutes = (keepsExistingTotalTime ? existingDetail?.recipe.totalTimeMinutes : nil)
+      ?? totalTime(prep: prepTimeMinutes, cook: cookTimeMinutes)
     let appliesEditableProseFields = draft.id == nil || draft.editsMakeAheadAndChefItUp
     var recipe = Recipe(
       id: recipeID,
@@ -389,7 +397,7 @@ extension RecipeRepository {
       yieldText: draft.yieldText.nonEmpty,
       prepTimeMinutes: prepTimeMinutes,
       cookTimeMinutes: cookTimeMinutes,
-      totalTimeMinutes: totalTime(prep: prepTimeMinutes, cook: cookTimeMinutes),
+      totalTimeMinutes: totalTimeMinutes,
       cuisine: draft.cuisine.nonEmpty,
       course: draft.course.nonEmpty,
       difficulty: existingDetail?.recipe.difficulty,

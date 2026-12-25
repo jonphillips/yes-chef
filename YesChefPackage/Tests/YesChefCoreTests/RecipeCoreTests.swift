@@ -657,4 +657,37 @@ extension RecipeCoreTests {
       expectNoDifference(saved.archived, true)
     }
   }
+
+  @Test
+  func editingARecipeKeepsItsImportedTotalTimeUntilItsTimesChange() throws {
+    @Dependency(\.defaultDatabase) var database
+    let now = Date(timeIntervalSinceReferenceDate: 802_300_000)
+    let recipeID = SampleUUIDSequence.uuid(651)
+    var uuids = SampleUUIDSequence(start: 680)
+
+    try database.write { db in
+      try Recipe.insert {
+        Recipe(
+          id: recipeID,
+          title: "Marinated Chicken",
+          prepTimeMinutes: 15,
+          cookTimeMinutes: 30,
+          totalTimeMinutes: 285,
+          dateCreated: now,
+          dateModified: now
+        )
+      }
+      .execute(db)
+
+      var draft = RecipeEditorDraft(
+        detail: try #require(try RecipeRepository.fetchDetail(recipeID: recipeID, in: db)))
+      draft.summary = "A tiny edit"
+      try RecipeRepository.save(draft: draft, in: db, now: now, uuid: { uuids.next() })
+      expectNoDifference(try Recipe.find(recipeID).fetchOne(db)?.totalTimeMinutes, 285)
+
+      draft.cookTimeMinutes = 40
+      try RecipeRepository.save(draft: draft, in: db, now: now, uuid: { uuids.next() })
+      expectNoDifference(try Recipe.find(recipeID).fetchOne(db)?.totalTimeMinutes, 55)
+    }
+  }
 }

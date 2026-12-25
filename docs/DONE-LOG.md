@@ -11,7 +11,7 @@ Newest first.
 ---
 ## 2026-12-24 — Editing a recipe keeps its rating and difficulty (`effort/edit-keeps-rating`)
 
-- **Result:** Saving the recipe editor carries rating, difficulty and the archived flag over instead of blanking them. Ratings already lost are still in originalSnapshot; no repair written.
+- **Result:** Saving the recipe editor carries rating, difficulty and the archived flag over instead of blanking them, and keeps an imported total time until prep or cook changes. Ratings already lost are still in originalSnapshot; the repair is `lost-ratings-unrepaired` in bugs.md.
 - **Verification:** Ran against e303213 (pushed to origin/effort/edit-keeps-rating). Passed: scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none.
 - **Waits:** no Codex transcript for this branch
 
