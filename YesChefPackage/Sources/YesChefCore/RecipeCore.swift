@@ -343,7 +343,10 @@ extension RecipeRepository {
     }
     let recipeID = draft.id ?? uuid()
     let dateCreated = draft.dateCreated ?? now
-    let existingDetail = try draft.id.flatMap { try fetchDetail(recipeID: $0, in: db) }
+    // Archived rows too: a missing detail here would write every carried-over column as its default.
+    let existingDetail = try draft.id.flatMap {
+      try fetchDetail(recipeID: $0, includingArchivedRecipe: true, in: db)
+    }
     // `existingDetail.photos` is now a slim projection with no `displayData` bytes
     // (ADR-0029 Amd2 S5b). The photo reconcile below must merge and re-write full
     // rows, so fetch the writable `RecipePhoto`s directly rather than reusing the
@@ -389,7 +392,10 @@ extension RecipeRepository {
       totalTimeMinutes: totalTime(prep: prepTimeMinutes, cook: cookTimeMinutes),
       cuisine: draft.cuisine.nonEmpty,
       course: draft.course.nonEmpty,
+      difficulty: existingDetail?.recipe.difficulty,
+      rating: existingDetail?.recipe.rating,
       favorite: draft.favorite,
+      archived: existingDetail?.recipe.archived ?? false,
       libraryPlacement: draft.libraryPlacement,
       dateCreated: dateCreated,
       dateModified: now,
