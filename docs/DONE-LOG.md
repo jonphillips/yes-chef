@@ -14,7 +14,7 @@ Newest first.
 - **Result:** Copied curation now returns labeled tips with comment provenance. Both curation routes surface unreadable replies, and joined headers route correctly.
 - **Verification:** Ran against 64594e2 (NOT pushed: origin/effort/tip-lines-return-s1 is at 826ed11). Passed: scripts/app-tests; xcodebuild test -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -only-testing:YesChefTests -skipMacroValidation; scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache; swift test --package-path YesChefPackage --filter ReaderFeedback|PastedHandoffReturnTests. Failed: none. 987 Core tests, 23 MCP tests and 219 app tests passed. Lint, drift checks and iOS build passed.
 - **Waits:** 5 polls (0 short), 0.4M of 3.4M input
-- **Owed:** tip-lines-return, S1, one PR's device gate, in [device-passes.md](device-passes.md).
+- **Owed:** tip-lines-return S1's device gate, in [device-passes.md](device-passes.md).
 
 ---
 ## 2026-12-24 — Editing a recipe keeps its rating and difficulty (`effort/edit-keeps-rating`)

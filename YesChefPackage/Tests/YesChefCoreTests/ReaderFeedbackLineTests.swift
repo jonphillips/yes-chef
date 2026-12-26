@@ -107,4 +107,44 @@ struct ReaderFeedbackLineTests {
       }
     }
   }
+
+  private let comments = (1...12).map { RawComment(text: "Comment \($0)", helpfulCount: 13 - $0) }
+
+  @Test(arguments: ["4, 8, and 12", "4, 8 and 12", "[4, 8, and 12]"])
+  func commentListsAcceptAnOxfordComma(list: String) {
+    let result = AIHandoffReturn.readerFeedbackReturn(
+      from: "Tip: Use a lid. Comments: \(list) Tip: Rest it. Comments: 1", comments: comments
+    )
+    #expect(result.tips.map { $0.backingComments.map(\.commentNumber) } == [[4, 8, 12], [1]])
+    #expect(result.unparsedLines.isEmpty)
+  }
+
+  @Test(arguments: [
+    "Here are the tips:\n[{\"text\": \"Use a lid.\"}]",
+    "[{\"text\": \"Use a lid.\"}]\n\nThese were the strongest points.",
+    "```json\r\n[{\"text\": \"Use a lid.\"}]\r\n```",
+  ])
+  func repliesWithProseAroundTheListStillParse(reply: String) throws {
+    let tips = try ReaderFeedbackCurationClient.parseJSONReturnReportingErrors(reply)
+    #expect(tips.map(\.text) == ["Use a lid."])
+  }
+
+  @Test
+  func wrongShapeExplainsItselfInsideThePasteMessage() throws {
+    let detail = try #require(AIHandoffReturn.readerFeedbackReturn(from: #"{"feedback": []}"#).jsonError)
+    #expect(!detail.contains("Try again"))
+  }
+
+  @Test
+  func copiedPromptNamesNoFieldsTheLineFormatLacks() {
+    let prompt = ReaderFeedbackCurationClient.handoffPrompt(comments: comments, sourceURL: nil, preference: "")
+    #expect(!prompt.contains("consensusDistilled"))
+    #expect(!prompt.contains("singularPreserved"))
+    #expect(!prompt.contains("support count"))
+  }
+
+  @Test
+  func noTipsMayKeepItsBackticks() {
+    #expect(AIHandoffReturn.readerFeedbackReturn(from: "`No tips`").isEmptyResponse)
+  }
 }

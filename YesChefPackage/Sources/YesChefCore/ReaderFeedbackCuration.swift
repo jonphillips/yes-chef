@@ -140,10 +140,6 @@ extension ReaderFeedbackCurationClient: DependencyKey {
     Keep each point atomic. Synthesize within one point when several commenters converge on the same change,
     and keep distinct changes as separate entries. Do not blend separate changes into one paragraph.
 
-    Two provenance kinds are both first-class:
-    - consensusDistilled: many comments support the same atomic point. Return one point with a support count.
-    - singularPreserved: one rich, specific comment is worth preserving largely intact.
-
     Bias toward precision over recall. Returning a few strong points is correct. Returning no points is correct
     when nothing clears the bar.
 
@@ -151,6 +147,13 @@ extension ReaderFeedbackCurationClient: DependencyKey {
     """
 
   static let jsonInstructions = """
+    Two provenance kinds are both first-class:
+    - consensusDistilled: many comments support the same atomic point. Return one point with a support count.
+    - singularPreserved: one rich, specific comment is worth preserving largely intact.
+
+    When several comments say the same useful thing, emit one consensusDistilled point with the backing commentNumbers.
+    When one comment has a useful specific contribution, emit one singularPreserved point.
+
     Return ONLY strict JSON:
     [
       {
@@ -207,7 +210,7 @@ extension ReaderFeedbackCurationClient: DependencyKey {
     Tip: one atomic reader-feedback point, in plain text
     Comments: 4, 8, 12
 
-    Comments: lists the number of every comment that supports the point. When several comments converge on the same
+    `Comments:` lists the number of every comment that supports the point. When several comments converge on the same
     change, write one point and list them all. When one specific comment is worth keeping largely intact, list only
     its number. Plain text only: no bullets, bold, or code block. If no comment clears the bar, return the single line
     `No tips`.
@@ -273,7 +276,8 @@ extension ReaderFeedbackCurationClient: DependencyKey {
   }
 
   static func jsonErrorDescription(_ error: any Error) -> String {
-    (error as NSError).userInfo[NSDebugDescriptionErrorKey] as? String ?? error.localizedDescription
+    if error is ReaderFeedbackCurationError { return "expected a list of tips" }
+    return (error as NSError).userInfo[NSDebugDescriptionErrorKey] as? String ?? error.localizedDescription
   }
 
   private static func backingComments(
@@ -325,16 +329,12 @@ extension ReaderFeedbackCurationClient: DependencyKey {
     }
   }
 
+  /// The outermost JSON value, so a code fence or a sentence around it doesn't cost the reply.
   private static func jsonSlice(_ text: String) -> String? {
-    var json = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    if json.hasPrefix("```"), let firstBreak = json.firstIndex(of: "\n") {
-      json = String(json[json.index(after: firstBreak)...])
-      if let fence = json.range(of: "\n```", options: .backwards) {
-        json = String(json[..<fence.lowerBound])
-      }
-    }
-    json = json.trimmingCharacters(in: .whitespacesAndNewlines)
-    return json.isEmpty ? nil : json
+    guard let open = text.firstIndex(where: { $0 == "[" || $0 == "{" }),
+      let close = text.lastIndex(of: text[open] == "[" ? "]" : "}"), open < close
+    else { return nil }
+    return String(text[open...close])
   }
 
   /// Chat clients can turn JSON's ASCII delimiters into typographic quotes while copying.
@@ -400,7 +400,7 @@ extension AIHandoffReturn {
       )
       return ReaderFeedbackReturn(tips: parsed.tips, unparsedLines: parsed.unparsedLines)
     }
-    if trimmed.range(of: #"(?i)^no tips\.?$"#, options: .regularExpression) != nil {
+    if trimmed.range(of: #"(?i)^`?no tips\.?`?$"#, options: .regularExpression) != nil {
       return ReaderFeedbackReturn(tips: [], unparsedLines: [], isEmptyResponse: true)
     }
     let jsonStart = trimmed.components(separatedBy: .newlines)

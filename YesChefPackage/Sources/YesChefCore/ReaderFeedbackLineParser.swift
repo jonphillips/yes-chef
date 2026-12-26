@@ -4,7 +4,7 @@ import Foundation
 enum ReaderFeedbackLineParser {
   private static let labels = #"(?i)(?:\*\*)?(tip|comments?)(?:\*\*)?:(?:\*\*)?"#
   private static let decoration = #"^[ \t]*(?:(?:[-*•]|[0-9]+\.)[ \t]*)?$"#
-  private static let numbers = #"(?i)^\s*(?:\\?\[\s*)?([0-9]+(?:\s*(?:,|\band\b)\s*[0-9]+)*)(?:\s*\\?\])?\.?[ \t]*$"#
+  private static let numbers = #"(?i)^\s*(?:\\?\[\s*)?([0-9]+(?:\s*(?:,\s*and\b|,|\band\b)\s*[0-9]+)*)(?:\s*\\?\])?\.?[ \t]*$"#
 
   static func hasTipLabel(in text: String) -> Bool {
     let source = text as NSString
