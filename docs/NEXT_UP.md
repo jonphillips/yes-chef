@@ -1,6 +1,6 @@
-# Next Up — Pasted reader tips survive ChatGPT's copy
+# Next Up — Claude moves to Opus 5.6, and Settings shows when a model is out of date
 
-**Slices:** effort `tip-lines-return`, S1, one PR
-**Briefs:** [docs/efforts/tip-lines-return.md](efforts/tip-lines-return.md)
-**Done when:** per the brief's S1. S2 stays blocked, so the brief stays live.
+**Slices:** effort `current-claude-model` · S1
+**Briefs:** [docs/efforts/current-claude-model.md](efforts/current-claude-model.md)
+**Done when:** per the brief's S1, the jon-platform package PR passes its tests.
 **Owed:** see [device-passes.md](device-passes.md)
