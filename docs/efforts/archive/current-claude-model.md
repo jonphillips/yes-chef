@@ -6,7 +6,7 @@ need: schemas sent natively instead of through a forced tool, and room for think
 AI Settings then lists the provider's models, says when a newer Claude exists, and Curate in Yes Chef gets an enforced
 format. No schema change.
 
-Implements: jon-platform [ADR-0004 Amendment 1](../../../jon-platform/docs/adr/0004-structured-output-seam.md#amendment-1--native-schemas-on-anthropic-room-for-thinking-and-visible-model-defaults-2026-12-25).
+Implements: jon-platform [ADR-0004 Amendment 1](../../../../jon-platform/docs/adr/0004-structured-output-seam.md#amendment-1--native-schemas-on-anthropic-room-for-thinking-and-visible-model-defaults-2026-12-25).
 Read it first. Takes jon-platform `docs/bugs.md` **anthropic-forced-tool**. Origin: Jon, 2026-12-25: "I have no visibility
 on what model is being used and therefore how out of date we are", and "I think default should be opus 5.6". **No
 persistent model change.** Runs after `tip-lines-return` S1. Two slices, package PR first (jon-platform
