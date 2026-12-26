@@ -28,4 +28,5 @@ discoverable"):
 | Brief | Implements | Status |
 | --- | --- | --- |
 | [tip-lines-return.md](tip-lines-return.md) | ADR-0025 Amendment 2 | S1 Ready, S2 Blocked |
+| [current-claude-model.md](current-claude-model.md) | jon-platform ADR-0004 Amendment 1 | Ready, after tip-lines-return S1 |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
