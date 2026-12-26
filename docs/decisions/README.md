@@ -32,7 +32,7 @@ ADR, not here (jon-platform ADR-0005 D14). Add the line when you write the ADR.
 - [ADR-0022](ADR-0022-llm-aligned-compare-matrix.md) — LLM-aligned Compare matrix (semantic row alignment + role ordering) *(Accepted, 2026-07-07)*
 - [ADR-0023](ADR-0023-recipe-edit-proposals.md) — Recipe edit proposals (the "Adjust this recipe" verb, non-destructive by construction) *(Proposed, 2026-07-07)*
 - [ADR-0024](ADR-0024-editable-proposal-preview.md) — Editable proposal preview (the apply-action review becomes a roomy, editable sheet) *(Accepted, 2026-07-09)*
-- [ADR-0025](ADR-0025-reader-comment-ingestion.md) — Reader Feedback: NYT comment harvest → LLM curation → distinct recipe notes *(Accepted, 2026-07-09)*
+- [ADR-0025](ADR-0025-reader-comment-ingestion.md) — Reader Feedback: NYT comment harvest → LLM curation → distinct recipe notes *(Accepted, 2026-07-09; amended through Amd 2, 2026-12-25)*
 - [ADR-0026](ADR-0026-review-collection-sheet.md) — The LLM-review collection is a sheet (the universal "evaluate content from the LLM" surface) *(Accepted, 2026-07-10)*
 - [ADR-0027](ADR-0027-harvest-chat-into-notes.md) — Harvest chat into notes: a capture verb (extraction, not generation), selection-scoped *(Accepted, 2026-07-10)*
 - [ADR-0028](ADR-0028-multi-foreign-key-sync-loss.md) — Sync status indicator lies during a throttled bulk initial sync (and the multi-FK false lead) *(Accepted, 2026-07-10)*
