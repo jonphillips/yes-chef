@@ -155,7 +155,7 @@ struct AISettingsView: View {
     Section {
       ForEach(model.providers) { provider in
         Picker(provider.displayName, selection: modelSourceBinding(for: provider)) {
-          Text("Default (\(model.catalogs[provider]?.first { $0.id == provider.defaultModel }?.displayName ?? provider.defaultModel))").tag(FrontierModelSelection.defaultModel)
+          Text("Default (\(model.defaultModelName(for: provider)))").tag(FrontierModelSelection.defaultModel)
           ForEach(model.catalogs[provider] ?? []) { item in
             Text(item.displayName).tag(FrontierModelSelection.listed(item.id))
           }

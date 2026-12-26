@@ -4,7 +4,7 @@ Status: Ready
 Summary: Turning on sync on a new or reinstalled device no longer un-renames or un-hides labels everywhere, or blanks the taste profile and AI preferences. A sync check that fails says why, in orange, and isn't shown as a sync error. No schema change.
 
 Takes `docs/bugs.md` **fresh-device-labels**, **fresh-device-ai-settings** and **sync-check-red**. After
-[current-claude-model](current-claude-model.md) S2, which also changes `AISettingsModel`.
+[current-claude-model](archive/current-claude-model.md) S2, which also changes `AISettingsModel`.
 Related: [2026-12-24 bug hunt](../reviews/2026-12-24-bug-hunt.md) (see its harness note),
 [pantry-seed-collision](archive/pantry-seed-collision.md), galavant #286.
 

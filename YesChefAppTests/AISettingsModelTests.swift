@@ -60,6 +60,31 @@ struct AISettingsModelTests {
     }
   }
 
+  @Test func typingACustomIDThroughAListedOneKeepsTheField() async throws {
+    let models = [newer, older]
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = Date(timeIntervalSince1970: 1000)
+      $0.apiKeyStore = APIKeyStore(read: { $0 == .anthropic ? "key" : nil }, write: { _, _ in })
+      $0.modelCatalogClient = ModelCatalogClient { _ in models }
+      $0.frontierModelPreference = FrontierModelPreference(
+        current: { $0 == .anthropic ? "unlisted" : nil }, set: { _, _ in }
+      )
+    } operation: {
+      let model = AISettingsModel()
+      model.onAppear()
+      await model.loadCatalogs()
+      #expect(model.selection(for: .anthropic) == .custom)
+      model.setCustomModel("newer", for: .anthropic)
+      #expect(model.selection(for: .anthropic) == .custom)
+      model.setCustomModel("newer-mini", for: .anthropic)
+      #expect(model.selection(for: .anthropic) == .custom)
+      model.setCustomModel("newer", for: .anthropic)
+      model.savePreferencesButtonTapped()
+      #expect(model.selection(for: .anthropic) == .listed("newer"))
+    }
+  }
+
   @Test func failedCatalogKeepsDefaultAndCustomAvailable() async throws {
     try await withDependencies {
       try $0.bootstrapDatabase()

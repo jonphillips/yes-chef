@@ -146,11 +146,14 @@ final class AISettingsModel {
     usesDefaultModel[provider] ?? true
   }
 
-  func setUsesDefaultModel(_ usesDefault: Bool, for provider: FrontierProvider) {
-    usesDefaultModel[provider] = usesDefault
+  func defaultModelName(for provider: FrontierProvider) -> String {
+    let id = provider.defaultModel
+    return catalogs[provider]?.first { $0.id == id }?.displayName ?? id
   }
 
   func setCustomModel(_ model: String, for provider: FrontierProvider) {
+    // Typing an ID can pass through a listed one ("gpt-5" on the way to "gpt-5-mini").
+    editingCustom.insert(provider)
     customModelInputs[provider] = model.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
@@ -217,6 +220,7 @@ final class AISettingsModel {
   }
 
   private func loadModels() {
+    editingCustom.removeAll()
     for provider in providers {
       if let model = modelPreference.current(provider) {
         usesDefaultModel[provider] = false
