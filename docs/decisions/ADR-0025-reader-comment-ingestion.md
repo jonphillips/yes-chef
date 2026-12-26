@@ -27,7 +27,7 @@ here).
 ## Amendment 2 — A copied prompt returns labeled lines, not JSON (2026-12-25)
 
 Status: **Accepted** — Jon, 2026-12-25. No schema change, and no `YC-CONTRACT` bump: the format is in the prompt, not
-in the Project's instructions. Built by effort [`tip-lines-return`](../efforts/tip-lines-return.md).
+in the Project's instructions. Built by effort [`tip-lines-return`](../efforts/archive/tip-lines-return.md).
 
 **Context.** Curation has two routes. **Curate in Yes Chef** calls the model and reads its reply directly. **Copy
 Prompt** goes out to ChatGPT, and the reply comes back through ChatGPT's display and the clipboard. Both asked for the

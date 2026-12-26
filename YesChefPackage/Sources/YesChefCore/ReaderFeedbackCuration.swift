@@ -47,7 +47,7 @@ public struct ReaderFeedbackBackingComment: Equatable, Sendable, Identifiable {
   }
 }
 
-public enum ReaderFeedbackCurationError: LocalizedError, Equatable, Sendable {
+public enum ReaderFeedbackCurationError: LocalizedError, Equatable, ModelCallResponseFormatFailure, Sendable {
   case responseUnreadable
   case responseTruncated
 
@@ -55,6 +55,13 @@ public enum ReaderFeedbackCurationError: LocalizedError, Equatable, Sendable {
     switch self {
     case .responseUnreadable: "The curated tips could not be read. Try again."
     case .responseTruncated: "The curated tips ran out of room before they finished. Try again."
+    }
+  }
+
+  public var responseFormatOutcome: ModelCallResponseFormatOutcome {
+    switch self {
+    case .responseUnreadable: .unreadable
+    case .responseTruncated: .truncated
     }
   }
 }
@@ -107,17 +114,17 @@ extension ReaderFeedbackCurationClient: DependencyKey {
       prompt: prompt(comments: comments, sourceURL: sourceURL),
       maxTokens: maxTokens,
       reasoningEffort: .high,
-      promptPreferenceKey: AIPromptPreferenceKind.readerFeedback.rawValue
+      promptPreferenceKey: AIPromptPreferenceKind.readerFeedback.rawValue,
+      responseFormat: .jsonSchema(name: "reader_feedback_tips", schema: responseSchema)
     )
-    let response = try await call.complete(using: modelClient)
-    if response.wasBlockedByProvider { throw StructuredModelResponseError.responseBlocked }
-    if response.wasTruncated {
-      throw ReaderFeedbackCurationError.responseTruncated
-    }
-    do {
-      return try parseJSONReturnReportingErrors(response.text, comments: comments)
-    } catch {
-      throw ReaderFeedbackCurationError.responseUnreadable
+    return try await call.complete(using: modelClient) { response in
+      guard !response.wasBlockedByProvider else { throw StructuredModelResponseError.responseBlocked }
+      guard !response.wasTruncated else { throw ReaderFeedbackCurationError.responseTruncated }
+      do {
+        return try parseJSONReturnReportingErrors(response.text, comments: comments)
+      } catch {
+        throw ReaderFeedbackCurationError.responseUnreadable
+      }
     }
   }
 
@@ -146,6 +153,28 @@ extension ReaderFeedbackCurationClient: DependencyKey {
     Do not include `YC-LEARNINGS:`. This is curated source evidence awaiting the cook's review, not a new finding.
     """
 
+  static let responseSchema: JSONValue = [
+    "type": "object",
+    "properties": [
+      "tips": [
+        "type": "array",
+        "items": [
+          "type": "object",
+          "properties": [
+            "text": ["type": "string"],
+            "kind": ["type": "string", "enum": ["consensusDistilled", "singularPreserved"]],
+            "supportCount": ["type": "integer"],
+            "commentNumbers": ["type": "array", "items": ["type": "integer"]],
+          ],
+          "required": ["text", "kind", "supportCount", "commentNumbers"],
+          "additionalProperties": .bool(false),
+        ],
+      ]
+    ],
+    "required": ["tips"],
+    "additionalProperties": .bool(false),
+  ]
+
   static let jsonInstructions = """
     Two provenance kinds are both first-class:
     - consensusDistilled: many comments support the same atomic point. Return one point with a support count.
@@ -155,14 +184,14 @@ extension ReaderFeedbackCurationClient: DependencyKey {
     When one comment has a useful specific contribution, emit one singularPreserved point.
 
     Return ONLY strict JSON:
-    [
+    {"tips": [
       {
         "text": "one atomic reader-feedback point",
         "kind": "consensusDistilled or singularPreserved",
         "supportCount": 2,
         "commentNumbers": [1, 7]
       }
-    ]
+    ]}
 
     Use straight ASCII double-quote characters (`"`) for every JSON key and string delimiter. Never use
     typographic/smart quotes (`“` or `”`).

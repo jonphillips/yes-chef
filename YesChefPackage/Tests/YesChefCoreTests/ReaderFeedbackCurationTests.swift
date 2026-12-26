@@ -197,15 +197,16 @@ extension RecipeCoreTests {
           await recorder.append(request)
           return ModelResponse(
             text: """
-              [
+              {"tips": [
                 {
                   "text": "Toast the spices briefly before adding the tomatoes.",
                   "kind": "consensusDistilled",
                   "supportCount": 2,
                   "commentNumbers": [1, 2]
                 }
-              ]
-              """
+              ]}
+              """,
+            responseFormatStatus: .structured
           )
         }
         $0.modelCallRecordSink = .inMemory(callRecords)
@@ -254,6 +255,34 @@ extension RecipeCoreTests {
       #expect(request.system?.contains("Synthesize within one point") == true)
       #expect(request.system?.contains("Return ONLY strict JSON") == true)
       let recordedCalls = await callRecords.records()
+      #expect(
+        request.responseFormat == .jsonSchema(
+          name: "reader_feedback_tips",
+          schema: [
+            "type": "object",
+            "properties": [
+              "tips": [
+                "type": "array",
+                "items": [
+                  "type": "object",
+                  "properties": [
+                    "text": ["type": "string"],
+                    "kind": ["type": "string", "enum": ["consensusDistilled", "singularPreserved"]],
+                    "supportCount": ["type": "integer"],
+                    "commentNumbers": ["type": "array", "items": ["type": "integer"]],
+                  ],
+                  "required": ["text", "kind", "supportCount", "commentNumbers"],
+                  "additionalProperties": .bool(false),
+                ],
+              ]
+            ],
+            "required": ["tips"],
+            "additionalProperties": .bool(false),
+          ]
+        )
+      )
+      #expect(recordedCalls.first?.responseFormatAttached == true)
+      #expect(recordedCalls.first?.responseFormatOutcome == .structuredHit)
       expectNoDifference(recordedCalls.first?.tierResolution, .configuredPreferences)
       expectNoDifference(
         recordedCalls.first?.contextLayers,

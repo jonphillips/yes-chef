@@ -94,7 +94,8 @@ struct AISettingsView: View {
       }
     }
     .navigationTitle("AI")
-    .task { model.onAppear() }
+    .onAppear { model.onAppear() }
+    .task(id: model.catalogRevision) { await model.loadCatalogs() }
     .alert(
       "AI Settings Error",
       isPresented: $model.isShowingError,
@@ -154,17 +155,44 @@ struct AISettingsView: View {
     Section {
       ForEach(model.providers) { provider in
         Picker(provider.displayName, selection: modelSourceBinding(for: provider)) {
-          Text("Default (\(provider.defaultModel))").tag(true)
-          Text("Custom model ID").tag(false)
+          Text("Default (\(model.catalogs[provider]?.first { $0.id == provider.defaultModel }?.displayName ?? provider.defaultModel))").tag(FrontierModelSelection.defaultModel)
+          ForEach(model.catalogs[provider] ?? []) { item in
+            Text(item.displayName).tag(FrontierModelSelection.listed(item.id))
+          }
+          Text("Custom model ID").tag(FrontierModelSelection.custom)
         }
 
-        if !model.isUsingDefaultModel(provider) {
+        if model.selection(for: provider) == .custom {
           TextField(
             "Custom \(provider.displayName) model ID",
             text: customModelBinding(for: provider)
           )
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
+        }
+
+        if model.failedCatalogs.contains(provider) {
+          Text("Couldn't load the model list.")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
+        let notice = model.modelNotice(for: provider)
+        if let newer = notice.newer {
+          HStack {
+            Text("\(newer.displayName) is newer.")
+            Spacer()
+            Button("Use it") { model.select(.listed(newer.id), for: provider) }
+              .buttonStyle(.borderless)
+          }
+          .font(.footnote)
+        }
+        if let retiring = notice.retiring {
+          if let date = retiring.retiresAt {
+            Text("Being retired on \(date.formatted(date: .abbreviated, time: .omitted)).")
+              .font(.footnote)
+          } else {
+            Text("Being retired.").font(.footnote)
+          }
         }
       }
     } header: {
@@ -222,10 +250,10 @@ struct AISettingsView: View {
     )
   }
 
-  private func modelSourceBinding(for provider: FrontierProvider) -> Binding<Bool> {
+  private func modelSourceBinding(for provider: FrontierProvider) -> Binding<FrontierModelSelection> {
     Binding(
-      get: { model.isUsingDefaultModel(provider) },
-      set: { model.setUsesDefaultModel($0, for: provider) }
+      get: { model.selection(for: provider) },
+      set: { model.select($0, for: provider) }
     )
   }
 
