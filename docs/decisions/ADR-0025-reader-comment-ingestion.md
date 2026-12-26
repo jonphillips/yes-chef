@@ -24,6 +24,35 @@ change**, sync-safe ([ADR-0002](ADR-0002-cloudkit-sync-no-server.md)). Shares th
 dismiss-fragility hardening with **[ADR-0024](ADR-0024-editable-proposal-preview.md)** (OQ1 there = Slice 1
 here).
 
+## Amendment 2 — A copied prompt returns labeled lines, not JSON (2026-12-25)
+
+Status: **Accepted** — Jon, 2026-12-25. No schema change, and no `YC-CONTRACT` bump: the format is in the prompt, not
+in the Project's instructions. Built by effort [`tip-lines-return`](../efforts/tip-lines-return.md).
+
+**Context.** Curation has two routes. **Curate in Yes Chef** calls the model and reads its reply directly. **Copy
+Prompt** goes out to ChatGPT, and the reply comes back through ChatGPT's display and the clipboard. Both asked for the
+same JSON array (D3, A1), and on the copied route it has failed three times: curly quotes (2026-08-03), number lists
+with no brackets (2026-12-17), and on 2026-12-25 a paste whose first tip had Markdown-escaped brackets (`\[2, 30\]`),
+whose later tips had curly quotes and no brackets (`5, 7`), and whose line breaks were gone. That mix looks like
+damage from display and copying, not a model that can't write JSON. JSON's delimiters are what that route destroys.
+
+- **A2-1 — The copied route returns labeled lines.** Each tip is `Tip: <text>` followed by `Comments: <numbers>`. The
+  app finds tips by those labels, not by line breaks, so lost quotes, brackets and breaks do no harm. The app works
+  out the support count and the consensus or single-comment kind from the numbers.
+- **A2-2 — The guardrail is the list of atomic points, not JSON.** D3, A1 and D6 name a "JSON array" as what keeps
+  distinct changes distinct. Separate labeled tips keep that on the copied route: one entry per change, never a prose
+  blob, and an empty answer is still valid (`No tips`).
+- **A2-3 — The in-app route keeps JSON,** because nothing sits between the model and the parser. It moves to a
+  provider-enforced schema (jon-platform ADR-0004) once `LLMClientKit` can enforce one on current Claude models.
+- **A2-4 — Both routes are loud.** A reply that can't be read is an error, never an empty list.
+- **Pasted JSON still imports** when it's valid. Broken JSON is reported and never repaired, as decided on 2026-12-17.
+
+**Rejected:** *repairing the JSON* (each failure has been new, and a repair guesses at the model's meaning); *asking for
+a code fence* (it probably protects the copy, but it depends on which copy button is used); and *an MCP tool for tips,
+for now*. Typed tool input would fix the format, but the comments live only in the open, unsaved capture
+(ADR-0060 Amd 1-D3), so a staged return has nowhere to land without saving captures or having the capture screen watch
+the inbox. Revisit if Jon wants the paste itself gone.
+
 ## Amendment — 2026-07-09 (dogfood revision of D3–D5, post-[#129](https://github.com/jonphillips/yes-chef/pull/129))
 
 Reviewing the first curation build ([#129](https://github.com/jonphillips/yes-chef/pull/129)), Jon flagged
@@ -129,7 +158,7 @@ host-keyed, fixture-tested function over the loaded `Document` (same shape as
 > **Amended 2026-07-09 (A1 above):** "never synthesize" refines to **synthesize *within* a point, never
 > *across* points** — consensus-distilling many comments into one atomic line is now explicitly allowed;
 > only across-point merging into a prose blob is forbidden. The JSON-array-of-atomic-points output shape is
-> unchanged.
+> unchanged. **Amended 2026-12-25 (Amendment 2):** the copied-prompt route returns labeled lines instead of JSON.
 
 Two jobs — and the **first is the whole point of the feature**, so it must be the loudest instruction in
 the prompt, not a trailing clause:
@@ -176,7 +205,8 @@ expose raw task prompts" law. Two layers, deliberately split:
 
 - **Non-editable scaffolding (code, at the task boundary).** D3's quality bar (cut the noise; distinct,
   non-obvious, genuinely-useful tips only; precision over recall; empty list if nothing qualifies) **and**
-  the structured JSON-array output contract are the feature's guardrails. If a user could delete "return
+  the structured JSON-array output contract (labeled lines on the copied route, Amendment 2) are the
+  feature's guardrails. If a user could delete "return
   distinct tips, not a summary" or "only genuinely useful non-obvious tips," they'd break the feature —
   so these are not user-facing. This is exactly why ADR-0018 keeps raw task prompts out of the UI.
 - **Editable preference (Settings, the taste layer).** What *Jon* counts as useful is a new

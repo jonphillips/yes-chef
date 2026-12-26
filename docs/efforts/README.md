@@ -27,4 +27,5 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
+| [tip-lines-return.md](tip-lines-return.md) | ADR-0025 Amendment 2 | S1 Ready, S2 Blocked |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
