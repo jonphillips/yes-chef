@@ -162,7 +162,8 @@ final class HandoffInAppTransport {
     }
 
     do {
-      guard let routedText = AIHandoffToken.stripping(from: result),
+      let contract = try AIHandoffReturnContract.strippingMarker(from: result)
+      guard let routedText = AIHandoffToken.stripping(from: contract.text),
         let handoff = try await database.read({ db in
           try AIHandoffRepository.handoff(id: routedText.handoffID, in: db)
         }), source.matches(handoff)

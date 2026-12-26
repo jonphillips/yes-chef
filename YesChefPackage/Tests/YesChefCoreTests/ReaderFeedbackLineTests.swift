@@ -1,0 +1,90 @@
+import Dependencies
+import Foundation
+import LLMClientKit
+import Testing
+import YesChefCore
+
+@Suite
+struct ReaderFeedbackLineTests {
+  private func fixture(_ name: String) throws -> String {
+    let url = try #require(Bundle.module.url(forResource: name, withExtension: "txt"))
+    return try String(contentsOf: url, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  @Test
+  func labelsSurviveCopyFormatting() throws {
+    let labeled = try fixture("reader-feedback-labeled-return")
+    let comments = (1...30).map { RawComment(text: "Comment \($0)", helpfulCount: 31 - $0) }
+    let oneLine = labeled.components(separatedBy: .newlines).joined(separator: " ")
+    let escaped = oneLine.replacingOccurrences(of: "2, 30", with: #"\[2, 30\]"#)
+    let bold = labeled.replacingOccurrences(of: "Tip:", with: "- **Tip:**")
+      .replacingOccurrences(of: "Comments:", with: "1. **Comments:**")
+    let expected = AIHandoffReturn.readerFeedbackReturn(from: labeled, comments: comments)
+    #expect(expected.tips.map { $0.backingComments.map(\.commentNumber) } == [[2, 30], [5, 7], [5]])
+    #expect(expected.tips.map(\.provenanceKind) == [.consensusDistilled, .consensusDistilled, .singularPreserved])
+    for variant in [oneLine, escaped, bold] {
+      let result = AIHandoffReturn.readerFeedbackReturn(from: variant, comments: comments)
+      #expect(result.tips == expected.tips)
+      #expect(result.unparsedLines.isEmpty)
+    }
+  }
+
+  @Test
+  func wrappedAndMalformedListsKeepTheirEvidence() {
+    let result = AIHandoffReturn.readerFeedbackReturn(
+      from: """
+      Tip: Cook until “jammy”. Pro tip: use a lid
+      to retain moisture.
+      Comments: 1 and 1, 2.
+      Tip: Bad list.
+      Comments: 4-8
+      Tip: Rest before serving.
+      Comment: 2
+      """,
+      comments: [RawComment(text: "First", helpfulCount: 2), RawComment(text: "Second", helpfulCount: 1)]
+    )
+    #expect(result.tips.map(\.text) == ["Cook until “jammy”. Pro tip: use a lid to retain moisture.", "Rest before serving."])
+    #expect(result.tips.first?.supportCount == 2)
+    #expect(result.unparsedLines.joined(separator: " ").contains("Comments: 4-8"))
+  }
+
+  @Test
+  func jsonIsValidatedWithoutChangingValidText() throws {
+    let returned = AIHandoffReturn.readerFeedbackReturn(from: try fixture("reader-feedback-escaped-return"))
+    #expect(returned.jsonError != nil)
+    #expect(returned.unparsedLines.isEmpty)
+    let valid = try ReaderFeedbackCurationClient.parseJSONReturnReportingErrors(
+      #"[{"text":"Cook until “jammy”."}]"#
+    )
+    #expect(valid.first?.text == "Cook until “jammy”.")
+    #expect(throws: (any Error).self) {
+      try ReaderFeedbackCurationClient.parseJSONReturnReportingErrors(#"{"feedback":[]}"#)
+    }
+    #expect(throws: (any Error).self) {
+      try ReaderFeedbackCurationClient.parseJSONReturnReportingErrors(#"[{"text":" "}]"#)
+    }
+  }
+
+  @Test
+  func unreadableLiveReplyThrowsAndEmptyArraySucceeds() async throws {
+    for reply in ["unreadable", "[]"] {
+      try await withDependencies {
+        $0.apiKeyStore = readerFeedbackAPIKeyStore([.anthropic: "sk-anthropic"])
+        $0.modelClient = StubModelClient { _ in ModelResponse(text: reply) }
+      } operation: {
+        if reply == "[]" {
+          let tips = try await ReaderFeedbackCurationClient.liveValue(
+            comments: [RawComment(text: "Use a lid.", helpfulCount: 1)], sourceURL: nil
+          )
+          #expect(tips.isEmpty)
+        } else {
+          await #expect(throws: ReaderFeedbackCurationError.responseUnreadable) {
+            try await ReaderFeedbackCurationClient.liveValue(
+              comments: [RawComment(text: "Use a lid.", helpfulCount: 1)], sourceURL: nil
+            )
+          }
+        }
+      }
+    }
+  }
+}

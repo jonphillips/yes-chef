@@ -71,6 +71,26 @@ struct PastedHandoffReturnTests {
     }
   }
 
+  @Test(arguments: ["No tips", "NO TIPS.", "[]"])
+  func emptyReaderFeedbackLeavesTheHandoffWaiting(deliverable: String) throws {
+    @Dependency(\.defaultDatabase) var database
+    try database.write { db in
+      try createCaptureHandoff(in: db)
+      #expect(throws: AIHandoffIntentImportError.noReaderFeedbackTips) {
+        try AIHandoffIntentImport.stageReaderFeedbackReview(
+          handoffID: handoffID,
+          result: """
+          YC-HANDOFF: \(handoffID.uuidString)
+          \(AIHandoffReturnContract.marker)
+          \(deliverable)
+          """,
+          captureID: captureID, in: db, now: now
+        )
+      }
+      #expect(try AIHandoffRepository.handoff(id: handoffID, in: db)?.status == .awaitingReturn)
+    }
+  }
+
   @Test(arguments: [false, true])
   func correctedPastedJSONKeepsEveryTipAndItsBackingComments(oneLine: Bool) throws {
     @Dependency(\.defaultDatabase) var database

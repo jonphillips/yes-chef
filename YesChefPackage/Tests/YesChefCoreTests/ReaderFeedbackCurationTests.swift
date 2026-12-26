@@ -4,14 +4,14 @@ import Foundation
 import LLMClientKit
 import Synchronization
 import Testing
-import YesChefCore
+@testable import YesChefCore
 
 extension RecipeCoreTests {
   @Suite
   struct ReaderFeedbackCurationTests {
     @Test
-    func parseKeepsAtomicPointsWithProvenanceAndDropsMalformedItems() {
-      let tips = ReaderFeedbackCurationClient.parse(
+    func parseKeepsAtomicPointsWithProvenanceAndDropsMalformedItems() throws {
+      let tips = try ReaderFeedbackCurationClient.parseJSONReturnReportingErrors(
         """
         [
           {
@@ -69,7 +69,7 @@ extension RecipeCoreTests {
     }
 
     @Test
-    func pastedJSONUsesTheSameTipContractAsConfiguredModelCuration() {
+    func pastedJSONUsesTheSameTipContractAsConfiguredModelCuration() throws {
       let comments = [
         RawComment(text: "Same-day dough spread; overnight rest fixed it.", helpfulCount: 7),
         RawComment(text: "Lower rack gave me a browned bottom.", helpfulCount: 12),
@@ -92,7 +92,7 @@ extension RecipeCoreTests {
       ]
       """
 
-      let onboard = ReaderFeedbackCurationClient.parse(
+      let onboard = try ReaderFeedbackCurationClient.parseJSONReturnReportingErrors(
         result,
         comments: ReaderFeedbackCurationClient.preparedComments(comments)
       )
@@ -149,15 +149,19 @@ extension RecipeCoreTests {
     }
 
     @Test
-    func handoffPromptExplainsThatJSONFollowsTheTransportHeaders() {
+    func handoffPromptRequestsLabeledLinesAfterTheTransportHeaders() {
       let prompt = ReaderFeedbackCurationClient.handoffPrompt(
         comments: [RawComment(text: "A lower rack browned the bottom well.", helpfulCount: 9)],
         sourceURL: URL(string: "https://cooking.nytimes.com/recipes/example"),
         preference: "Prefer concise tips."
       )
 
-      #expect(prompt.contains("strict JSON deliverable after the required `YC-HANDOFF:`"))
-      #expect(prompt.contains("straight ASCII double-quote characters"))
+      #expect(prompt.contains("Tip:"))
+      #expect(prompt.contains("Comments:"))
+      #expect(prompt.contains("No tips"))
+      #expect(!prompt.contains("JSON"))
+      #expect(!prompt.contains("commentNumbers"))
+      #expect(ReaderFeedbackCurationClient.jsonInstructions.contains("Return ONLY strict JSON"))
     }
 
     @Test
@@ -248,7 +252,7 @@ extension RecipeCoreTests {
       #expect(request.messages.first?.text.contains("helpful count: 18") == true)
       #expect(request.messages.first?.text.contains("helpful count: 9") == true)
       #expect(request.messages.first?.text.contains("99") == false)
-      #expect(request.system?.contains("synthesize WITHIN one point") == true)
+      #expect(request.system?.contains("Synthesize within one point") == true)
       let recordedCalls = await callRecords.records()
       expectNoDifference(recordedCalls.first?.tierResolution, .configuredPreferences)
       expectNoDifference(
@@ -352,7 +356,7 @@ extension RecipeCoreTests {
   }
 }
 
-private func readerFeedbackAPIKeyStore(_ keys: [FrontierProvider: String]) -> APIKeyStore {
+func readerFeedbackAPIKeyStore(_ keys: [FrontierProvider: String]) -> APIKeyStore {
   let storage = Mutex(keys)
   return APIKeyStore(
     read: { provider in storage.withLock { $0[provider] } },
