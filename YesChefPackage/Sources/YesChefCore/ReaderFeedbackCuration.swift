@@ -326,14 +326,14 @@ extension ReaderFeedbackCurationClient: DependencyKey {
   }
 
   private static func jsonSlice(_ text: String) -> String? {
-    var lines = text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: .newlines)
-    if lines.first?.trimmingCharacters(in: .whitespaces).hasPrefix("```") == true {
-      lines.removeFirst()
-      if lines.last?.trimmingCharacters(in: .whitespaces).hasPrefix("```") == true {
-        lines.removeLast()
+    var json = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if json.hasPrefix("```"), let firstBreak = json.firstIndex(of: "\n") {
+      json = String(json[json.index(after: firstBreak)...])
+      if let fence = json.range(of: "\n```", options: .backwards) {
+        json = String(json[..<fence.lowerBound])
       }
     }
-    let json = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    json = json.trimmingCharacters(in: .whitespacesAndNewlines)
     return json.isEmpty ? nil : json
   }
 

@@ -7,12 +7,22 @@ enum ReaderFeedbackLineParser {
   private static let numbers = #"(?i)^\s*(?:\\?\[\s*)?([0-9]+(?:\s*(?:,|\band\b)\s*[0-9]+)*)(?:\s*\\?\])?\.?[ \t]*$"#
 
   static func hasTipLabel(in text: String) -> Bool {
-    tipStarts(in: text as NSString).isEmpty == false
+    let source = text as NSString
+    return matches(labels, in: source).contains { token in
+      source.substring(with: token.range(at: 1)).lowercased() == "tip"
+        && linePrefix(in: source, at: token.range.location).range(of: decoration, options: .regularExpression) != nil
+    }
   }
 
   private static func matches(_ pattern: String, in text: NSString) -> [NSTextCheckingResult] {
     guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
     return regex.matches(in: text as String, range: NSRange(location: 0, length: text.length))
+  }
+
+  private static func linePrefix(in text: NSString, at location: Int) -> String {
+    let before = text.substring(to: location) as NSString
+    let newline = before.rangeOfCharacter(from: .newlines, options: .backwards).location
+    return before.substring(from: newline == NSNotFound ? 0 : newline + 1)
   }
 
   private static func tipStarts(in text: NSString) -> [NSRange] {
@@ -25,19 +35,23 @@ enum ReaderFeedbackLineParser {
         lastComment = token.range
         continue
       }
-      let before = text.substring(to: token.range.location) as NSString
-      let lineStart = before.range(of: "\n", options: .backwards).location
-      let start = lineStart == NSNotFound ? 0 : lineStart + 1
-      let prefix = before.substring(from: start)
+      let prefix = linePrefix(in: text, at: token.range.location)
       let lineLabel = prefix.range(of: decoration, options: .regularExpression) != nil
       var followsComments = false
+      var location = token.range.location
       if let comment = lastComment, comment.location >= (starts.last?.location ?? 0) {
         let end = NSMaxRange(comment)
         let between = text.substring(with: NSRange(location: end, length: token.range.location - end))
-        followsComments = !matches(numbers, in: between as NSString).isEmpty
+        let list = between.replacingOccurrences(
+          of: #"[ \t]+(?:[-*•]|[0-9]+\.)[ \t]*$"#, with: "", options: .regularExpression
+        )
+        followsComments = !matches(numbers, in: list as NSString).isEmpty
+        if followsComments, list != between {
+          location -= (between as NSString).length - (list as NSString).length
+        }
       }
       if lineLabel || followsComments {
-        let location = lineLabel ? start : token.range.location
+        if lineLabel { location = token.range.location - (prefix as NSString).length }
         starts.append(NSRange(location: location, length: NSMaxRange(token.range) - location))
         lastComment = nil
       }
@@ -83,12 +97,25 @@ enum ReaderFeedbackLineParser {
     for (index, start) in starts.enumerated() {
       let end = index + 1 < starts.count ? starts[index + 1].location : source.length
       let body = source.substring(with: NSRange(location: NSMaxRange(start), length: end - NSMaxRange(start))) as NSString
-      let comment = matches(labels, in: body).first {
+      let candidates = matches(labels, in: body).filter {
         body.substring(with: $0.range(at: 1)).lowercased() != "tip"
       }
+      let comment = candidates.first { candidate in
+        let tail = body.substring(from: NSMaxRange(candidate.range))
+        let firstLine = tail.components(separatedBy: .newlines).first ?? ""
+        return !matches(numbers, in: firstLine as NSString).isEmpty
+      } ?? candidates.last
       if let comment {
-        let tip = body.substring(to: comment.range.location)
-          .replacingOccurrences(of: #"(?m)^[ \t]*(?:[-*•]|[0-9]+\.)[ \t]*$"#, with: "", options: .regularExpression)
+        var before = body.substring(to: comment.range.location)
+        let prefix = linePrefix(in: body, at: comment.range.location)
+        if prefix.range(of: decoration, options: .regularExpression) != nil {
+          before = String(before.dropLast(prefix.count))
+        } else {
+          before = before.replacingOccurrences(
+            of: #"[ \t]+(?:[-*•]|[0-9]+\.)[ \t]*\z"#, with: "", options: .regularExpression
+          )
+        }
+        let tip = before
         let list = body.substring(from: NSMaxRange(comment.range))
         let lines = list.components(separatedBy: .newlines)
         let firstLine = lines.first ?? ""
@@ -103,7 +130,12 @@ enum ReaderFeedbackLineParser {
         }
       } else {
         let lines = (body as String).components(separatedBy: .newlines)
-        addTip(lines.first ?? "", numbers: [])
+        let first = lines.first ?? ""
+        if first.trimmingCharacters(in: .whitespaces).isEmpty {
+          remainder.append("Tip:")
+        } else {
+          addTip(first, numbers: [])
+        }
         appendRemainder(lines.dropFirst().joined(separator: "\n"))
       }
     }

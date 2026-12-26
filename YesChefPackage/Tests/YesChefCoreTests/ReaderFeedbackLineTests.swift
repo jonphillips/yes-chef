@@ -19,10 +19,12 @@ struct ReaderFeedbackLineTests {
     let escaped = oneLine.replacingOccurrences(of: "2, 30", with: #"\[2, 30\]"#)
     let bold = labeled.replacingOccurrences(of: "Tip:", with: "- **Tip:**")
       .replacingOccurrences(of: "Comments:", with: "1. **Comments:**")
+    let decoratedJoined = bold.components(separatedBy: .newlines).joined(separator: " ")
+    let headers = "YC-HANDOFF: 5D7A4A74-D38B-4CFB-94DE-8E97763E8B49 YC-CONTRACT: v3 "
     let expected = AIHandoffReturn.readerFeedbackReturn(from: labeled, comments: comments)
     #expect(expected.tips.map { $0.backingComments.map(\.commentNumber) } == [[2, 30], [5, 7], [5]])
     #expect(expected.tips.map(\.provenanceKind) == [.consensusDistilled, .consensusDistilled, .singularPreserved])
-    for variant in [oneLine, escaped, bold] {
+    for variant in [oneLine, escaped, bold, headers + oneLine, headers + decoratedJoined] {
       let result = AIHandoffReturn.readerFeedbackReturn(from: variant, comments: comments)
       #expect(result.tips == expected.tips)
       #expect(result.unparsedLines.isEmpty)
@@ -46,6 +48,24 @@ struct ReaderFeedbackLineTests {
     #expect(result.tips.map(\.text) == ["Cook until “jammy”. Pro tip: use a lid to retain moisture.", "Rest before serving."])
     #expect(result.tips.first?.supportCount == 2)
     #expect(result.unparsedLines.joined(separator: " ").contains("Comments: 4-8"))
+  }
+
+  @Test
+  func preservesProseAndWrappedNumbersAndCarriageReturns() {
+    let result = AIHandoffReturn.readerFeedbackReturn(
+      from: "Tip: Don’t trust the comments: use a lid.\rComments: 1\r\rTip: Add salt in Step\r1.\rComments: 1"
+    )
+    #expect(result.tips.map(\.text) == ["Don’t trust the comments: use a lid.", "Add salt in Step 1."])
+    #expect(result.unparsedLines.isEmpty)
+    let empty = AIHandoffReturn.readerFeedbackReturn(from: "Tip:\nTip: Use a lid.")
+    #expect(empty.unparsedLines == ["Tip:"])
+  }
+
+  @Test
+  func jsonDoesNotRouteOnLabelsInsideStringsOrRewriteUnicode() throws {
+    let text = "[{\"text\":\"Comments: 1 Tip: Rest\u{2028}before slicing.\"}]"
+    let result = AIHandoffReturn.readerFeedbackReturn(from: text)
+    #expect(result.tips.first?.text == "Comments: 1 Tip: Rest\u{2028}before slicing.")
   }
 
   @Test

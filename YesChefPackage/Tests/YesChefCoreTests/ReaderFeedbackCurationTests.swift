@@ -4,7 +4,7 @@ import Foundation
 import LLMClientKit
 import Synchronization
 import Testing
-@testable import YesChefCore
+import YesChefCore
 
 extension RecipeCoreTests {
   @Suite
@@ -161,7 +161,6 @@ extension RecipeCoreTests {
       #expect(prompt.contains("No tips"))
       #expect(!prompt.contains("JSON"))
       #expect(!prompt.contains("commentNumbers"))
-      #expect(ReaderFeedbackCurationClient.jsonInstructions.contains("Return ONLY strict JSON"))
     }
 
     @Test
@@ -253,6 +252,7 @@ extension RecipeCoreTests {
       #expect(request.messages.first?.text.contains("helpful count: 9") == true)
       #expect(request.messages.first?.text.contains("99") == false)
       #expect(request.system?.contains("Synthesize within one point") == true)
+      #expect(request.system?.contains("Return ONLY strict JSON") == true)
       let recordedCalls = await callRecords.records()
       expectNoDifference(recordedCalls.first?.tierResolution, .configuredPreferences)
       expectNoDifference(
