@@ -29,4 +29,8 @@ discoverable"):
 | --- | --- | --- |
 | [tip-lines-return.md](tip-lines-return.md) | ADR-0025 Amendment 2 | S1 complete, S2 Blocked |
 | [current-claude-model.md](current-claude-model.md) | jon-platform ADR-0004 Amendment 1 | Ready, after tip-lines-return S1 |
+| [two-devices-one-row.md](two-devices-one-row.md) | 2026-12-24 bug hunt | Ready |
+| [recipe-editor-saves-what-changed.md](recipe-editor-saves-what-changed.md) | 2026-12-24 bug hunt | Ready, after two-devices-one-row |
+| [new-device-keeps-your-settings.md](new-device-keeps-your-settings.md) | 2026-12-24 bug hunt | Ready, after current-claude-model S2 |
+| [captured-pages-read-right.md](captured-pages-read-right.md) | 2026-12-24 bug hunt | Ready |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
