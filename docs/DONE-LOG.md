@@ -9,6 +9,14 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-26 — Claude moves to Opus 5.6, and Settings shows when a model is out of date (`effort/current-claude-model-s1`)
+
+- **Result:** AI Settings loads provider catalogs and shows newer and retiring models. Reader feedback curation requests a native JSON schema and records its outcome. The package half, S1, is jon-platform #406 (`effort/current-claude-model-s1`).
+- **Verification:** Ran against 4e65c87 (pushed to origin/effort/current-claude-model-s1). Passed: scripts/app-tests; xcodebuild test -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -only-testing:YesChefTests -skipMacroValidation; scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. 992 Core, 23 MCP and 222 app tests passed. Lint, drift checks and the generic iOS build passed.
+- **Waits:** 18 polls (0 short), 1.7M of 12.6M input
+- **Owed:** current-claude-model S1's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-25 — Pasted reader tips survive ChatGPT's copy (`effort/tip-lines-return-s1`)
 
 - **Result:** Copied curation now returns labeled tips with comment provenance. Both curation routes surface unreadable replies, and joined headers route correctly.

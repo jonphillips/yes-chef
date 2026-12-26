@@ -5,9 +5,9 @@ Summary: Copy Prompt for NYT comments asks ChatGPT for plain `Tip:` and `Comment
 reads them by label, so quotes, brackets and line breaks lost in copying do no harm. Curate in Yes Chef reports an
 unreadable reply instead of showing nothing. No schema change.
 
-Implements: [ADR-0025 Amendment 2](../decisions/ADR-0025-reader-comment-ingestion.md#amendment-2--a-copied-prompt-returns-labeled-lines-not-json-2026-12-25).
+Implements: [ADR-0025 Amendment 2](../../decisions/ADR-0025-reader-comment-ingestion.md#amendment-2--a-copied-prompt-returns-labeled-lines-not-json-2026-12-25).
 Read it first. Origin: Jon, 2026-12-25, on the iPad: a pasted curation failed with "Each tip must begin with `Tip:`"
-followed by JSON. Follows [handoff-paste-errors](archive/handoff-paste-errors.md) (2026-12-17), whose "no bracket
+followed by JSON. Follows [handoff-paste-errors](handoff-paste-errors.md) (2026-12-17), whose "no bracket
 repair" rule stands. **No persistent model change.** S1 is one PR.
 
 ## What's wrong (architect's read, `main` c0eeffa)
@@ -158,7 +158,7 @@ architect writes S2's steps when that's fixed.
 
 ## Verify
 
-`scripts/verify` ([verification.md](../verification.md)).
+`scripts/verify` ([verification.md](../../verification.md)).
 
 ## Done when
 

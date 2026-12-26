@@ -1,6 +1,6 @@
-# Next Up — Claude moves to Opus 5.6, and Settings shows when a model is out of date
+# Next Up — Two devices adding the same thing don't crash or drop it
 
-**Slices:** effort `current-claude-model` · S1
-**Briefs:** [docs/efforts/current-claude-model.md](efforts/current-claude-model.md)
-**Done when:** per the brief's S1, the jon-platform package PR passes its tests.
+**Slices:** effort `two-devices-one-row`
+**Briefs:** [docs/efforts/two-devices-one-row.md](efforts/two-devices-one-row.md)
+**Done when:** per the brief
 **Owed:** see [device-passes.md](device-passes.md)
