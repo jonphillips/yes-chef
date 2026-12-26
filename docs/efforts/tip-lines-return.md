@@ -1,6 +1,6 @@
 # Effort — Pasted reader tips survive ChatGPT's copy
 
-Status: Ready (S1); S2 Blocked on jon-platform
+Status: Blocked on jon-platform (S1 complete; S2 blocked)
 Summary: Copy Prompt for NYT comments asks ChatGPT for plain `Tip:` and `Comments:` lines instead of JSON, and Yes Chef
 reads them by label, so quotes, brackets and line breaks lost in copying do no harm. Curate in Yes Chef reports an
 unreadable reply instead of showing nothing. No schema change.

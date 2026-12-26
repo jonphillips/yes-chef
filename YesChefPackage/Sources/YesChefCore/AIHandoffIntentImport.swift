@@ -23,20 +23,6 @@ public extension AIHandoffIntentImport {
       }
       payload = routedText.payload
     } else {
-      // Reader-feedback curation is the one copied prompt whose deliverable is strict JSON.
-      // Its capture-local transport can therefore accept the JSON directly after it has selected
-      // this durable handoff by the prompt it just copied. Keep ordinary handoff returns on the
-      // contract-marker route, and keep legacy `Tip:` returns there as well.
-      do {
-        _ = try ReaderFeedbackCurationClient.parseJSONReturnReportingErrors(
-          markedResult.text,
-          comments: ReaderFeedbackCurationClient.preparedComments(comments)
-        )
-      } catch {
-        throw AIHandoffIntentImportError.unreadableReaderFeedbackJSON(
-          ReaderFeedbackCurationClient.jsonErrorDescription(error)
-        )
-      }
       payload = markedResult.text
     }
     guard
@@ -52,6 +38,7 @@ public extension AIHandoffIntentImport {
     if let detail = returned.jsonError {
       throw AIHandoffIntentImportError.unreadableReaderFeedbackJSON(detail)
     }
+    if returned.isEmptyResponse { throw AIHandoffIntentImportError.noReaderFeedbackTips }
     guard !returned.tips.isEmpty else {
       if !returned.unparsedLines.isEmpty {
         throw AIHandoffIntentImportError.unparsedReaderFeedbackLines(returned.unparsedLines)

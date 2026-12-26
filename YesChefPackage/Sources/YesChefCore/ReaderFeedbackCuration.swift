@@ -47,8 +47,16 @@ public struct ReaderFeedbackBackingComment: Equatable, Sendable, Identifiable {
   }
 }
 
-public enum ReaderFeedbackCurationError: Error, Equatable, Sendable {
+public enum ReaderFeedbackCurationError: LocalizedError, Equatable, Sendable {
+  case responseUnreadable
   case responseTruncated
+
+  public var errorDescription: String? {
+    switch self {
+    case .responseUnreadable: "The curated tips could not be read. Try again."
+    case .responseTruncated: "The curated tips ran out of room before they finished. Try again."
+    }
+  }
 }
 
 public struct ReaderFeedbackCurationClient: Sendable {
@@ -95,7 +103,7 @@ extension ReaderFeedbackCurationClient: DependencyKey {
         omitted: [.tasteProfile]
       ),
       tier: resolvedTier.tier,
-      system: instructions,
+      system: instructions + "\n\n" + jsonInstructions,
       prompt: prompt(comments: comments, sourceURL: sourceURL),
       maxTokens: maxTokens,
       reasoningEffort: .high,
@@ -106,7 +114,11 @@ extension ReaderFeedbackCurationClient: DependencyKey {
     if response.wasTruncated {
       throw ReaderFeedbackCurationError.responseTruncated
     }
-    return parse(response.text, comments: comments)
+    do {
+      return try parseJSONReturnReportingErrors(response.text, comments: comments)
+    } catch {
+      throw ReaderFeedbackCurationError.responseUnreadable
+    }
   }
 
   public static let testValue = ReaderFeedbackCurationClient { _, _ in [] }
@@ -125,18 +137,22 @@ extension ReaderFeedbackCurationClient: DependencyKey {
     Keep only distinct, non-obvious, genuinely useful cooking tips: technique corrections, timing or temperature fixes,
     ratio tweaks, failure warnings, or result-changing improvements the recipe did not already make clear.
 
-    Return a JSON array of atomic recipe-change points. You may synthesize WITHIN one point when several commenters
-    converge on the same change, and you must keep distinct changes as separate entries. Do not blend separate changes
-    into one paragraph.
+    Keep each point atomic. Synthesize within one point when several commenters converge on the same change,
+    and keep distinct changes as separate entries. Do not blend separate changes into one paragraph.
 
+    Bias toward precision over recall. Returning a few strong points is correct. Returning no points is correct
+    when nothing clears the bar.
+
+    Do not include `YC-LEARNINGS:`. This is curated source evidence awaiting the cook's review, not a new finding.
+    """
+
+  static let jsonInstructions = """
     Two provenance kinds are both first-class:
     - consensusDistilled: many comments support the same atomic point. Return one point with a support count.
     - singularPreserved: one rich, specific comment is worth preserving largely intact.
 
-    Bias toward precision over recall. Returning a few strong points is correct. Returning an empty array is correct
-    when nothing clears the bar.
-
-    Do not include `YC-LEARNINGS:`. This is curated source evidence awaiting the cook's review, not a new finding.
+    When several comments say the same useful thing, emit one consensusDistilled point with the backing commentNumbers.
+    When one comment has a useful specific contribution, emit one singularPreserved point.
 
     Return ONLY strict JSON:
     [
@@ -169,14 +185,12 @@ extension ReaderFeedbackCurationClient: DependencyKey {
       \(renderedComments)
 
       Select only comments that carry durable, specific cooking value. Keep redundancy intact as the consensus signal:
-      when several comments say the same useful thing, emit one consensusDistilled point with the backing commentNumbers.
-      When one comment has a useful specific contribution, emit one singularPreserved point. Return JSON only.
+      when several comments say the same useful thing, emit one point with the backing comment numbers.
+      When one comment has a useful specific contribution, emit one point for it.
       """
   }
 
-  /// The outboard hand-off carries the same guardrails and strict JSON return shape as the
-  /// configured-model call. The only extra layer is the cook's saved preference, which the
-  /// configured-model boundary supplies separately through `promptPreferenceKey`.
+  /// The outboard hand-off returns labeled text that survives copying from chat.
   public static func handoffPrompt(
     comments: [RawComment],
     sourceURL: URL?,
@@ -191,8 +205,18 @@ extension ReaderFeedbackCurationClient: DependencyKey {
 
     \(prompt(comments: comments, sourceURL: sourceURL))
 
-    For a Yes Chef handoff return, put the strict JSON deliverable after the required `YC-HANDOFF:`
-    and `YC-CONTRACT:` routing lines. Apart from those transport lines, return only the JSON.
+    Return each point as two labeled lines, with a blank line between points:
+
+    Tip: one atomic reader-feedback point, in plain text
+    Comments: 4, 8, 12
+
+    `Comments:` lists the number of every comment that supports the point. When several comments converge on the same
+    change, write one point and list them all. When one specific comment is worth keeping largely intact, list only
+    its number. Plain text only: no bullets, bold, or code block. If no comment clears the bar, return the single line
+    `No tips`.
+
+    For a Yes Chef handoff return, put the deliverable after the required `YC-HANDOFF:`
+    and `YC-CONTRACT:` routing lines.
     """
   }
 
@@ -211,36 +235,30 @@ extension ReaderFeedbackCurationClient: DependencyKey {
       .map(\.element)
   }
 
-  public static func parse(_ text: String, comments: [RawComment] = []) -> [ReaderFeedbackTip] {
-    parseJSONReturn(text, comments: comments) ?? []
-  }
-
-  /// Parses the strict JSON return shared by configured-model and copied-prompt curation.
-  /// `nil` means the text was not a JSON curation return, letting the hand-off importer retain
-  /// compatibility with its older `Tip:` line contract.
-  public static func parseJSONReturn(_ text: String, comments: [RawComment] = []) -> [ReaderFeedbackTip]? {
-    guard jsonSlice(text) != nil else { return nil }
-    return try? parseJSONReturnReportingErrors(text, comments: comments)
-  }
-
   /// Lossless-or-loud. Validate the returned JSON before reading tips or their comment references.
   public static func parseJSONReturnReportingErrors(
     _ text: String,
     comments: [RawComment] = []
   ) throws -> [ReaderFeedbackTip] {
     let json = jsonSlice(text) ?? text.trimmingCharacters(in: .whitespacesAndNewlines)
-    let data = Data(normalizingTypographicJSONQuotes(in: json).utf8)
-    let raw = try JSONSerialization.jsonObject(with: data)
+    let raw: Any
+    do {
+      raw = try JSONSerialization.jsonObject(with: Data(json.utf8))
+    } catch {
+      raw = try JSONSerialization.jsonObject(with: Data(normalizingTypographicJSONQuotes(in: json).utf8))
+    }
 
     let elements: [[String: Any]]
-    if let object = raw as? [String: Any] {
-      elements = object["tips"] as? [[String: Any]] ?? []
+    if let object = raw as? [String: Any], let tips = object["tips"] as? [[String: Any]] {
+      elements = tips
+    } else if let tips = raw as? [[String: Any]] {
+      elements = tips
     } else {
-      elements = raw as? [[String: Any]] ?? []
+      throw ReaderFeedbackCurationError.responseUnreadable
     }
 
     var seen: Set<String> = []
-    return elements.compactMap { element in
+    let tips = elements.compactMap { element -> ReaderFeedbackTip? in
       guard let text = (element["text"] as? String)?.cleanedReaderFeedbackText else { return nil }
       let key = text.lowercased()
       guard seen.insert(key).inserted else { return nil }
@@ -253,10 +271,13 @@ extension ReaderFeedbackCurationClient: DependencyKey {
         backingComments: backingComments
       )
     }
+    guard elements.isEmpty || !tips.isEmpty else { throw ReaderFeedbackCurationError.responseUnreadable }
+    return tips
   }
 
   static func jsonErrorDescription(_ error: any Error) -> String {
-    (error as NSError).userInfo[NSDebugDescriptionErrorKey] as? String ?? error.localizedDescription
+    if error is ReaderFeedbackCurationError { return "expected a list of tips" }
+    return (error as NSError).userInfo[NSDebugDescriptionErrorKey] as? String ?? error.localizedDescription
   }
 
   private static func backingComments(
@@ -308,26 +329,12 @@ extension ReaderFeedbackCurationClient: DependencyKey {
     }
   }
 
-  private static func jsonObjectSlice(_ text: String) -> String? {
-    guard let open = text.firstIndex(of: "{"), let close = text.lastIndex(of: "}"), open < close
-    else { return nil }
-    return String(text[open...close])
-  }
-
-  private static func jsonArraySlice(_ text: String) -> String? {
-    guard let open = text.firstIndex(of: "["), let close = text.lastIndex(of: "]"), open < close
-    else { return nil }
-    return String(text[open...close])
-  }
-
+  /// The outermost JSON value, so a code fence or a sentence around it doesn't cost the reply.
   private static func jsonSlice(_ text: String) -> String? {
-    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    let objectOpen = trimmed.firstIndex(of: "{")
-    let arrayOpen = trimmed.firstIndex(of: "[")
-    if let arrayOpen, objectOpen.map({ arrayOpen < $0 }) ?? true {
-      return jsonArraySlice(trimmed)
-    }
-    return jsonObjectSlice(trimmed) ?? jsonArraySlice(trimmed)
+    guard let open = text.firstIndex(where: { $0 == "[" || $0 == "{" }),
+      let close = text.lastIndex(of: text[open] == "[" ? "]" : "}"), open < close
+    else { return nil }
+    return String(text[open...close])
   }
 
   /// Chat clients can turn JSON's ASCII delimiters into typographic quotes while copying.
@@ -365,6 +372,7 @@ extension AIHandoffReturn {
     public var tips: [ReaderFeedbackTip]
     public var unparsedLines: [String]
     public var jsonError: String? = nil
+    public var isEmptyResponse = false
   }
 
   public static func readerFeedback(from text: String, comments: [RawComment] = []) -> [ReaderFeedbackTip] {
@@ -375,49 +383,41 @@ extension AIHandoffReturn {
     from text: String,
     comments: [RawComment] = []
   ) -> ReaderFeedbackReturn {
-    let deliverable = splitting(text).deliverable
-    if let tips = ReaderFeedbackCurationClient.parseJSONReturn(
-      deliverable,
-      comments: ReaderFeedbackCurationClient.preparedComments(comments)
-    ) {
-      return ReaderFeedbackReturn(tips: tips, unparsedLines: [])
+    let normalized: String
+    if text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("YC-HANDOFF:"),
+      let contract = try? AIHandoffReturnContract.strippingMarker(from: text),
+      let routed = AIHandoffToken.stripping(from: contract.text)
+    {
+      normalized = routed.payload
+    } else {
+      normalized = text
     }
-
+    let deliverable = splitting(normalized).deliverable
     let trimmed = deliverable.trimmingCharacters(in: .whitespacesAndNewlines)
-    if trimmed.first == "[" || trimmed.first == "{" {
+    if ReaderFeedbackLineParser.hasTipLabel(in: trimmed) {
+      let parsed = ReaderFeedbackLineParser.parse(
+        trimmed, comments: ReaderFeedbackCurationClient.preparedComments(comments)
+      )
+      return ReaderFeedbackReturn(tips: parsed.tips, unparsedLines: parsed.unparsedLines)
+    }
+    if trimmed.range(of: #"(?i)^`?no tips\.?`?$"#, options: .regularExpression) != nil {
+      return ReaderFeedbackReturn(tips: [], unparsedLines: [], isEmptyResponse: true)
+    }
+    let jsonStart = trimmed.components(separatedBy: .newlines)
+      .first(where: { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("```") && !$0.trimmingCharacters(in: .whitespaces).isEmpty })?
+      .trimmingCharacters(in: .whitespaces) ?? ""
+    if jsonStart.hasPrefix("[") || jsonStart.hasPrefix("{") || jsonStart.hasPrefix(#"\["#) || jsonStart.hasPrefix(#"\{"#) {
       do {
         let tips = try ReaderFeedbackCurationClient.parseJSONReturnReportingErrors(
-          trimmed,
-          comments: ReaderFeedbackCurationClient.preparedComments(comments)
+          trimmed, comments: ReaderFeedbackCurationClient.preparedComments(comments)
         )
-        return ReaderFeedbackReturn(tips: tips, unparsedLines: [])
+        return ReaderFeedbackReturn(tips: tips, unparsedLines: [], isEmptyResponse: tips.isEmpty)
       } catch {
         return ReaderFeedbackReturn(
           tips: [], unparsedLines: [], jsonError: ReaderFeedbackCurationClient.jsonErrorDescription(error)
         )
       }
     }
-
-    var seen = Set<String>()
-    var tips: [ReaderFeedbackTip] = []
-    var unparsedLines: [String] = []
-
-    for rawLine in deliverable.components(separatedBy: .newlines) {
-      let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !line.isEmpty else { continue }
-      guard line.lowercased().hasPrefix("tip:") else {
-        unparsedLines.append(line)
-        continue
-      }
-      let tipText = String(line.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !tipText.isEmpty else {
-        unparsedLines.append(line)
-        continue
-      }
-      guard seen.insert(tipText.lowercased()).inserted else { continue }
-      tips.append(ReaderFeedbackTip(text: tipText))
-    }
-
-    return ReaderFeedbackReturn(tips: tips, unparsedLines: unparsedLines)
+    return ReaderFeedbackReturn(tips: [], unparsedLines: trimmed.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty })
   }
 }

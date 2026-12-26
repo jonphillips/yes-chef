@@ -70,6 +70,8 @@ let package = Package(
         .copy("Fixtures/find-verdict-v1.json"),
         .copy("Fixtures/ingredient-parser-misses.tsv"),
         .copy("Fixtures/reader-feedback-pasted-return.txt"),
+        .copy("Fixtures/reader-feedback-escaped-return.txt"),
+        .copy("Fixtures/reader-feedback-labeled-return.txt"),
       ]
     ),
   ]

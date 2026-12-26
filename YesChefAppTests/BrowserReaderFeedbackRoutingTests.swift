@@ -56,6 +56,25 @@ struct BrowserReaderFeedbackRoutingTests {
   }
 
   @Test
+  func unreadableCurationShowsAnErrorAndKeepsComments() async {
+    let comments = [RawComment(text: "Use a wide skillet.", helpfulCount: 8)]
+    await withDependencies {
+      $0.readerFeedbackCurationClient = ReaderFeedbackCurationClient { _, _ in
+        throw ReaderFeedbackCurationError.responseUnreadable
+      }
+      $0.uuid = .incrementing
+    } operation: {
+      let capture = RecipeCaptureModel()
+      capture.draft = WebRecipeCaptureDraft(page: ParsedRecipePage(title: "Tomato Pasta"))
+      capture.stageReaderFeedback(tips: [], comments: comments)
+      let curated = await capture.curateReaderFeedbackButtonTapped(sourceURL: nil)
+      #expect(!curated)
+      #expect(capture.isShowingError)
+      expectNoDifference(capture.readerFeedbackComments, comments)
+    }
+  }
+
+  @Test
   func tokenlessJSONRequiresConfirmationBeforeItStagesIntoTheCurrentCapture() async throws {
     let now = Date(timeIntervalSinceReferenceDate: 840_200_000)
     let comments = [
@@ -201,6 +220,58 @@ struct BrowserReaderFeedbackRoutingTests {
         YC-HANDOFF: \(handoffID.uuidString)
         \(AIHandoffReturnContract.marker)
         \(readerFeedbackJSON)
+        """],
+        source: source,
+        receive: { reviews.append($0) }
+      )
+
+      #expect(!transport.isShowingUnmatchedConfirmation)
+      expectNoDifference(reviews.map(\.review.tips), [expectedTips(for: comments)])
+      #expect(reviews.first?.warning == nil)
+      #expect(try await database.read { db in
+        try AIHandoffRepository.handoff(id: handoffID, in: db)?.status == .imported
+      })
+    }
+  }
+
+
+  @Test
+  func joinedLabeledReturnImportsWithoutConfirmation() async throws {
+    let now = Date(timeIntervalSinceReferenceDate: 840_200_000)
+    let handoffID = UUID(uuidString: "00000000-0000-0000-0000-000000004220")!
+    let comments = [
+      RawComment(text: "A lower rack browned the bottom well.", helpfulCount: 9),
+      RawComment(text: "Another vote for the lower rack.", helpfulCount: 4),
+    ]
+
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = now
+      $0.uuid = .incrementing
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      let capture = RecipeCaptureModel()
+      let captureID = capture.readerFeedbackCaptureID
+      let source = readerFeedbackSource(captureID: captureID, comments: comments)
+      try await database.write { db in
+        try AIHandoffRepository.create(
+          AIHandoff(
+            id: handoffID,
+            sourceType: .capture,
+            sourceID: captureID,
+            taskType: .readerFeedbackCuration,
+            createdAt: now,
+            exportedPrompt: ""
+          ),
+          in: db
+        )
+      }
+      let transport = HandoffInAppTransport()
+      var reviews: [AIHandoffReaderFeedbackResult] = []
+
+      await transport.pastedReaderFeedbackResults(
+        ["""
+        YC-HANDOFF: \(handoffID.uuidString) \(AIHandoffReturnContract.marker) Tip: Bake on the lower rack for a well-browned bottom. Comments: 1, 2
         """],
         source: source,
         receive: { reviews.append($0) }

@@ -71,6 +71,50 @@ struct PastedHandoffReturnTests {
     }
   }
 
+  @Test
+  func escapedReaderFeedbackJSONFailsAtTheImportBoundary() throws {
+    @Dependency(\.defaultDatabase) var database
+    let url = try #require(Bundle.module.url(forResource: "reader-feedback-escaped-return", withExtension: "txt"))
+    let payload = try String(contentsOf: url, encoding: .utf8)
+    try database.write { db in
+      try createCaptureHandoff(in: db)
+      do {
+        _ = try AIHandoffIntentImport.stageReaderFeedbackReview(
+          handoffID: handoffID,
+          result: "YC-HANDOFF: \(handoffID.uuidString)\n\(AIHandoffReturnContract.marker)\n\(payload)",
+          captureID: captureID, in: db, now: now
+        )
+        Issue.record("Escaped JSON should fail.")
+      } catch let error as AIHandoffIntentImportError {
+        guard case .unreadableReaderFeedbackJSON = error else {
+          Issue.record("Expected unreadable JSON, got \(error).")
+          return
+        }
+      }
+      #expect(try AIHandoffRepository.handoff(id: handoffID, in: db)?.status == .awaitingReturn)
+    }
+  }
+
+  @Test(arguments: ["No tips", "NO TIPS.", "[]"])
+  func emptyReaderFeedbackLeavesTheHandoffWaiting(deliverable: String) throws {
+    @Dependency(\.defaultDatabase) var database
+    try database.write { db in
+      try createCaptureHandoff(in: db)
+      #expect(throws: AIHandoffIntentImportError.noReaderFeedbackTips) {
+        try AIHandoffIntentImport.stageReaderFeedbackReview(
+          handoffID: handoffID,
+          result: """
+          YC-HANDOFF: \(handoffID.uuidString)
+          \(AIHandoffReturnContract.marker)
+          \(deliverable)
+          """,
+          captureID: captureID, in: db, now: now
+        )
+      }
+      #expect(try AIHandoffRepository.handoff(id: handoffID, in: db)?.status == .awaitingReturn)
+    }
+  }
+
   @Test(arguments: [false, true])
   func correctedPastedJSONKeepsEveryTipAndItsBackingComments(oneLine: Bool) throws {
     @Dependency(\.defaultDatabase) var database

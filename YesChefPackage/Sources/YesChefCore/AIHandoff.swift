@@ -966,6 +966,7 @@ public enum AIHandoffIntentImportError: Error, Equatable, LocalizedError, Custom
   case unparsedPlanText([String])
   case unparsedExperimentBlocks([String])
   case unparsedReaderFeedbackLines([String])
+  case noReaderFeedbackTips
   case unreadableReaderFeedbackJSON(String)
 
   public var errorDescription: String? {
@@ -990,8 +991,10 @@ public enum AIHandoffIntentImportError: Error, Equatable, LocalizedError, Custom
       "Could not import these experiment blocks: \(blocks.joined(separator: " | "))"
     case let .unparsedReaderFeedbackLines(lines):
       "Could not read these reader-feedback lines. Each tip must begin with `Tip:`: \(lines.joined(separator: " | "))"
+    case .noReaderFeedbackTips:
+      "The chat found no comments worth keeping."
     case let .unreadableReaderFeedbackJSON(detail):
-      "The returned tips aren't valid JSON (\(detail)). Ask the chat to send them again as strict JSON, or fix that spot and paste again."
+      "The returned tips aren't valid JSON (\(detail)). Copy the prompt again and paste the new reply, or fix that spot and paste again."
     }
   }
 
