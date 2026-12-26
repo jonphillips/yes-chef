@@ -27,4 +27,8 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
+| [two-devices-one-row.md](two-devices-one-row.md) | 2026-12-24 bug hunt | Ready |
+| [recipe-editor-saves-what-changed.md](recipe-editor-saves-what-changed.md) | 2026-12-24 bug hunt | Ready, after two-devices-one-row |
+| [new-device-keeps-your-settings.md](new-device-keeps-your-settings.md) | 2026-12-24 bug hunt | Ready, after current-claude-model S2 |
+| [captured-pages-read-right.md](captured-pages-read-right.md) | 2026-12-24 bug hunt | Ready |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
