@@ -9,6 +9,14 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-27 — The grocery list is on your phone before you open it (`effort/background-sync-on-push`)
+
+- **Result:** Handle CloudKit pushes during background suspension, skip retired record cleanup during wakes, and show the last background check in Sync settings. Shared engine and wake changes merged in jon-platform #417.
+- **Verification:** Ran against 0d0f981 (pushed to origin/effort/background-sync-on-push). Passed: scripts/app-tests; xcodebuild test -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -only-testing:YesChefTests -skipMacroValidation; scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. 1,051 core tests (3 known issues), 23 MCP tests and 233 app tests passed. Generic iOS build, lint and drift checks passed.
+- **Waits:** 30 polls (0 short), 5.2M of 28.7M input
+- **Owed:** background-sync-on-push's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-27 — Captured pages keep their text and photo (`effort/captured-pages-read-right`)
 
 - **Result:** Decode JSON-LD entities after parsing, preserve lazy image URLs, upgrade HTTP at load boundaries, and interpret Latin-1 as Windows-1252 with fallback.
@@ -28,7 +36,7 @@ Newest first.
 ## 2026-12-27 — Device passes pruned, 22 → 20 (architect)
 
 - **Result:** pruned by jon-platform `agent-collaboration.md` § Device gates, in the plan PR for
-  [background-sync-on-push](efforts/background-sync-on-push.md). No feel line is 21 days old yet, so none lapsed.
+  [background-sync-on-push](efforts/archive/background-sync-on-push.md). No feel line is 21 days old yet, so none lapsed.
 - **Replaced by a later gate:** calendar-reorder-and-range-groceries. calendar-drag-one-list covers the drag, and now
   checks the order on iPhone, so it's a risk line. planning-handoff-and-calendar-prep retired the calendar's Complement
   hand-off and has its own From Chat step. chat-access-export-refresh's 15-minute step, by chat-export-on-change, which

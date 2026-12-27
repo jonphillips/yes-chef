@@ -5,7 +5,7 @@ Summary: A change made on one device downloads to the other while Yes Chef is cl
 
 Asked by Jon, 2026-12-27: a grocery list made on the iPad should be on the phone at the store. Shared code lands in
 jon-platform first, then this repo (jon-platform `docs/agent-collaboration.md` § Dispatches whose code lands in
-jon-platform). Related: [suspend-shared-store](archive/suspend-shared-store.md), galavant
+jon-platform). Related: [suspend-shared-store](suspend-shared-store.md), galavant
 `docs/efforts/archive/launch-lock-suspension.md`.
 
 ## Why
