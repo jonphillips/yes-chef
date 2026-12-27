@@ -35,6 +35,7 @@ Dev, on CloudKit Development.
 - **tip-lines-return S1 (risk):** iPad, Browser, NYT recipe. Load Comments → Capture → Copy Prompt → paste into ChatGPT → copy reply and paste back → tips open for review without a missing-tag prompt and a multi-comment tip shows its comments. ([brief](efforts/archive/tip-lines-return.md))
 - **current-claude-model S1:** (risk) iPad with a Claude key. Open Settings → AI → Frontier models → Default (Claude Opus 5.6) and a list of models appear. In Browser load NYT recipe comments and tap Curate in Yes Chef → tips appear. In Galavant, ask the chat to add a place → it does, and the reply isn't cut off. ([brief](efforts/archive/current-claude-model.md))
 - **two-devices-one-row:** (risk) TestFlight on iPad and iPhone with a shared scratch recipe with no source. Put the iPhone in Airplane mode, add a different source on each device, then reconnect. Within a minute both show the same source. On iPhone open Settings → Chat Access → Refresh and confirm a new Last export time without a crash. ([brief](efforts/archive/two-devices-one-row.md))
+- **recipe-editor-saves-what-changed:** (risk) TestFlight iPad and iPhone: open the recipe editor on iPad, add an ingredient and favorite on iPhone, then change the title and save on iPad → both devices show the title, ingredient and favorite. Power Browser Rating 1 or more → both devices show the same increased count. ([brief](efforts/archive/recipe-editor-saves-what-changed.md))
 
 ## Held
 

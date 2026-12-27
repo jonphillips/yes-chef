@@ -279,6 +279,7 @@ final class RecipeEditorModel {
     defer { isSaving = false }
 
     let draft = draft
+    let opened = recipeID == nil ? nil : baselineDraft
     let saveDate = now
     let makeUUID = uuid
 
@@ -286,6 +287,7 @@ final class RecipeEditorModel {
       _ = try await database.write { db in
         try RecipeRepository.save(
           draft: draft,
+          opened: opened,
           in: db,
           now: saveDate,
           uuid: { makeUUID() }

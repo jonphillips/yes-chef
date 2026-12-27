@@ -260,13 +260,14 @@ extension RecipeCoreTests {
     func perSectionStepRenumberingStaysOrderedAcrossSections() throws {
       let now = Date(timeIntervalSinceReferenceDate: 830_500_000)
       try seedMultiSectionRecipe(now: now)
-      var draft = RecipeEditorDraft(detail: try fetchedDetail())
+      let original = try fetchedDetail()
+      var draft = RecipeEditorDraft(detail: original)
       let makeSauceIndex = try #require(draft.instructionSections.firstIndex { $0.id == Self.makeSauceSectionID })
       draft.instructionSections[makeSauceIndex].text += "\n\nTaste and adjust salt."
 
       let updated = try save(draft, now: now.addingTimeInterval(60), uuidStart: 56_000)
 
-      // Section one renumbers 0…2 on save; section two would collide on a flat sort, but grouping by
+      // Section one renumbers 0…2 on save; section two can collide on a flat sort, but grouping by
       // (section.sortOrder, step.sortOrder) keeps sauce before cook regardless (S1 made this safe).
       expectNoDifference(
         instructionShape(updated).map { [$0.name ?? ""] + $0.steps },
@@ -275,17 +276,16 @@ extension RecipeCoreTests {
           ["Cook", "Shape the meatballs.", "Sear until browned."],
         ]
       )
-      let cookSortOrders = updated.instructionSteps
-        .filter { $0.sectionID == Self.cookSectionID }
-        .map(\.sortOrder)
-        .sorted()
       let sauceSortOrders = updated.instructionSteps
         .filter { $0.sectionID == Self.makeSauceSectionID }
         .map(\.sortOrder)
         .sorted()
-      // Both sections now start at 0 — global step-order uniqueness is no longer load-bearing.
       expectNoDifference(sauceSortOrders, [0, 1, 2])
-      expectNoDifference(cookSortOrders, [0, 1])
+      // The section you didn't touch keeps its rows exactly, so the save doesn't send them again.
+      expectNoDifference(
+        updated.instructionSteps.filter { $0.sectionID == Self.cookSectionID },
+        original.instructionSteps.filter { $0.sectionID == Self.cookSectionID }
+      )
     }
   }
 }

@@ -327,6 +327,7 @@ extension RecipeRepository {
   @discardableResult
   public static func save(
     draft: RecipeEditorDraft,
+    opened: RecipeEditorDraft? = nil,
     in db: Database,
     now: Date,
     uuid: () -> UUID
@@ -341,11 +342,14 @@ extension RecipeRepository {
       _ = draft.ingredientTextChanged(sectionID: sectionID, uuid: uuid)
     }
     let recipeID = draft.id ?? uuid()
-    let dateCreated = draft.dateCreated ?? now
     // Archived rows too: a missing detail here would write every carried-over column as its default.
     let existingDetail = try draft.id.flatMap {
       try fetchDetail(recipeID: $0, includingArchivedRecipe: true, in: db)
     }
+    if let opened, let existingDetail {
+      draft = .merging(draft, opened: opened, current: RecipeEditorDraft(detail: existingDetail))
+    }
+    let dateCreated = draft.dateCreated ?? now
     // `existingDetail.photos` is now a slim projection with no `displayData` bytes
     // (ADR-0029 Amd2 S5b). The photo reconcile below must merge and re-write full
     // rows, so fetch the writable `RecipePhoto`s directly rather than reusing the
@@ -631,9 +635,11 @@ extension RecipeRepository {
     in db: Database
   ) throws {
     for section in ingredientPlan.sections {
-      try IngredientSection.upsert { section }.execute(db)
+      if try IngredientSection.find(section.id).fetchOne(db) != section {
+        try IngredientSection.upsert { section }.execute(db)
+      }
       let lines = ingredientPlan.linesBySectionID[section.id] ?? []
-      for line in lines {
+      for line in lines where !existingIngredientLines.contains(line) {
         try IngredientLine.upsert { line }.execute(db)
       }
     }
@@ -650,9 +656,11 @@ extension RecipeRepository {
 
     let existingInstructionStepsBySection = Dictionary(grouping: existingInstructionSteps, by: \.sectionID)
     for section in instructionPlan.sections {
-      try InstructionSection.upsert { section }.execute(db)
+      if try InstructionSection.find(section.id).fetchOne(db) != section {
+        try InstructionSection.upsert { section }.execute(db)
+      }
       let steps = instructionPlan.stepsBySectionID[section.id] ?? []
-      for step in steps {
+      for step in steps where !existingInstructionSteps.contains(step) {
         try InstructionStep.upsert { step }.execute(db)
       }
       try deleteMissingRows(
@@ -666,7 +674,7 @@ extension RecipeRepository {
       try #sql("DELETE FROM \"instructionSections\" WHERE \"id\" = \(bind: sectionID)").execute(db)
     }
 
-    for note in generalNotes {
+    for note in generalNotes where !existingGeneralNotes.contains(note) {
       try insert(note, in: db)
     }
     try deleteMissingRows(existingGeneralNotes, keeping: Set(generalNotes.map(\.id)), in: db)
@@ -695,36 +703,6 @@ extension RecipeRepository {
         text: parsedStep.text,
         sortOrder: parsedStep.sortOrder,
         isOptional: existingStep.isOptional
-      )
-    }
-  }
-
-  private static func reconcileGeneralNotes(
-    _ text: String,
-    recipeID: Recipe.ID,
-    existing existingNotes: [RecipeNote],
-    now: Date,
-    uuid: () -> UUID
-  ) -> [RecipeNote] {
-    var unmatchedExistingNotes = existingNotes.sorted { $0.dateCreated < $1.dateCreated }
-    return text.noteParagraphs.map { paragraph in
-      let noteID: RecipeNote.ID
-      let dateCreated: Date
-      if let matchIndex = unmatchedExistingNotes.firstIndex(where: { $0.text == paragraph }) {
-        let existingNote = unmatchedExistingNotes.remove(at: matchIndex)
-        noteID = existingNote.id
-        dateCreated = existingNote.dateCreated
-      } else {
-        noteID = uuid()
-        dateCreated = now
-      }
-      return RecipeNote(
-        id: noteID,
-        recipeID: recipeID,
-        text: paragraph,
-        noteType: .general,
-        dateCreated: dateCreated,
-        dateModified: now
       )
     }
   }
@@ -1002,12 +980,6 @@ private extension String {
   var listNames: [String] {
     split(separator: ",")
       .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
-      .filter { !$0.isEmpty }
-  }
-
-  var noteParagraphs: [String] {
-    components(separatedBy: "\n\n")
-      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
       .filter { !$0.isEmpty }
   }
 }

@@ -9,6 +9,14 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-27 — The recipe editor saves only what you changed (`effort/recipe-editor-saves-what-changed`)
+
+- **Result:** Recipe saves merge edits with the current library and preserve unchanged child rows. A data pass restores lost ratings and total times from matching snapshots.
+- **Verification:** Ran against bc50f24 (pushed to origin/effort/recipe-editor-saves-what-changed). Passed: scripts/app-tests; xcodebuild test -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -only-testing:YesChefTests -skipMacroValidation; scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. 1,024 package tests (3 known issues), 23 MCP tests, iOS build and 228 app tests passed.
+- **Waits:** 14 polls (0 short), 1.2M of 7.7M input
+- **Owed:** recipe-editor-saves-what-changed's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-27 — Two devices adding the same thing don’t crash or drop it (`effort/two-devices-one-row`)
 
 - **Result:** Recipe sources now converge on a consistent displayed row, guest edits preserve concurrent attendance and merged notes, and grocery lists use deterministic ordering. Added regression tests for duplicate facets, labels and the synced move fixes.
