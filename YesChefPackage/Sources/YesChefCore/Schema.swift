@@ -1607,7 +1607,7 @@ private func recipeSyncMetadataStates(
 public enum YesChefDataPasses {
   // Raise codeVersion when the pass list changes. The file version independently re-runs passes
   // when promoted kitchen knowledge changes.
-  private static let codeVersion = 5
+  private static let codeVersion = 6
   public static var currentVersion: Int { codeVersion + BuiltInKnowledge.current.version }
 
   public static func runIfNeeded(in database: any DatabaseWriter) async {
@@ -1646,7 +1646,22 @@ public enum YesChefDataPasses {
     let passes: [(String, @Sendable (Database) throws -> Void)] = [
       ("starter facets", { db in
         let audit = try CategoryRepository.seedStarterFacets(in: db)
+        for id in audit.seededFacetIDs {
+          if let row = try Facet.find(id).fetchOne(db) { try SeedSyncBaseline.store(row, id: id, in: db) }
+        }
+        for id in audit.seededCategoryIDs {
+          if let row = try Category.find(id).fetchOne(db) { try SeedSyncBaseline.store(row, id: id, in: db) }
+        }
         if audit.requiresReview { AppLog.dataIntegrity.warning("\(audit.logSummary, privacy: .public)") }
+      }),
+      ("AI settings default", { db in
+        if try AISettingsRecord.fetchAll(db).isEmpty {
+          let settings = AISettingsRepository.defaultSettings(now: Date())
+          try AISettingsRepository.save(settings, in: db)
+          if let row = try AISettingsRecord.find(settings.id).fetchOne(db) {
+            try SeedSyncBaseline.store(row, id: row.id, in: db)
+          }
+        }
       }),
       ("variation anchors", { db in
         let audit = try RecipeRepository.backfillVariationAnchors(in: db)
@@ -1680,6 +1695,11 @@ public enum YesChefDataPasses {
         AppLog.dataIntegrity.notice("editing-value-repair ratings=\(audit.ratings, privacy: .public) totals=\(audit.totals, privacy: .public)")
       }),
       ("sync repair", { db in
+        // A store without a sync engine has no CloudKit metadata to repair.
+        guard try Int.fetchOne(db, sql: """
+          SELECT count(*) FROM pragma_table_list
+          WHERE type = 'table' AND name = 'sqlitedata_icloud_metadata'
+          """) == 1 else { return }
         try db.inSavepoint {
           let states = try recipeSyncMetadataStates(for: Recipe.tableName, in: db)
           let tables = Set(try String.fetchAll(db, sql: #"SELECT "tableName" FROM "sqlitedata_icloud_recordTypes""#))

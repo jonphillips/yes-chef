@@ -55,7 +55,7 @@ private struct SyncStatusDot: View {
     case .localOnly: .orange
     case .syncing, .downloading: .blue
     case .needsAttention: .orange
-    case .checkFailed: .red
+    case .checkFailed: .orange
     case .upToDate: .green
     case .error: .red
     }

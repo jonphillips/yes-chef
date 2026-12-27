@@ -1,4 +1,5 @@
 import Dependencies
+import SQLiteData
 import Foundation
 import LLMClientKit
 import Testing
@@ -15,6 +16,55 @@ struct AISettingsModelTests {
   private let newer = ProviderModel(
     id: "newer", displayName: "Newer", createdAt: Date(timeIntervalSince1970: 2), line: "opus"
   )
+
+  @Test func savingOnlyAModelLeavesTheSettingsRowUntouched() throws {
+    try withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = Date(timeIntervalSince1970: 1000)
+      $0.frontierModelPreference = FrontierModelPreference(current: { _ in nil }, set: { _, _ in })
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      let model = AISettingsModel()
+      model.onAppear()
+      try database.write { db in
+        try db.execute(sql: "CREATE TABLE settingsWrites (count INTEGER)")
+        try db.execute(sql: """
+          CREATE TRIGGER trackSettings AFTER INSERT ON aiSettings
+          BEGIN INSERT INTO settingsWrites VALUES (1); END
+          """)
+        try db.execute(sql: """
+          CREATE TRIGGER trackSettingsUpdate AFTER UPDATE ON aiSettings
+          BEGIN INSERT INTO settingsWrites VALUES (1); END
+          """)
+      }
+      model.select(.listed("another"), for: .anthropic)
+      model.savePreferencesButtonTapped()
+      #expect(try database.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM settingsWrites") } == 0)
+    }
+  }
+
+  @Test func savingAnOpenScreenPreservesOtherPreferences() throws {
+    try withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = Date(timeIntervalSince1970: 1000)
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      let model = AISettingsModel()
+      model.onAppear()
+      try database.write { db in
+        var settings = try AISettingsRepository.currentSettings(in: db)
+        settings.tasteProfile = "Smoky"
+        try AISettingsRepository.save(settings, in: db)
+      }
+      model.serveWithPreference = "Greens"
+      model.savePreferencesButtonTapped()
+      let saved = try database.read { try AISettingsRepository.currentSettings(in: $0) }
+      #expect(saved.tasteProfile == "Smoky")
+      #expect(saved.serveWithPreference == "Greens")
+      #expect(model.tasteProfile == "Smoky")
+      #expect(!model.hasUnsavedPreferenceChanges)
+    }
+  }
 
   @Test func catalogSelectionNoticesAndSave() async throws {
     let models = [newer, older]

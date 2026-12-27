@@ -3,6 +3,7 @@ import CloudSyncKit
 import Dependencies
 import Foundation
 import GRDB
+import IssueReporting
 import Observation
 import SQLiteData
 import UIKit
@@ -51,11 +52,12 @@ final class SyncHealthModel {
   private let untrackedRowsStore: UntrackedICloudRowsStore
   private let missingRowsReuploader: (@MainActor ([CloudSyncMissingRow]) async throws -> Int)?
   private let untrackedRowsReregistrar: (@MainActor ([CloudSyncUntrackedRow]) async throws -> Int)?
+  private let startReader: @MainActor () async -> YesChefCloudSync.StartResult
+  private let syncEnabled: @MainActor () -> Bool
+  private let readEngineSignals: (@MainActor () -> EngineSignals)?
+  private let reportReader: @MainActor (Bool, Bool, Bool, SyncFailureVerdictCache) async throws -> (SyncFailureReport, SyncFailureVerdictCache)
+  private let reportCheckIssue: @MainActor (String) -> Void
   private let accountStatusReader: @Sendable () async throws -> CKAccountStatus
-
-  var leftoverCount: Int { leftoverReport?.leftovers.count ?? 0 }
-  var missingCount: Int { missingRows.count }
-  var untrackedCount: Int { untrackedRows.count }
 
   #if DEBUG
   private(set) var isDiagnosingSyncFailure = false
@@ -76,6 +78,17 @@ final class SyncHealthModel {
     defaults: UserDefaults = .standard,
     missingRowsReuploader: (@MainActor ([CloudSyncMissingRow]) async throws -> Int)? = nil,
     untrackedRowsReregistrar: (@MainActor ([CloudSyncUntrackedRow]) async throws -> Int)? = nil,
+    startReader: @escaping @MainActor () async -> YesChefCloudSync.StartResult = { await YesChefCloudSync.startIfManuallyEnabled() },
+    syncEnabled: @escaping @MainActor () -> Bool = { YesChefCloudSync.isManuallyEnabled() },
+    engineSignals: (@MainActor () -> EngineSignals)? = nil,
+    reportReader: @escaping @MainActor (Bool, Bool, Bool, SyncFailureVerdictCache) async throws -> (SyncFailureReport, SyncFailureVerdictCache) = {
+      running, sending, fetching, cache in
+      @Dependency(\.defaultDatabase) var database
+      let result = try await YesChefCloudSync.syncFailureReport(in: database, isEngineRunning: running,
+        isSendingChanges: sending, isFetchingChanges: fetching, verdictCache: cache)
+      return (result.report, result.verdictCache)
+    },
+    reportCheckIssue: @escaping @MainActor (String) -> Void = { reportIssue($0) },
     accountStatusReader: @escaping @Sendable () async throws -> CKAccountStatus = {
       try await CKContainer(identifier: YesChefCloudSync.containerIdentifier).accountStatus()
     }
@@ -86,11 +99,16 @@ final class SyncHealthModel {
     untrackedRowsStore = untrackedStore
     self.missingRowsReuploader = missingRowsReuploader
     self.untrackedRowsReregistrar = untrackedRowsReregistrar
+    self.startReader = startReader
+    self.syncEnabled = syncEnabled
+    self.readEngineSignals = engineSignals
+    self.reportCheckIssue = reportCheckIssue
+    self.reportReader = reportReader
     self.accountStatusReader = accountStatusReader
     missingRows = store.rows
     untrackedRows = untrackedStore.rows
     health = SyncHealth(
-      isManuallyEnabled: YesChefCloudSync.isManuallyEnabled(),
+      isManuallyEnabled: syncEnabled(),
       account: .couldNotDetermine,
       isEngineRunning: false,
       pendingChangeCount: 0,
@@ -122,7 +140,7 @@ final class SyncHealthModel {
   }
 
   private func refreshOnce() async {
-    let isManuallyEnabled = YesChefCloudSync.isManuallyEnabled()
+    let isManuallyEnabled = syncEnabled()
     if !isManuallyEnabled {
       missingRowsStore.clear()
       missingRows = []
@@ -132,12 +150,13 @@ final class SyncHealthModel {
       missingRows = missingRowsStore.rows
       untrackedRows = untrackedRowsStore.rows
     }
-    let isEngineRunning = syncEngine.isRunning
+    let signals = engineSignals
+    let isEngineRunning = signals.running
     // The download counterpart to the pending (upload) count: true while the engine is
     // pulling changes down. Without it a fresh device pulling a large library reads
     // "Up to date" the instant the first batch lands (ADR-0028). Only meaningful while
     // running.
-    let isFetchingChanges = isEngineRunning && syncEngine.isFetchingChanges
+    let isFetchingChanges = isEngineRunning && signals.fetching
     let account = await currentAccountStatus()
     // The pending-changes table only exists once sync has run; querying it while the
     // gate is off can throw "no such table", so skip it — the status is `.disabled`
@@ -180,11 +199,12 @@ final class SyncHealthModel {
       notUploadedCount: failureReport?.notUploadedCount ?? 0,
       notAppliedCount: failureReport?.notAppliedCount ?? 0,
       missingFromICloudCount: missingRows.count + untrackedRows.count,
-      lastError: lastStartError ?? syncFailureReportError
+      lastError: lastStartError,
+      checkError: syncFailureReportError
     )
   }
 
-  private var syncFailureReportError: String?
+  private(set) var syncFailureReportError: String?
 
   /// Retry only the selected row or group. CloudSyncKit re-queues it through
   /// SQLiteData's metadata triggers; the engine handles the next send normally.
@@ -447,35 +467,21 @@ final class SyncHealthModel {
     await start()
   }
 
-  private func start() async {
-    isStarting = true
-    defer { isStarting = false }
-    switch await YesChefCloudSync.startIfManuallyEnabled() {
-    case let .failed(message):
-      lastStartError = message
-    case .started, .disabled, .unavailable:
-      // A clean start (or a still-unavailable account, which the reducer surfaces as
-      // local-only) clears any stale start error.
-      lastStartError = nil
-    }
-    await refresh()
-  }
-
   private func currentSyncFailureReport(isEngineRunning: Bool) async -> SyncFailureReport? {
     do {
-      let result = try await YesChefCloudSync.syncFailureReport(
-        in: database,
-        isEngineRunning: isEngineRunning,
-        isSendingChanges: isEngineRunning && syncEngine.isSendingChanges,
-        isFetchingChanges: isEngineRunning && syncEngine.isFetchingChanges,
-        verdictCache: syncFailureVerdictCache
+      let signals = engineSignals
+      let result = try await reportReader(
+        isEngineRunning, isEngineRunning && signals.sending,
+        isEngineRunning && signals.fetching, syncFailureVerdictCache
       )
-      syncFailureVerdictCache = result.verdictCache
+      syncFailureVerdictCache = result.1
       syncFailureReportError = nil
-      return result.report
+      return result.0
     } catch {
       // A failed signal read must not make the Settings row claim “Up to date.”
-      syncFailureReportError = "Couldn’t check which records have synced."
+      let message = "Couldn’t check which records have synced: \(String(describing: error))"
+      if syncFailureReportError != message { reportCheckIssue(message) }
+      syncFailureReportError = message
       return nil
     }
   }
@@ -628,6 +634,28 @@ final class SyncHealthModel {
 
   private func currentPendingCount() async -> Int {
     (try? await YesChefCloudSync.pendingRecordZoneChangeCount(in: database)) ?? 0
+  }
+}
+
+extension SyncHealthModel {
+  private func start() async {
+    isStarting = true
+    defer { isStarting = false }
+    switch await startReader() {
+    case let .failed(message):
+      lastStartError = message
+    case .started, .disabled, .unavailable:
+      // A clean start (or a still-unavailable account, which the reducer surfaces as
+      // local-only) clears any stale start error.
+      lastStartError = nil
+    }
+    await refresh()
+  }
+
+  private var engineSignals: EngineSignals {
+    if let readEngineSignals { return readEngineSignals() }
+    return EngineSignals(running: syncEngine.isRunning, sending: syncEngine.isSendingChanges,
+      fetching: syncEngine.isFetchingChanges)
   }
 }
 
