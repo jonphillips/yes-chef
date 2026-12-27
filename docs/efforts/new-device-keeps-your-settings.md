@@ -49,30 +49,33 @@ before the first sync undid a rename.*
    distinct message, as in galavant #286. `.checkFailed` gets the orange dot. The detail screen already shows the
    message.
 
-## What the architect checked (2026-12-26)
+## What the architect checked (2026-12-26 and 2026-12-27)
 
 On a throwaway prototype, against the review's two-device harness:
 
 - 2026-12-27, a prototype of the baseline on #617's head: both devices editing a different preference before their first
   sync, and a label hidden on a new device before its first sync after a rename elsewhere, each send-first and
   fetch-first; an edit after a second start and before the first send; and the first device's defaults arriving whole on an
-  empty one. `YesChefPackage` (1,039 tests) and the vendored SQLiteData (408) pass. Without D2's skip, the early edits are lost.
+  empty one. `YesChefPackage` (1,039 tests) and the vendored SQLiteData (408) pass. Without D2's skip, the early
+  edits are lost.
 - 2026-12-26, with the row marks D1–D5 first had: `freshDevice…` and `savingAIModel…` fail on `main` and pass.
 - Also passing: a label renamed on the new device after its first sync reaches the other; a preference typed after
-  the first sync arrives, and so does one typed before it when iCloud has no edit to that preference, and neither blanks
-  anything; the very first device's preferences upload; a stale AI Settings screen
+  the first sync arrives and blanks nothing; the very first device's preferences upload; a stale AI Settings screen
   saves only its own change.
 - **Not proven:** the harness assumes real CloudKit answers `serverRecordChanged` when a record already exists. The pantry
-  collision points that way, but nobody has measured it. If iCloud's copy arrives first, it wins today and still does.
+  collision points that way, but nobody has measured it. If iCloud's copy arrives first, it
+  wins every field you haven't touched.
 - Not run: the app target, and D8.
 
 ## Tests
 
 - In `TwoDeviceSyncTests`: `freshDevice…`, its control and `savingAIModel…` from the review, the last through the new
   save, plus each case listed above. The harness's `launch()` calls `engine.start()`.
-- The four 2026-12-27 cases above. In jon-platform, a first start keeps a local edit to a row that has a stored record and no
-  `lastKnownServerRecord`; it fails without the skip.
-- A row that has been sent never gets a new baseline (compare the stored record). A store with no metadata table seeds normally.
+- The four 2026-12-27 cases above.
+- In jon-platform, a first start keeps a local edit to a row that has a stored record and no `lastKnownServerRecord`. It
+  fails without the skip.
+- A row that has been sent never gets a new baseline (compare the stored record).
+- A store with no metadata table seeds normally.
 - `DataPassesTests` and `KitchenKnowledgeTests` make their own metadata table: add the columns the baseline reads and writes.
 - App: `AISettingsModel`: saving after only a model change writes no settings row; a preference changed elsewhere while
   the screen is open survives a save. `SyncHealthModel`: a failing report read gives `.checkFailed` with the error in it,
