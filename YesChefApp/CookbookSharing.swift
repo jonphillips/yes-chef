@@ -121,19 +121,19 @@ final class CookbookAppDelegate: NSObject, UIApplicationDelegate {
       completion(.noData)
       return
     }
+    let attempt = backgroundCheck.began(at: Date())
     Task {
       let result = await controller.handleRemoteNotification(
-        start: { _ = await YesChefCloudSync.startIfManuallyEnabled(purpose: .backgroundWake) },
-        onFetchStart: { self.backgroundCheck.began(at: Date()) }
+        start: { _ = await YesChefCloudSync.startForBackgroundWake() }
       )
       switch result {
       case .fetched:
-        backgroundCheck.finished(at: Date())
+        backgroundCheck.finished(attempt, at: Date())
         completion(.newData)
       case .noData:
+        backgroundCheck.cancel(attempt)
         completion(.noData)
       case .failed:
-        backgroundCheck.began(at: Date())
         completion(.failed)
       }
     }

@@ -132,19 +132,37 @@ public enum YesChefCloudSync {
 
   // MARK: Start / redrain / pending (forwarded)
 
-  public enum StartPurpose: Sendable {
+  enum StartPurpose: Sendable {
     case foreground, backgroundWake
   }
 
   public static func startIfManuallyEnabled(
     defaults: UserDefaults = .standard,
-    purpose: StartPurpose = .foreground,
     accountStatus: (() async throws -> CKAccountStatus)? = nil,
     startSyncEngine: (() async throws -> Void)? = nil
   ) async -> StartResult {
     await start(
-      defaults: defaults, purpose: purpose, accountStatus: accountStatus, startSyncEngine: startSyncEngine,
+      defaults: defaults, purpose: .foreground, accountStatus: accountStatus, startSyncEngine: startSyncEngine,
       schedulePurge: { Task(priority: .background) { await purgeRetiredRecordTypesWhenIdle() } }
+    )
+  }
+
+  public static func startForBackgroundWake() async -> StartResult {
+    await startForBackgroundWake(
+      defaults: .standard, accountStatus: nil, startSyncEngine: nil,
+      schedulePurge: { Task(priority: .background) { await purgeRetiredRecordTypesWhenIdle() } }
+    )
+  }
+
+  static func startForBackgroundWake(
+    defaults: UserDefaults,
+    accountStatus: (() async throws -> CKAccountStatus)?,
+    startSyncEngine: (() async throws -> Void)?,
+    schedulePurge: () -> Void
+  ) async -> StartResult {
+    await start(
+      defaults: defaults, purpose: .backgroundWake, accountStatus: accountStatus,
+      startSyncEngine: startSyncEngine, schedulePurge: schedulePurge
     )
   }
 

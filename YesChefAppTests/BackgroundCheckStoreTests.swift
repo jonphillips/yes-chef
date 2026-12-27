@@ -5,20 +5,39 @@ import Testing
 @MainActor
 struct BackgroundCheckStoreTests {
   @Test
-  func recordsTheLatestAttemptOnThisDevice() throws {
+  func recordsAndDisplaysTheLatestAttempt() throws {
     let suite = "BackgroundCheckStoreTests.\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let date = Date(timeIntervalSince1970: 123)
     let store = BackgroundCheckStore(defaults: defaults)
-    #expect(store.check == .none)
-    store.began(at: date)
+    #expect(BackgroundCheckRow.title == "Last background check")
+    #expect(store.check.displayText == "None yet")
+
+    let attempt = store.began(at: date)
     #expect(BackgroundCheckStore(defaults: defaults).check == .unfinished(date))
-    store.finished(at: date)
+    #expect(store.check.displayText.hasPrefix("Didn't finish · "))
+    store.finished(attempt, at: date)
     #expect(BackgroundCheckStore(defaults: defaults).check == .finished(date))
-    let later = date.addingTimeInterval(60)
-    store.began(at: later)
-    store.reload()
-    #expect(store.check == .unfinished(later))
+    #expect(store.check.displayText == date.formatted(date: .abbreviated, time: .shortened))
+  }
+
+  @Test
+  func olderPushCannotReplaceANewerResult() throws {
+    let suite = "BackgroundCheckStoreTests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let store = BackgroundCheckStore(defaults: defaults)
+    let first = store.began(at: Date(timeIntervalSince1970: 1))
+    let later = Date(timeIntervalSince1970: 2)
+    let second = store.began(at: later)
+    store.finished(second, at: later)
+    store.cancel(first)
+    store.finished(first, at: later.addingTimeInterval(1))
+    #expect(BackgroundCheckStore(defaults: defaults).check == .finished(later))
+
+    let ignored = store.began(at: later.addingTimeInterval(2))
+    store.cancel(ignored)
+    #expect(store.check == .finished(later))
   }
 }

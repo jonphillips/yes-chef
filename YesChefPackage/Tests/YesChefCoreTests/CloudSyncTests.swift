@@ -396,14 +396,18 @@ extension RecipeCoreTests.CloudSyncTests {
       let defaults = UserDefaults(suiteName: suiteName)!
       defer { defaults.removePersistentDomain(forName: suiteName) }
       defaults.set(true, forKey: YesChefCloudSync.enabledDefaultsKey)
-      for purpose in [YesChefCloudSync.StartPurpose.backgroundWake, .foreground] {
-        let result = await YesChefCloudSync.start(
-          defaults: defaults, purpose: purpose, accountStatus: { .available },
-          startSyncEngine: {}, schedulePurge: { purges.withLock { $0 += 1 } }
-        )
-        if case .started = result {} else { Issue.record("Expected a successful start") }
-        #expect(purges.withLock { $0 } == (purpose == .foreground ? 1 : 0))
-      }
+      let wake = await YesChefCloudSync.startForBackgroundWake(
+        defaults: defaults, accountStatus: { .available }, startSyncEngine: {},
+        schedulePurge: { purges.withLock { $0 += 1 } }
+      )
+      if case .started = wake {} else { Issue.record("Expected a successful wake") }
+      #expect(purges.withLock { $0 } == 0)
+      let foreground = await YesChefCloudSync.start(
+        defaults: defaults, purpose: .foreground, accountStatus: { .available }, startSyncEngine: {},
+        schedulePurge: { purges.withLock { $0 += 1 } }
+      )
+      if case .started = foreground {} else { Issue.record("Expected a successful start") }
+      #expect(purges.withLock { $0 } == 1)
     }
   }
 
