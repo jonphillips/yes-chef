@@ -132,10 +132,28 @@ public enum YesChefCloudSync {
 
   // MARK: Start / redrain / pending (forwarded)
 
+  public enum StartPurpose: Sendable {
+    case foreground, backgroundWake
+  }
+
   public static func startIfManuallyEnabled(
     defaults: UserDefaults = .standard,
+    purpose: StartPurpose = .foreground,
     accountStatus: (() async throws -> CKAccountStatus)? = nil,
     startSyncEngine: (() async throws -> Void)? = nil
+  ) async -> StartResult {
+    await start(
+      defaults: defaults, purpose: purpose, accountStatus: accountStatus, startSyncEngine: startSyncEngine,
+      schedulePurge: { Task(priority: .background) { await purgeRetiredRecordTypesWhenIdle() } }
+    )
+  }
+
+  static func start(
+    defaults: UserDefaults,
+    purpose: StartPurpose,
+    accountStatus: (() async throws -> CKAccountStatus)?,
+    startSyncEngine: (() async throws -> Void)?,
+    schedulePurge: () -> Void
   ) async -> StartResult {
     guard CloudSync.isManuallyEnabled(configuration: configuration, defaults: defaults) else { return .disabled }
     @Dependency(\.syncEngineAvailable) var available
@@ -161,9 +179,7 @@ public enum YesChefCloudSync {
     }
     guard case .started = result else { return result }
 
-    Task(priority: .background) {
-      await purgeRetiredRecordTypesWhenIdle()
-    }
+    if purpose == .foreground { schedulePurge() }
     return result
   }
 

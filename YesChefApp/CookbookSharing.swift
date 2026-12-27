@@ -97,6 +97,7 @@ struct CookbookSharingController: UIViewControllerRepresentable {
 @MainActor
 final class CookbookAppDelegate: NSObject, UIApplicationDelegate {
   private var databaseSuspensionController: DatabaseSuspensionController?
+  private let backgroundCheck = BackgroundCheckStore()
 
   func application(
     _ application: UIApplication,
@@ -107,6 +108,35 @@ final class CookbookAppDelegate: NSObject, UIApplicationDelegate {
       startSync: { _ = await YesChefCloudSync.startIfManuallyEnabled() }
     )
     return true
+  }
+
+  func application(
+    _ application: UIApplication,
+    didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+    fetchCompletionHandler completion: @escaping (UIBackgroundFetchResult) -> Void
+  ) {
+    guard CKNotification(fromRemoteNotificationDictionary: userInfo) != nil,
+      let controller = databaseSuspensionController
+    else {
+      completion(.noData)
+      return
+    }
+    Task {
+      let result = await controller.handleRemoteNotification(
+        start: { _ = await YesChefCloudSync.startIfManuallyEnabled(purpose: .backgroundWake) },
+        onFetchStart: { self.backgroundCheck.began(at: Date()) }
+      )
+      switch result {
+      case .fetched:
+        backgroundCheck.finished(at: Date())
+        completion(.newData)
+      case .noData:
+        completion(.noData)
+      case .failed:
+        backgroundCheck.began(at: Date())
+        completion(.failed)
+      }
+    }
   }
 
   func application(
