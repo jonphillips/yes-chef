@@ -78,13 +78,13 @@ struct TwoDeviceSyncTests {
     try await device.sync()
     try await device.database.write { db in
       let facet = try #require(try Facet.fetchAll(db).first)
-      let before = try Int64.fetchOne(db, sql: """
-        SELECT userModificationTime FROM sqlitedata_icloud_metadata
+      let before = try Data.fetchOne(db, sql: """
+        SELECT _lastKnownServerRecordAllFields FROM sqlitedata_icloud_metadata
         WHERE recordType = 'facets' AND recordPrimaryKey = ?
         """, arguments: [facet.id.uuidString.lowercased()])
-      try DefaultSyncMarks.markSeeded([facet.id], table: Facet.tableName, in: db)
-      let after = try Int64.fetchOne(db, sql: """
-        SELECT userModificationTime FROM sqlitedata_icloud_metadata
+      try SeedSyncBaseline.store(facet, id: facet.id, in: db)
+      let after = try Data.fetchOne(db, sql: """
+        SELECT _lastKnownServerRecordAllFields FROM sqlitedata_icloud_metadata
         WHERE recordType = 'facets' AND recordPrimaryKey = ?
         """, arguments: [facet.id.uuidString.lowercased()])
       #expect(before != nil)
@@ -622,7 +622,7 @@ extension TwoDeviceSyncTests {
 
   @Test func seedsWithoutSyncMetadata() async throws {
     let database = try syncTestDatabase()
-    #expect(try await database.read { try DefaultSyncMarks.isAvailable(in: $0) } == false)
+    #expect(try await database.read { try SeedSyncBaseline.isAvailable(in: $0) } == false)
     await YesChefDataPasses.runIfNeeded(in: database)
     let (facets, categories, settings) = try await database.read { db in
       (try Facet.fetchCount(db), try Category.fetchCount(db), try AISettingsRecord.fetchAll(db))
@@ -633,6 +633,176 @@ extension TwoDeviceSyncTests {
     #expect(settings.first?.id == AISettingsRepository.singletonID)
   }
 
+}
+
+extension TwoDeviceSyncTests {
+  @Test(arguments: [false, true])
+  func independentEarlyPreferencesSurvive(fetchFirst: Bool) async throws {
+    let ipad = try SyncTestDevice()
+    try await ipad.launch()
+    try await ipad.database.write { db in
+      let opened = try AISettingsRepository.currentSettings(in: db)
+      var edited = opened
+      edited.tasteProfile = "Bold"
+      _ = try AISettingsRepository.save(edited, opened: opened, in: db, now: t0)
+    }
+    try await ipad.sync()
+    let iphone = try SyncTestDevice(cloudOf: ipad)
+    await YesChefDataPasses.runIfNeeded(in: iphone.database)
+    try await iphone.database.write { db in
+      let opened = try AISettingsRepository.currentSettings(in: db)
+      var edited = opened
+      edited.serveWithPreference = "Greens"
+      _ = try AISettingsRepository.save(edited, opened: opened, in: db, now: t0)
+    }
+    try await iphone.launch()
+    if fetchFirst { try await iphone.engine.private.fetchChanges(CKSyncEngine.FetchChangesOptions()) }
+    try await iphone.sync()
+    try await ipad.receiveCloud(of: iphone)
+    for device in [ipad, iphone] {
+      let settings = try await device.database.read { try AISettingsRepository.currentSettings(in: $0) }
+      #expect(settings.tasteProfile == "Bold")
+      #expect(settings.serveWithPreference == "Greens")
+    }
+  }
+
+  @Test(arguments: [false, true])
+  func earlyHidePreservesTheOtherDevicesRename(fetchFirst: Bool) async throws {
+    let ipad = try SyncTestDevice()
+    try await ipad.launch()
+    let id = try await ipad.database.write { db in
+      let facet = try #require(try Facet.fetchAll(db).first)
+      try CategoryRepository.renameFacet(facetID: facet.id, name: "Renamed", in: db)
+      return facet.id
+    }
+    try await ipad.sync()
+    let iphone = try SyncTestDevice(cloudOf: ipad)
+    await YesChefDataPasses.runIfNeeded(in: iphone.database)
+    try await iphone.database.write { db in
+      try CategoryRepository.setFacetHidden(facetID: id, hidden: true, in: db)
+    }
+    try await iphone.launch()
+    if fetchFirst { try await iphone.engine.private.fetchChanges(CKSyncEngine.FetchChangesOptions()) }
+    try await iphone.sync()
+    try await ipad.receiveCloud(of: iphone)
+    for device in [ipad, iphone] {
+      let facet = try await device.database.read { try Facet.find(id).fetchOne($0) }
+      #expect(facet?.name == "Renamed")
+      #expect(facet?.hidden == true)
+    }
+  }
+
+  @Test func earlyEditSurvivesASecondStartBeforeSending() async throws {
+    let device = try SyncTestDevice()
+    try await device.launch()
+    device.engine.stop()
+    try await device.launch()
+    try await device.database.write { db in
+      let opened = try AISettingsRepository.currentSettings(in: db)
+      var edited = opened
+      edited.tasteProfile = "Bright"
+      _ = try AISettingsRepository.save(edited, opened: opened, in: db, now: t0)
+    }
+    try await device.sync()
+    let peer = try SyncTestDevice()
+    try await peer.engine.start()
+    try await peer.receiveCloud(of: device)
+    #expect(try await peer.database.read { try AISettingsRepository.currentSettings(in: $0).tasteProfile } == "Bright")
+  }
+
+  @Test func emptyPeerReceivesAllStarterDefaults() async throws {
+    let device = try SyncTestDevice()
+    try await device.launch()
+    try await device.sync()
+    let peer = try SyncTestDevice()
+    try await peer.engine.start()
+    try await peer.receiveCloud(of: device)
+    let source = try await device.database.read { db in
+      (try Facet.fetchAll(db), try Category.fetchAll(db), try AISettingsRecord.fetchAll(db))
+    }
+    let destination = try await peer.database.read { db in
+      (try Facet.fetchAll(db), try Category.fetchAll(db), try AISettingsRecord.fetchAll(db))
+    }
+    #expect(Set(source.0.map(\.id)) == Set(destination.0.map(\.id)))
+    #expect(Set(source.1.map(\.id)) == Set(destination.1.map(\.id)))
+    #expect(source.2 == destination.2)
+  }
+
+  @Test(arguments: [false, true])
+  func olderEarlyEditDoesNotBeatNewerSyncedEdit(fetchFirst: Bool) async throws {
+    let phone = try SyncTestDevice()
+    await YesChefDataPasses.runIfNeeded(in: phone.database)
+    try await phone.database.write { db in
+      let opened = try AISettingsRepository.currentSettings(in: db)
+      var edited = opened
+      edited.tasteProfile = "Bright"
+      _ = try AISettingsRepository.save(edited, opened: opened, in: db, now: t0)
+      try db.execute(sql: "UPDATE sqlitedata_icloud_metadata SET userModificationTime = 100 WHERE recordType = 'aiSettings'")
+    }
+    let pad = try SyncTestDevice()
+    try await pad.launch()
+    try await pad.database.write { db in
+      let opened = try AISettingsRepository.currentSettings(in: db)
+      var edited = opened
+      edited.tasteProfile = "Bold"
+      _ = try AISettingsRepository.save(edited, opened: opened, in: db, now: t0)
+      try db.execute(sql: "UPDATE sqlitedata_icloud_metadata SET userModificationTime = 200 WHERE recordType = 'aiSettings'")
+    }
+    try await pad.sync()
+    try await phone.launch()
+    phone.stageCloud(of: pad)
+    if fetchFirst { try await phone.engine.private.fetchChanges(CKSyncEngine.FetchChangesOptions()) }
+    try await phone.sync()
+    try await pad.receiveCloud(of: phone)
+    #expect(try await phone.database.read { try AISettingsRepository.currentSettings(in: $0).tasteProfile } == "Bold")
+    #expect(try await pad.database.read { try AISettingsRepository.currentSettings(in: $0).tasteProfile } == "Bold")
+  }
+
+  @Test func repairDrainsTheQueueWithAttachedMetadata() async throws {
+    let device = try SyncTestDevice()
+    try await device.launch()
+    let (recipeID, sectionID) = (UUID(), UUID())
+    try await device.database.write { db in
+      try Recipe.insert { Recipe(id: recipeID, title: "Soup", dateCreated: t0, dateModified: t0) }.execute(db)
+      try IngredientSection.insert { IngredientSection(id: sectionID, recipeID: recipeID, sortOrder: 0) }.execute(db)
+    }
+    try await device.sync()
+    try await device.database.write { db in
+      let key = recipeID.uuidString.lowercased()
+      let record = CKRecord(recordType: "recipes", recordID: CKRecord.ID(recordName: "\(key):recipes"))
+      let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+      record.encodeSystemFields(with: archiver)
+      archiver.encode("confirmed" as NSString, forKey: "ETag")
+      try db.execute(sql: """
+        UPDATE sqlitedata_icloud_metadata SET lastKnownServerRecord = ?
+        WHERE recordType = 'recipes' AND recordPrimaryKey = ?
+        """, arguments: [archiver.encodedData, key])
+      try db.execute(sql: """
+        UPDATE sqlitedata_icloud_metadata SET lastKnownServerRecord = NULL,
+          _lastKnownServerRecordAllFields = NULL WHERE recordType = 'ingredientSections' AND recordPrimaryKey = ?
+        """, arguments: [sectionID.uuidString.lowercased()])
+      try db.execute(sql: "INSERT INTO recipeSyncRepairQueue (recipeID) VALUES (?)", arguments: [recipeID.uuidString.lowercased()])
+    }
+    await YesChefDataPasses.runIfNeeded(in: device.database)
+    #expect(try await device.database.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM recipeSyncRepairQueue") } == 0)
+  }
+
+  @Test func savingWithoutARowSeedsABaselineBeforeEditing() async throws {
+    let device = try SyncTestDevice()
+    try await device.database.write { db in
+      let opened = try AISettingsRepository.currentSettings(in: db)
+      var edited = opened
+      edited.tasteProfile = "Bright"
+      _ = try AISettingsRepository.save(edited, opened: opened, in: db, now: t0)
+      let metadata = try SyncMetadata.where { $0.recordType.eq("aiSettings") }.fetchOne(db)
+      let baseline = try #require(metadata?._lastKnownServerRecordAllFields)
+      #expect(baseline.encryptedValues["tasteProfile"] as? String == "")
+      #expect(metadata?.lastKnownServerRecord == nil)
+    }
+    try await device.engine.start()
+    try await device.sync()
+    #expect(try await device.database.read { try AISettingsRepository.currentSettings(in: $0).tasteProfile } == "Bright")
+  }
 }
 
 private let t0 = Date(timeIntervalSinceReferenceDate: 813_000_000)
@@ -656,7 +826,7 @@ final class SyncTestDevice {
   /// What `startIfManuallyEnabled` does: the data passes, then the engine's start.
   func launch() async throws {
     await YesChefDataPasses.runIfNeeded(in: database)
-    try await DefaultSyncMarks.start(in: database) { try await engine.start() }
+    try await engine.start()
     if let pendingCloud { copyCloud(from: pendingCloud) }
   }
 
@@ -700,6 +870,10 @@ final class SyncTestDevice {
         syncEngine: engine.private)
     }
     if thenFetch { try await engine.private.fetchChanges(CKSyncEngine.FetchChangesOptions()) }
+  }
+
+  func stageCloud(of other: SyncTestDevice) {
+    copyCloud(from: other.cloud)
   }
 
   func receiveCloud(of other: SyncTestDevice) async throws {

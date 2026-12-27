@@ -17,7 +17,7 @@ extension RecipeCoreTests {
       @Dependency(\.defaultDatabase) var database
       let now = Date(timeIntervalSinceReferenceDate: 900_800_000)
       try await database.write { db in
-        try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_metadata" ("userModificationTime" INTEGER NOT NULL DEFAULT 0, "recordPrimaryKey" TEXT NOT NULL, "recordType" TEXT NOT NULL, "lastKnownServerRecord" BLOB, "hasLastKnownServerRecord" INTEGER NOT NULL DEFAULT 0, "_lastKnownServerRecordAllFields" BLOB, PRIMARY KEY ("recordPrimaryKey", "recordType"))"#)
+        try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_metadata" ("recordName" TEXT NOT NULL DEFAULT '', "zoneName" TEXT NOT NULL DEFAULT '', "ownerName" TEXT NOT NULL DEFAULT '', "userModificationTime" INTEGER NOT NULL DEFAULT 0, "recordPrimaryKey" TEXT NOT NULL, "recordType" TEXT NOT NULL, "lastKnownServerRecord" BLOB, "hasLastKnownServerRecord" INTEGER NOT NULL DEFAULT 0, "_lastKnownServerRecordAllFields" BLOB, PRIMARY KEY ("recordPrimaryKey", "recordType"))"#)
         try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_recordTypes" ("tableName" TEXT NOT NULL)"#)
         try db.execute(sql: "INSERT OR REPLACE INTO localDataPassState (id, version) VALUES (1, 0)")
         try IngredientNameFix.insert {

@@ -52,21 +52,13 @@ final class SyncHealthModel {
   private let untrackedRowsStore: UntrackedICloudRowsStore
   private let missingRowsReuploader: (@MainActor ([CloudSyncMissingRow]) async throws -> Int)?
   private let untrackedRowsReregistrar: (@MainActor ([CloudSyncUntrackedRow]) async throws -> Int)?
-  struct EngineSignals {
-    var running: Bool
-    var sending: Bool
-    var fetching: Bool
-  }
-
+  private let startReader: @MainActor () async -> YesChefCloudSync.StartResult
   private let syncEnabled: @MainActor () -> Bool
   private let readEngineSignals: (@MainActor () -> EngineSignals)?
   private let reportReader: @MainActor (Bool, Bool, Bool, SyncFailureVerdictCache) async throws -> (SyncFailureReport, SyncFailureVerdictCache)
   private let reportCheckIssue: @MainActor (String) -> Void
   private let accountStatusReader: @Sendable () async throws -> CKAccountStatus
 
-  var leftoverCount: Int { leftoverReport?.leftovers.count ?? 0 }
-  var missingCount: Int { missingRows.count }
-  var untrackedCount: Int { untrackedRows.count }
 
   #if DEBUG
   private(set) var isDiagnosingSyncFailure = false
@@ -87,6 +79,7 @@ final class SyncHealthModel {
     defaults: UserDefaults = .standard,
     missingRowsReuploader: (@MainActor ([CloudSyncMissingRow]) async throws -> Int)? = nil,
     untrackedRowsReregistrar: (@MainActor ([CloudSyncUntrackedRow]) async throws -> Int)? = nil,
+    startReader: @escaping @MainActor () async -> YesChefCloudSync.StartResult = { await YesChefCloudSync.startIfManuallyEnabled() },
     syncEnabled: @escaping @MainActor () -> Bool = { YesChefCloudSync.isManuallyEnabled() },
     engineSignals: (@MainActor () -> EngineSignals)? = nil,
     reportReader: @escaping @MainActor (Bool, Bool, Bool, SyncFailureVerdictCache) async throws -> (SyncFailureReport, SyncFailureVerdictCache) = {
@@ -107,6 +100,7 @@ final class SyncHealthModel {
     untrackedRowsStore = untrackedStore
     self.missingRowsReuploader = missingRowsReuploader
     self.untrackedRowsReregistrar = untrackedRowsReregistrar
+    self.startReader = startReader
     self.syncEnabled = syncEnabled
     self.readEngineSignals = engineSignals
     self.reportCheckIssue = reportCheckIssue
@@ -474,20 +468,6 @@ final class SyncHealthModel {
     await start()
   }
 
-  private func start() async {
-    isStarting = true
-    defer { isStarting = false }
-    switch await YesChefCloudSync.startIfManuallyEnabled() {
-    case let .failed(message):
-      lastStartError = message
-    case .started, .disabled, .unavailable:
-      // A clean start (or a still-unavailable account, which the reducer surfaces as
-      // local-only) clears any stale start error.
-      lastStartError = nil
-    }
-    await refresh()
-  }
-
   func currentSyncFailureReport(isEngineRunning: Bool) async -> SyncFailureReport? {
     do {
       let signals = engineSignals
@@ -656,6 +636,23 @@ final class SyncHealthModel {
   private func currentPendingCount() async -> Int {
     (try? await YesChefCloudSync.pendingRecordZoneChangeCount(in: database)) ?? 0
   }
+}
+
+extension SyncHealthModel {
+  private func start() async {
+    isStarting = true
+    defer { isStarting = false }
+    switch await startReader() {
+    case let .failed(message):
+      lastStartError = message
+    case .started, .disabled, .unavailable:
+      // A clean start (or a still-unavailable account, which the reducer surfaces as
+      // local-only) clears any stale start error.
+      lastStartError = nil
+    }
+    await refresh()
+  }
+
 }
 
 extension SyncHealthModel {

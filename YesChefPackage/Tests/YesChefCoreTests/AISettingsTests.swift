@@ -10,6 +10,24 @@ extension RecipeCoreTests {
   @Suite
   struct AISettingsTests {
     @Test
+    func savingAnExistingNonSingletonRowDoesNotInsertABlankSingleton() throws {
+      @Dependency(\.defaultDatabase) var database
+      try database.write { db in
+        let existing = AISettingsRecord(id: UUID(), tasteProfile: "Smoky", dateModified: .distantPast)
+        try AISettingsRepository.save(existing, in: db)
+        let opened = try AISettingsRepository.currentSettings(in: db)
+        var edited = opened
+        edited.serveWithPreference = "Greens"
+        _ = try AISettingsRepository.save(edited, opened: opened, in: db, now: .now)
+        let saved = try AISettingsRepository.currentSettings(in: db)
+        #expect(saved.id == existing.id)
+        #expect(saved.tasteProfile == "Smoky")
+        #expect(saved.serveWithPreference == "Greens")
+        #expect(try AISettingsRecord.fetchCount(db) == 1)
+      }
+    }
+
+    @Test
     func legacyCustomInstructionsMigrateToSyncedTasteProfile() throws {
       @Dependency(\.defaultDatabase) var database
       let now = Date(timeIntervalSinceReferenceDate: 820_000_000)

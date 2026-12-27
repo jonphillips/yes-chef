@@ -1646,15 +1646,21 @@ public enum YesChefDataPasses {
     let passes: [(String, @Sendable (Database) throws -> Void)] = [
       ("starter facets", { db in
         let audit = try CategoryRepository.seedStarterFacets(in: db)
-        try DefaultSyncMarks.markSeeded(audit.seededFacetIDs, table: Facet.tableName, in: db)
-        try DefaultSyncMarks.markSeeded(audit.seededCategoryIDs, table: Category.tableName, in: db)
+        for id in audit.seededFacetIDs {
+          if let row = try Facet.find(id).fetchOne(db) { try SeedSyncBaseline.store(row, id: id, in: db) }
+        }
+        for id in audit.seededCategoryIDs {
+          if let row = try Category.find(id).fetchOne(db) { try SeedSyncBaseline.store(row, id: id, in: db) }
+        }
         if audit.requiresReview { AppLog.dataIntegrity.warning("\(audit.logSummary, privacy: .public)") }
       }),
       ("AI settings default", { db in
         if try AISettingsRecord.fetchAll(db).isEmpty {
           let settings = AISettingsRepository.defaultSettings(now: Date())
           try AISettingsRepository.save(settings, in: db)
-          try DefaultSyncMarks.markSeeded([settings.id], table: AISettingsRecord.tableName, in: db)
+          if let row = try AISettingsRecord.find(settings.id).fetchOne(db) {
+            try SeedSyncBaseline.store(row, id: row.id, in: db)
+          }
         }
       }),
       ("variation anchors", { db in
@@ -1691,7 +1697,7 @@ public enum YesChefDataPasses {
       ("sync repair", { db in
         // A store without a sync engine has no CloudKit metadata to repair.
         guard try Int.fetchOne(db, sql: """
-          SELECT count(*) FROM sqlite_schema
+          SELECT count(*) FROM pragma_table_list
           WHERE type = 'table' AND name = 'sqlitedata_icloud_metadata'
           """) == 1 else { return }
         try db.inSavepoint {

@@ -120,13 +120,16 @@ public enum AISettingsRepository {
       setPreference(preference(in: settings, for: kind), for: kind, in: &merged)
     }
     guard merged != existing else { return existing }
-    let hasRow = try AISettingsRecord.find(singletonID).fetchOne(db) != nil
-    let isDefault = try DefaultSyncMarks.isUnsentDefault(singletonID, table: AISettingsRecord.tableName, in: db)
+    let hasRow = try !AISettingsRecord.fetchAll(db).isEmpty
+    if !hasRow {
+      let defaults = defaultSettings(now: now)
+      try save(defaults, in: db)
+      if let row = try AISettingsRecord.find(singletonID).fetchOne(db) {
+        try SeedSyncBaseline.store(row, id: row.id, in: db)
+      }
+    }
     merged.dateModified = now
     try save(merged, in: db)
-    if isDefault || !hasRow {
-      try DefaultSyncMarks.markEditedDefault(singletonID, table: AISettingsRecord.tableName, in: db)
-    }
     return merged
   }
 
