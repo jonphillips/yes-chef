@@ -76,6 +76,7 @@ struct SyncStatusDetailView: View {
       Form {
         Section {
           LabeledContent("Status", value: model.displayStatus.summary)
+          BackgroundCheckRow(check: model.backgroundCheck.check)
           if let detail = detailLine {
             LabeledContent("Details", value: detail)
           }
@@ -420,6 +421,13 @@ struct SyncStatusDetailView: View {
         await model.refresh()
       }
       .navigationTitle("Sync")
+      .onAppear { model.backgroundCheck.reload() }
+      // The app delegate's store writes the record, and a fetch can finish after the app opens.
+      .onReceive(
+        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)
+      ) { _ in
+        model.backgroundCheck.reload()
+      }
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {

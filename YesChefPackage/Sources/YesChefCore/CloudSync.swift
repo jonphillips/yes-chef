@@ -132,10 +132,46 @@ public enum YesChefCloudSync {
 
   // MARK: Start / redrain / pending (forwarded)
 
+  enum StartPurpose: Sendable {
+    case foreground, backgroundWake
+  }
+
   public static func startIfManuallyEnabled(
     defaults: UserDefaults = .standard,
     accountStatus: (() async throws -> CKAccountStatus)? = nil,
     startSyncEngine: (() async throws -> Void)? = nil
+  ) async -> StartResult {
+    await start(
+      defaults: defaults, purpose: .foreground, accountStatus: accountStatus, startSyncEngine: startSyncEngine,
+      schedulePurge: { Task(priority: .background) { await purgeRetiredRecordTypesWhenIdle() } }
+    )
+  }
+
+  public static func startForBackgroundWake() async -> StartResult {
+    await startForBackgroundWake(
+      defaults: .standard, accountStatus: nil, startSyncEngine: nil,
+      schedulePurge: { Task(priority: .background) { await purgeRetiredRecordTypesWhenIdle() } }
+    )
+  }
+
+  static func startForBackgroundWake(
+    defaults: UserDefaults,
+    accountStatus: (() async throws -> CKAccountStatus)?,
+    startSyncEngine: (() async throws -> Void)?,
+    schedulePurge: () -> Void
+  ) async -> StartResult {
+    await start(
+      defaults: defaults, purpose: .backgroundWake, accountStatus: accountStatus,
+      startSyncEngine: startSyncEngine, schedulePurge: schedulePurge
+    )
+  }
+
+  static func start(
+    defaults: UserDefaults,
+    purpose: StartPurpose,
+    accountStatus: (() async throws -> CKAccountStatus)?,
+    startSyncEngine: (() async throws -> Void)?,
+    schedulePurge: () -> Void
   ) async -> StartResult {
     guard CloudSync.isManuallyEnabled(configuration: configuration, defaults: defaults) else { return .disabled }
     @Dependency(\.syncEngineAvailable) var available
@@ -161,9 +197,7 @@ public enum YesChefCloudSync {
     }
     guard case .started = result else { return result }
 
-    Task(priority: .background) {
-      await purgeRetiredRecordTypesWhenIdle()
-    }
+    if purpose == .foreground { schedulePurge() }
     return result
   }
 

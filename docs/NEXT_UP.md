@@ -1,6 +1,5 @@
-# Next Up — The grocery list is on your phone before you open it
+# Next Up — nothing dispatched
 
-**Slices:** effort `background-sync-on-push`
-**Briefs:** [docs/efforts/background-sync-on-push.md](efforts/background-sync-on-push.md)
-**Done when:** per the brief
+Nothing dispatched.
+
 **Owed:** see [device-passes.md](device-passes.md)

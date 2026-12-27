@@ -5,8 +5,9 @@ import Dependencies
 import DependenciesTestSupport
 import Foundation
 import SQLiteData
+import Synchronization
 import Testing
-import YesChefCore
+@testable import YesChefCore
 
 extension RecipeCoreTests {
   @Suite(.dependencies { $0.syncEngineAvailable = true })
@@ -382,6 +383,34 @@ extension RecipeCoreTests {
 }
 
 extension RecipeCoreTests.CloudSyncTests {
+  @Test
+  func backgroundWakeSkipsRetiredRecordPurge() async throws {
+    let suiteName = "YesChefWakeTests-\(UUID().uuidString)"
+    let bootstrap = try cloudSyncTestShareExtensionBootstrap(at: temporaryCloudSyncDatabaseURL())
+    let purges = Mutex(0)
+    await withDependencies {
+      $0.context = .test
+      $0.syncEngineAvailable = true
+      $0.defaultDatabase = bootstrap.database
+    } operation: {
+      let defaults = UserDefaults(suiteName: suiteName)!
+      defer { defaults.removePersistentDomain(forName: suiteName) }
+      defaults.set(true, forKey: YesChefCloudSync.enabledDefaultsKey)
+      let wake = await YesChefCloudSync.startForBackgroundWake(
+        defaults: defaults, accountStatus: { .available }, startSyncEngine: {},
+        schedulePurge: { purges.withLock { $0 += 1 } }
+      )
+      if case .started = wake {} else { Issue.record("Expected a successful wake") }
+      #expect(purges.withLock { $0 } == 0)
+      let foreground = await YesChefCloudSync.start(
+        defaults: defaults, purpose: .foreground, accountStatus: { .available }, startSyncEngine: {},
+        schedulePurge: { purges.withLock { $0 += 1 } }
+      )
+      if case .started = foreground {} else { Issue.record("Expected a successful start") }
+      #expect(purges.withLock { $0 } == 1)
+    }
+  }
+
   @Test
   func disabledSyncDoesNotRequireAnAvailableEngine() async {
     let suiteName = "YesChefDisabledSyncTests-\(UUID().uuidString)"

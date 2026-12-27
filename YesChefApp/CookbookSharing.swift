@@ -1,5 +1,6 @@
 import CloudKit
 import CloudSyncKit
+import Dependencies
 import SwiftUI
 import SQLiteData
 import UIKit
@@ -97,6 +98,8 @@ struct CookbookSharingController: UIViewControllerRepresentable {
 @MainActor
 final class CookbookAppDelegate: NSObject, UIApplicationDelegate {
   private var databaseSuspensionController: DatabaseSuspensionController?
+  private let backgroundCheck = BackgroundCheckStore()
+  @Dependency(\.date.now) private var now
 
   func application(
     _ application: UIApplication,
@@ -107,6 +110,35 @@ final class CookbookAppDelegate: NSObject, UIApplicationDelegate {
       startSync: { _ = await YesChefCloudSync.startIfManuallyEnabled() }
     )
     return true
+  }
+
+  func application(
+    _ application: UIApplication,
+    didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+    fetchCompletionHandler completion: @escaping (UIBackgroundFetchResult) -> Void
+  ) {
+    guard CKNotification(fromRemoteNotificationDictionary: userInfo) != nil,
+      let controller = databaseSuspensionController
+    else {
+      completion(.noData)
+      return
+    }
+    let attempt = backgroundCheck.began(at: now)
+    Task {
+      let result = await controller.handleRemoteNotification(
+        start: { _ = await YesChefCloudSync.startForBackgroundWake() }
+      )
+      switch result {
+      case .fetched:
+        backgroundCheck.finished(attempt, at: now)
+        completion(.newData)
+      case .noData:
+        backgroundCheck.cancel(attempt)
+        completion(.noData)
+      case .failed:
+        completion(.failed)
+      }
+    }
   }
 
   func application(
