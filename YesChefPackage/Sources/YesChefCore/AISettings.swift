@@ -105,6 +105,31 @@ public enum AISettingsRepository {
     try AISettingsRecord.upsert { settings }.execute(db)
   }
 
+  /// Merge the fields changed in this editor into the latest row. This keeps
+  /// changes made elsewhere while Settings was open.
+  public static func save(
+    _ settings: AISettingsRecord,
+    opened: AISettingsRecord,
+    in db: Database,
+    now: Date
+  ) throws -> AISettingsRecord {
+    let existing = try currentSettings(in: db, now: now)
+    var merged = existing
+    if settings.tasteProfile != opened.tasteProfile { merged.tasteProfile = settings.tasteProfile }
+    for kind in AIPromptPreferenceKind.allCases where preference(in: settings, for: kind) != preference(in: opened, for: kind) {
+      setPreference(preference(in: settings, for: kind), for: kind, in: &merged)
+    }
+    guard merged != existing else { return existing }
+    let hasRow = try AISettingsRecord.find(singletonID).fetchOne(db) != nil
+    let isDefault = try DefaultSyncMarks.isUnsentDefault(singletonID, table: AISettingsRecord.tableName, in: db)
+    merged.dateModified = now
+    try save(merged, in: db)
+    if isDefault || !hasRow {
+      try DefaultSyncMarks.markEditedDefault(singletonID, table: AISettingsRecord.tableName, in: db)
+    }
+    return merged
+  }
+
   public static func migrateLegacyTasteProfileIfNeeded(
     _ tasteProfile: String?,
     in db: Database,

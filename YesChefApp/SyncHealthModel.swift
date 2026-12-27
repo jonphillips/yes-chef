@@ -3,6 +3,7 @@ import CloudSyncKit
 import Dependencies
 import Foundation
 import GRDB
+import IssueReporting
 import Observation
 import SQLiteData
 import UIKit
@@ -51,6 +52,8 @@ final class SyncHealthModel {
   private let untrackedRowsStore: UntrackedICloudRowsStore
   private let missingRowsReuploader: (@MainActor ([CloudSyncMissingRow]) async throws -> Int)?
   private let untrackedRowsReregistrar: (@MainActor ([CloudSyncUntrackedRow]) async throws -> Int)?
+  private let reportReader: @MainActor (Bool, Bool, Bool, SyncFailureVerdictCache) async throws -> (SyncFailureReport, SyncFailureVerdictCache)
+  private let reportCheckIssue: @MainActor (String) -> Void
   private let accountStatusReader: @Sendable () async throws -> CKAccountStatus
 
   var leftoverCount: Int { leftoverReport?.leftovers.count ?? 0 }
@@ -76,6 +79,14 @@ final class SyncHealthModel {
     defaults: UserDefaults = .standard,
     missingRowsReuploader: (@MainActor ([CloudSyncMissingRow]) async throws -> Int)? = nil,
     untrackedRowsReregistrar: (@MainActor ([CloudSyncUntrackedRow]) async throws -> Int)? = nil,
+    reportReader: @escaping @MainActor (Bool, Bool, Bool, SyncFailureVerdictCache) async throws -> (SyncFailureReport, SyncFailureVerdictCache) = {
+      running, sending, fetching, cache in
+      @Dependency(\.defaultDatabase) var database
+      let result = try await YesChefCloudSync.syncFailureReport(in: database, isEngineRunning: running,
+        isSendingChanges: sending, isFetchingChanges: fetching, verdictCache: cache)
+      return (result.report, result.verdictCache)
+    },
+    reportCheckIssue: @escaping @MainActor (String) -> Void = { reportIssue($0) },
     accountStatusReader: @escaping @Sendable () async throws -> CKAccountStatus = {
       try await CKContainer(identifier: YesChefCloudSync.containerIdentifier).accountStatus()
     }
@@ -86,6 +97,8 @@ final class SyncHealthModel {
     untrackedRowsStore = untrackedStore
     self.missingRowsReuploader = missingRowsReuploader
     self.untrackedRowsReregistrar = untrackedRowsReregistrar
+    self.reportCheckIssue = reportCheckIssue
+    self.reportReader = reportReader
     self.accountStatusReader = accountStatusReader
     missingRows = store.rows
     untrackedRows = untrackedStore.rows
@@ -180,11 +193,12 @@ final class SyncHealthModel {
       notUploadedCount: failureReport?.notUploadedCount ?? 0,
       notAppliedCount: failureReport?.notAppliedCount ?? 0,
       missingFromICloudCount: missingRows.count + untrackedRows.count,
-      lastError: lastStartError ?? syncFailureReportError
+      lastError: lastStartError,
+      checkError: syncFailureReportError
     )
   }
 
-  private var syncFailureReportError: String?
+  private(set) var syncFailureReportError: String?
 
   /// Retry only the selected row or group. CloudSyncKit re-queues it through
   /// SQLiteData's metadata triggers; the engine handles the next send normally.
@@ -461,21 +475,20 @@ final class SyncHealthModel {
     await refresh()
   }
 
-  private func currentSyncFailureReport(isEngineRunning: Bool) async -> SyncFailureReport? {
+  func currentSyncFailureReport(isEngineRunning: Bool) async -> SyncFailureReport? {
     do {
-      let result = try await YesChefCloudSync.syncFailureReport(
-        in: database,
-        isEngineRunning: isEngineRunning,
-        isSendingChanges: isEngineRunning && syncEngine.isSendingChanges,
-        isFetchingChanges: isEngineRunning && syncEngine.isFetchingChanges,
-        verdictCache: syncFailureVerdictCache
+      let result = try await reportReader(
+        isEngineRunning, isEngineRunning && syncEngine.isSendingChanges,
+        isEngineRunning && syncEngine.isFetchingChanges, syncFailureVerdictCache
       )
-      syncFailureVerdictCache = result.verdictCache
+      syncFailureVerdictCache = result.1
       syncFailureReportError = nil
-      return result.report
+      return result.0
     } catch {
       // A failed signal read must not make the Settings row claim “Up to date.”
-      syncFailureReportError = "Couldn’t check which records have synced."
+      let message = "Couldn’t check which records have synced: \(String(describing: error))"
+      if syncFailureReportError != message { reportCheckIssue(message) }
+      syncFailureReportError = message
       return nil
     }
   }

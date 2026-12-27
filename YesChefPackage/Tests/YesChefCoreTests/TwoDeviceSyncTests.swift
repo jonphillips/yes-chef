@@ -7,6 +7,113 @@ import Testing
 
 @Suite(.serialized)
 struct TwoDeviceSyncTests {
+  @Test func freshDeviceKeepsRenamedAndHiddenLabels() async throws {
+    let ipad = try SyncTestDevice()
+    try await ipad.launch()
+    let (facetID, categoryID) = try await ipad.database.write { db in
+      let facet = try #require(try Facet.fetchAll(db).first)
+      var category = try #require(try Category.fetchAll(db).first)
+      var renamed = facet
+      renamed.name = "My labels"
+      category.hidden = true
+      try Facet.upsert { renamed }.execute(db)
+      try Category.upsert { category }.execute(db)
+      return (facet.id, category.id)
+    }
+    try await ipad.sync()
+    let iphone = try SyncTestDevice(cloudOf: ipad)
+    try await iphone.launch()
+    try await iphone.sync()
+    try await ipad.receiveCloud(of: iphone)
+    for device in [ipad, iphone] {
+      let (facet, category) = try await device.database.read { db in
+        (try Facet.find(facetID).fetchOne(db), try Category.find(categoryID).fetchOne(db))
+      }
+      #expect(facet?.name == "My labels")
+      #expect(category?.hidden == true)
+    }
+    try await iphone.database.write { db in
+      var facet = try #require(try Facet.find(facetID).fetchOne(db))
+      facet.name = "Phone edit"
+      try Facet.upsert { facet }.execute(db)
+    }
+    try await iphone.sync()
+    try await ipad.receiveCloud(of: iphone)
+    #expect(try await ipad.database.read { try Facet.find(facetID).fetchOne($0)?.name } == "Phone edit")
+  }
+
+  @Test func freshDeviceKeepsAIPreferencesAndMergesAnEarlyEdit() async throws {
+    let ipad = try SyncTestDevice()
+    try await ipad.launch()
+    try await ipad.sync()
+    try await ipad.database.write { db in
+      var settings = try AISettingsRepository.currentSettings(in: db)
+      settings.tasteProfile = "Bold"
+      settings.chefItUpPreference = "Crisp"
+      try AISettingsRepository.save(settings, in: db)
+    }
+    try await ipad.sync()
+    let iphone = try SyncTestDevice(cloudOf: ipad)
+    await YesChefDataPasses.runIfNeeded(in: iphone.database)
+    try await iphone.database.write { db in
+      let opened = try AISettingsRepository.currentSettings(in: db)
+      var edited = opened
+      edited.serveWithPreference = "Greens"
+      _ = try AISettingsRepository.save(edited, opened: opened, in: db, now: t0)
+    }
+    try await iphone.launch()
+    try await iphone.sync()
+    try await ipad.receiveCloud(of: iphone)
+    for device in [ipad, iphone] {
+      let settings = try await device.database.read { try AISettingsRepository.currentSettings(in: $0) }
+      #expect(settings.tasteProfile == "Bold")
+      #expect(settings.chefItUpPreference == "Crisp")
+      #expect(settings.serveWithPreference == "Greens")
+    }
+  }
+
+  @Test func sentDefaultsAreNeverMarkedAgain() async throws {
+    let device = try SyncTestDevice()
+    try await device.launch()
+    try await device.sync()
+    try await device.database.write { db in
+      let facet = try #require(try Facet.fetchAll(db).first)
+      let before = try Int64.fetchOne(db, sql: """
+        SELECT userModificationTime FROM sqlitedata_icloud_metadata
+        WHERE recordType = 'facets' AND recordPrimaryKey = ?
+        """, arguments: [facet.id.uuidString.lowercased()])
+      try DefaultSyncMarks.markSeeded([facet.id], table: Facet.tableName, in: db)
+      let after = try Int64.fetchOne(db, sql: """
+        SELECT userModificationTime FROM sqlitedata_icloud_metadata
+        WHERE recordType = 'facets' AND recordPrimaryKey = ?
+        """, arguments: [facet.id.uuidString.lowercased()])
+      #expect(before != nil)
+      #expect(after == before)
+    }
+  }
+
+  @Test func freshDeviceKeepsAIPreferencesWithoutAnEdit() async throws {
+    let ipad = try SyncTestDevice()
+    try await ipad.launch()
+    try await ipad.sync()
+    try await ipad.database.write { db in
+      var settings = try AISettingsRepository.currentSettings(in: db)
+      settings.tasteProfile = "Bright"
+      settings.readerFeedbackPreference = "Focus on timing"
+      try AISettingsRepository.save(settings, in: db)
+    }
+    try await ipad.sync()
+    let iphone = try SyncTestDevice(cloudOf: ipad)
+    try await iphone.launch()
+    try await iphone.sync()
+    try await ipad.receiveCloud(of: iphone)
+    for device in [ipad, iphone] {
+      let settings = try await device.database.read { try AISettingsRepository.currentSettings(in: $0) }
+      #expect(settings.tasteProfile == "Bright")
+      #expect(settings.readerFeedbackPreference == "Focus on timing")
+    }
+  }
+
   @Test func savingAnOpenEditorKeepsAnIngredientAddedOnAnotherDevice() async throws {
     let ipad = try SyncTestDevice()
     try await ipad.launch()
@@ -482,7 +589,7 @@ final class SyncTestDevice {
   /// What `startIfManuallyEnabled` does: the data passes, then the engine's start.
   func launch() async throws {
     await YesChefDataPasses.runIfNeeded(in: database)
-    try await engine.start()
+    try await DefaultSyncMarks.start(in: database) { try await engine.start() }
     if let pendingCloud { copyCloud(from: pendingCloud) }
   }
 

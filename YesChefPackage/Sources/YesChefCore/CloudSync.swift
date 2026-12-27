@@ -150,8 +150,7 @@ public enum YesChefCloudSync {
           try await gate.start {
             if let startSyncEngine { try await startSyncEngine() }
             else {
-              @Dependency(\.defaultSyncEngine) var engine
-              try await engine.start()
+              try await startEnginePreservingDefaults()
             }
             started = true
           }
@@ -165,6 +164,12 @@ public enum YesChefCloudSync {
       await purgeRetiredRecordTypesWhenIdle()
     }
     return result
+  }
+
+  private static func startEnginePreservingDefaults() async throws {
+    @Dependency(\.defaultDatabase) var database
+    @Dependency(\.defaultSyncEngine) var engine
+    try await DefaultSyncMarks.start(in: database) { try await engine.start() }
   }
 
   public static func prepareLaunchDataPasses() async {
@@ -274,8 +279,7 @@ public enum YesChefCloudSync {
           try await gate.start {
             if let startSyncEngine { try await startSyncEngine() }
             else {
-              @Dependency(\.defaultSyncEngine) var engine
-              try await engine.start()
+              try await startEnginePreservingDefaults()
             }
             started = true
           }

@@ -181,28 +181,25 @@ final class AISettingsModel {
 
   func savePreferencesButtonTapped() {
     guard !hasInvalidCustomModel else { return }
-    let settings = AISettingsRecord(
-      id: AISettingsRepository.singletonID,
-      tasteProfile: tasteProfile,
-      chefItUpPreference: chefItUpPreference,
-      serveWithPreference: serveWithPreference,
-      makeAheadPrepPlanPreference: makeAheadPrepPlanPreference,
-      complementsPreference: complementsPreference,
-      captureToNotePreference: captureToNotePreference,
-      readerFeedbackPreference: readerFeedbackPreference,
-      dateModified: now
-    )
+    var settings = savedPreferences
+    settings.tasteProfile = tasteProfile
+    settings.chefItUpPreference = chefItUpPreference
+    settings.serveWithPreference = serveWithPreference
+    settings.makeAheadPrepPlanPreference = makeAheadPrepPlanPreference
+    settings.complementsPreference = complementsPreference
+    settings.captureToNotePreference = captureToNotePreference
+    settings.readerFeedbackPreference = readerFeedbackPreference
+    let opened = savedPreferences
+    let edited = settings
+    let date = now
     do {
-      try database.write { db in
-        try AISettingsRepository.save(settings, in: db)
+      let saved = try database.write { db in
+        try AISettingsRepository.save(edited, opened: opened, in: db, now: date)
       }
-      for provider in providers {
-        modelPreference.set(
-          preferenceToSave(for: provider),
-          provider
-        )
+      for provider in providers where preferenceToSave(for: provider) != savedModels[provider] {
+        modelPreference.set(preferenceToSave(for: provider), provider)
       }
-      savedPreferences = settings
+      apply(saved)
       editingCustom.removeAll()
       updateSavedModels()
     } catch {

@@ -15,7 +15,7 @@ extension RecipeCoreTests {
       let sectionID = SampleUUIDSequence.uuid(91_002)
       let lineID = SampleUUIDSequence.uuid(91_003)
       try await database.write { db in
-        try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_metadata" ("recordPrimaryKey" TEXT NOT NULL, "recordType" TEXT NOT NULL, "lastKnownServerRecord" BLOB, "hasLastKnownServerRecord" INTEGER NOT NULL DEFAULT 0, "_lastKnownServerRecordAllFields" BLOB, PRIMARY KEY ("recordPrimaryKey", "recordType"))"#)
+        try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_metadata" ("userModificationTime" INTEGER NOT NULL DEFAULT 0, "recordPrimaryKey" TEXT NOT NULL, "recordType" TEXT NOT NULL, "lastKnownServerRecord" BLOB, "hasLastKnownServerRecord" INTEGER NOT NULL DEFAULT 0, "_lastKnownServerRecordAllFields" BLOB, PRIMARY KEY ("recordPrimaryKey", "recordType"))"#)
         try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_recordTypes" ("tableName" TEXT NOT NULL)"#)
         try Recipe.insert { Recipe(id: recipeID, title: "Range", dateCreated: .distantPast, dateModified: .distantPast) }.execute(db)
         try IngredientSection.insert { IngredientSection(id: sectionID, recipeID: recipeID, sortOrder: 0) }.execute(db)
@@ -54,7 +54,7 @@ extension RecipeCoreTests {
       archiver.encode("confirmed" as NSString, forKey: "ETag")
       let confirmedRecord = archiver.encodedData
       try await database.write { db in
-        try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_metadata" ("recordPrimaryKey" TEXT NOT NULL, "recordType" TEXT NOT NULL, "lastKnownServerRecord" BLOB, "hasLastKnownServerRecord" INTEGER NOT NULL DEFAULT 0, "_lastKnownServerRecordAllFields" BLOB, PRIMARY KEY ("recordPrimaryKey", "recordType"))"#)
+        try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_metadata" ("userModificationTime" INTEGER NOT NULL DEFAULT 0, "recordPrimaryKey" TEXT NOT NULL, "recordType" TEXT NOT NULL, "lastKnownServerRecord" BLOB, "hasLastKnownServerRecord" INTEGER NOT NULL DEFAULT 0, "_lastKnownServerRecordAllFields" BLOB, PRIMARY KEY ("recordPrimaryKey", "recordType"))"#)
         try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_recordTypes" ("tableName" TEXT NOT NULL)"#)
         try db.execute(sql: "INSERT INTO localDataPassState (id, version) VALUES (1, ?)", arguments: [YesChefDataPasses.currentVersion])
         try Recipe.insert { Recipe(id: recipeID, title: "Queued", dateCreated: .distantPast, dateModified: .distantPast) }.execute(db)
@@ -82,7 +82,7 @@ extension RecipeCoreTests {
     func failureLeavesVersionUnchangedAndLaterPassesRun() async throws {
       @Dependency(\.defaultDatabase) var database
       try await database.write { db in
-        try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_metadata" ("recordPrimaryKey" TEXT NOT NULL, "recordType" TEXT NOT NULL, "lastKnownServerRecord" BLOB, "hasLastKnownServerRecord" INTEGER NOT NULL DEFAULT 0, "_lastKnownServerRecordAllFields" BLOB, PRIMARY KEY ("recordPrimaryKey", "recordType"))"#)
+        try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_metadata" ("userModificationTime" INTEGER NOT NULL DEFAULT 0, "recordPrimaryKey" TEXT NOT NULL, "recordType" TEXT NOT NULL, "lastKnownServerRecord" BLOB, "hasLastKnownServerRecord" INTEGER NOT NULL DEFAULT 0, "_lastKnownServerRecordAllFields" BLOB, PRIMARY KEY ("recordPrimaryKey", "recordType"))"#)
         try db.execute(sql: #"CREATE TABLE IF NOT EXISTS "sqlitedata_icloud_recordTypes" ("tableName" TEXT NOT NULL)"#)
         try db.execute(sql: "INSERT INTO localDataPassState (id, version) VALUES (1, 0)")
         let recipeID = SampleUUIDSequence.uuid(92_001)
