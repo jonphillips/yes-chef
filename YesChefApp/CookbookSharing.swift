@@ -1,5 +1,6 @@
 import CloudKit
 import CloudSyncKit
+import Dependencies
 import SwiftUI
 import SQLiteData
 import UIKit
@@ -98,6 +99,7 @@ struct CookbookSharingController: UIViewControllerRepresentable {
 final class CookbookAppDelegate: NSObject, UIApplicationDelegate {
   private var databaseSuspensionController: DatabaseSuspensionController?
   private let backgroundCheck = BackgroundCheckStore()
+  @Dependency(\.date.now) private var now
 
   func application(
     _ application: UIApplication,
@@ -121,14 +123,14 @@ final class CookbookAppDelegate: NSObject, UIApplicationDelegate {
       completion(.noData)
       return
     }
-    let attempt = backgroundCheck.began(at: Date())
+    let attempt = backgroundCheck.began(at: now)
     Task {
       let result = await controller.handleRemoteNotification(
         start: { _ = await YesChefCloudSync.startForBackgroundWake() }
       )
       switch result {
       case .fetched:
-        backgroundCheck.finished(attempt, at: Date())
+        backgroundCheck.finished(attempt, at: now)
         completion(.newData)
       case .noData:
         backgroundCheck.cancel(attempt)

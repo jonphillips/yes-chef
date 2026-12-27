@@ -40,4 +40,35 @@ struct BackgroundCheckStoreTests {
     store.cancel(ignored)
     #expect(store.check == .finished(later))
   }
+
+  @Test
+  func overlappingPushesThatNeedNoFetchChangeNothing() throws {
+    let suite = "BackgroundCheckStoreTests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let earlier = Date(timeIntervalSince1970: 1)
+    let store = BackgroundCheckStore(defaults: defaults)
+    store.finished(store.began(at: earlier), at: earlier)
+
+    let first = store.began(at: Date(timeIntervalSince1970: 2))
+    let second = store.began(at: Date(timeIntervalSince1970: 3))
+    store.cancel(first)
+    store.cancel(second)
+    #expect(BackgroundCheckStore(defaults: defaults).check == .finished(earlier))
+  }
+
+  @Test
+  func finishedPushShowsOnceANewerOneNeedsNoFetch() throws {
+    let suite = "BackgroundCheckStoreTests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let store = BackgroundCheckStore(defaults: defaults)
+    let first = store.began(at: Date(timeIntervalSince1970: 1))
+    let second = store.began(at: Date(timeIntervalSince1970: 2))
+    let finished = Date(timeIntervalSince1970: 3)
+    store.finished(first, at: finished)
+    #expect(store.check == .unfinished(Date(timeIntervalSince1970: 2)))
+    store.cancel(second)
+    #expect(BackgroundCheckStore(defaults: defaults).check == .finished(finished))
+  }
 }

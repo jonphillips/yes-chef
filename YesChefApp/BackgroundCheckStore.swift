@@ -20,22 +20,19 @@ final class BackgroundCheckStore {
     }
   }
 
-  struct Record {
-    let id: UUID
-    let date: Date
-    var finished: Bool
-
-    var check: Check { finished ? .finished(date) : .unfinished(date) }
-  }
-
+  /// One push. It means something only to the store that began it.
   struct Attempt {
-    let id: UUID
-    let previous: Record?
+    fileprivate let id: Int
   }
 
   private let defaults: UserDefaults
   private let key = "backgroundCheck"
   private(set) var check: Check
+
+  /// This process's pushes in arrival order. The last one is shown, and `previous` when there is none.
+  @ObservationIgnored private var attempts: [(id: Int, check: Check)] = []
+  @ObservationIgnored private var previous: Check = .none
+  @ObservationIgnored private var nextID = 0
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
@@ -43,43 +40,47 @@ final class BackgroundCheckStore {
     reload()
   }
 
+  /// Saved as unfinished straight away, so a push that runs out of time still shows if iOS ends the process.
   func began(at date: Date) -> Attempt {
-    let previous = record
-    let id = UUID()
-    save(Record(id: id, date: date, finished: false))
-    return Attempt(id: id, previous: previous)
+    if attempts.isEmpty { previous = stored }
+    nextID += 1
+    attempts.append((id: nextID, check: .unfinished(date)))
+    save()
+    return Attempt(id: nextID)
   }
 
   func finished(_ attempt: Attempt, at date: Date) {
-    guard record?.id == attempt.id else { return }
-    save(Record(id: attempt.id, date: date, finished: true))
+    guard let index = attempts.firstIndex(where: { $0.id == attempt.id }) else { return }
+    attempts[index].check = .finished(date)
+    // Nothing older than a finished push can be shown again.
+    attempts.removeFirst(index)
+    save()
   }
 
+  /// The push needed no fetch, so it leaves no trace.
   func cancel(_ attempt: Attempt) {
-    guard record?.id == attempt.id else { return }
-    save(attempt.previous)
+    attempts.removeAll { $0.id == attempt.id }
+    save()
   }
 
   func reload() {
-    check = record?.check ?? .none
+    check = stored
   }
 
-  private var record: Record? {
+  private var stored: Check {
     guard let values = defaults.dictionary(forKey: key),
-      let id = values["id"] as? String, let uuid = UUID(uuidString: id),
       let date = values["date"] as? Date, let finished = values["finished"] as? Bool
-    else { return nil }
-    return Record(id: uuid, date: date, finished: finished)
+    else { return .none }
+    return finished ? .finished(date) : .unfinished(date)
   }
 
-  private func save(_ record: Record?) {
-    if let record {
-      defaults.set(["id": record.id.uuidString, "date": record.date, "finished": record.finished] as [String: Any],
-        forKey: key)
-    } else {
-      defaults.removeObject(forKey: key)
+  private func save() {
+    check = attempts.last?.check ?? previous
+    switch check {
+    case .none: defaults.removeObject(forKey: key)
+    case .finished(let date): defaults.set(["date": date, "finished": true] as [String: Any], forKey: key)
+    case .unfinished(let date): defaults.set(["date": date, "finished": false] as [String: Any], forKey: key)
     }
-    check = record?.check ?? .none
   }
 }
 

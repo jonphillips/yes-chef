@@ -65,7 +65,6 @@ private struct SyncStatusDot: View {
 /// The tap-through detail: the human summary, the reason / pending count, and the
 /// primary action — "Turn on sync" when the gate is off, "Try again" otherwise.
 struct SyncStatusDetailView: View {
-  @Environment(\.scenePhase) private var scenePhase
   let model: SyncHealthModel
   let activityRecorder: SyncActivityRecorder
   @Environment(\.dismiss) private var dismiss
@@ -423,8 +422,11 @@ struct SyncStatusDetailView: View {
       }
       .navigationTitle("Sync")
       .onAppear { model.backgroundCheck.reload() }
-      .onChange(of: scenePhase) { _, phase in
-        if phase == .active { model.backgroundCheck.reload() }
+      // The app delegate's store writes the record, and a fetch can finish after the app opens.
+      .onReceive(
+        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)
+      ) { _ in
+        model.backgroundCheck.reload()
       }
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
