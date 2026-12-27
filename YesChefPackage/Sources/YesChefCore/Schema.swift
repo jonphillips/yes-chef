@@ -1689,6 +1689,11 @@ public enum YesChefDataPasses {
         AppLog.dataIntegrity.notice("editing-value-repair ratings=\(audit.ratings, privacy: .public) totals=\(audit.totals, privacy: .public)")
       }),
       ("sync repair", { db in
+        // A store without a sync engine has no CloudKit metadata to repair.
+        guard try Int.fetchOne(db, sql: """
+          SELECT count(*) FROM sqlite_schema
+          WHERE type = 'table' AND name = 'sqlitedata_icloud_metadata'
+          """) == 1 else { return }
         try db.inSavepoint {
           let states = try recipeSyncMetadataStates(for: Recipe.tableName, in: db)
           let tables = Set(try String.fetchAll(db, sql: #"SELECT "tableName" FROM "sqlitedata_icloud_recordTypes""#))

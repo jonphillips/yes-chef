@@ -52,6 +52,14 @@ final class SyncHealthModel {
   private let untrackedRowsStore: UntrackedICloudRowsStore
   private let missingRowsReuploader: (@MainActor ([CloudSyncMissingRow]) async throws -> Int)?
   private let untrackedRowsReregistrar: (@MainActor ([CloudSyncUntrackedRow]) async throws -> Int)?
+  struct EngineSignals {
+    var running: Bool
+    var sending: Bool
+    var fetching: Bool
+  }
+
+  private let syncEnabled: @MainActor () -> Bool
+  private let readEngineSignals: (@MainActor () -> EngineSignals)?
   private let reportReader: @MainActor (Bool, Bool, Bool, SyncFailureVerdictCache) async throws -> (SyncFailureReport, SyncFailureVerdictCache)
   private let reportCheckIssue: @MainActor (String) -> Void
   private let accountStatusReader: @Sendable () async throws -> CKAccountStatus
@@ -79,6 +87,8 @@ final class SyncHealthModel {
     defaults: UserDefaults = .standard,
     missingRowsReuploader: (@MainActor ([CloudSyncMissingRow]) async throws -> Int)? = nil,
     untrackedRowsReregistrar: (@MainActor ([CloudSyncUntrackedRow]) async throws -> Int)? = nil,
+    syncEnabled: @escaping @MainActor () -> Bool = { YesChefCloudSync.isManuallyEnabled() },
+    engineSignals: (@MainActor () -> EngineSignals)? = nil,
     reportReader: @escaping @MainActor (Bool, Bool, Bool, SyncFailureVerdictCache) async throws -> (SyncFailureReport, SyncFailureVerdictCache) = {
       running, sending, fetching, cache in
       @Dependency(\.defaultDatabase) var database
@@ -97,13 +107,15 @@ final class SyncHealthModel {
     untrackedRowsStore = untrackedStore
     self.missingRowsReuploader = missingRowsReuploader
     self.untrackedRowsReregistrar = untrackedRowsReregistrar
+    self.syncEnabled = syncEnabled
+    self.readEngineSignals = engineSignals
     self.reportCheckIssue = reportCheckIssue
     self.reportReader = reportReader
     self.accountStatusReader = accountStatusReader
     missingRows = store.rows
     untrackedRows = untrackedStore.rows
     health = SyncHealth(
-      isManuallyEnabled: YesChefCloudSync.isManuallyEnabled(),
+      isManuallyEnabled: syncEnabled(),
       account: .couldNotDetermine,
       isEngineRunning: false,
       pendingChangeCount: 0,
@@ -135,7 +147,7 @@ final class SyncHealthModel {
   }
 
   private func refreshOnce() async {
-    let isManuallyEnabled = YesChefCloudSync.isManuallyEnabled()
+    let isManuallyEnabled = syncEnabled()
     if !isManuallyEnabled {
       missingRowsStore.clear()
       missingRows = []
@@ -145,12 +157,13 @@ final class SyncHealthModel {
       missingRows = missingRowsStore.rows
       untrackedRows = untrackedRowsStore.rows
     }
-    let isEngineRunning = syncEngine.isRunning
+    let signals = engineSignals
+    let isEngineRunning = signals.running
     // The download counterpart to the pending (upload) count: true while the engine is
     // pulling changes down. Without it a fresh device pulling a large library reads
     // "Up to date" the instant the first batch lands (ADR-0028). Only meaningful while
     // running.
-    let isFetchingChanges = isEngineRunning && syncEngine.isFetchingChanges
+    let isFetchingChanges = isEngineRunning && signals.fetching
     let account = await currentAccountStatus()
     // The pending-changes table only exists once sync has run; querying it while the
     // gate is off can throw "no such table", so skip it — the status is `.disabled`
@@ -477,9 +490,10 @@ final class SyncHealthModel {
 
   func currentSyncFailureReport(isEngineRunning: Bool) async -> SyncFailureReport? {
     do {
+      let signals = engineSignals
       let result = try await reportReader(
-        isEngineRunning, isEngineRunning && syncEngine.isSendingChanges,
-        isEngineRunning && syncEngine.isFetchingChanges, syncFailureVerdictCache
+        isEngineRunning, isEngineRunning && signals.sending,
+        isEngineRunning && signals.fetching, syncFailureVerdictCache
       )
       syncFailureVerdictCache = result.1
       syncFailureReportError = nil
@@ -642,6 +656,15 @@ final class SyncHealthModel {
   private func currentPendingCount() async -> Int {
     (try? await YesChefCloudSync.pendingRecordZoneChangeCount(in: database)) ?? 0
   }
+}
+
+extension SyncHealthModel {
+  private var engineSignals: EngineSignals {
+    if let readEngineSignals { return readEngineSignals() }
+    return EngineSignals(running: syncEngine.isRunning, sending: syncEngine.isSendingChanges,
+      fetching: syncEngine.isFetchingChanges)
+  }
+
 }
 
 extension SyncHealthModel {

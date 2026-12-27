@@ -104,6 +104,11 @@ struct TwoDeviceSyncTests {
     }
     try await ipad.sync()
     let iphone = try SyncTestDevice(cloudOf: ipad)
+    await YesChefDataPasses.runIfNeeded(in: iphone.database)
+    try await iphone.database.write { db in
+      let opened = try AISettingsRepository.currentSettings(in: db)
+      _ = try AISettingsRepository.save(opened, opened: opened, in: db, now: t0)
+    }
     try await iphone.launch()
     try await iphone.sync()
     try await ipad.receiveCloud(of: iphone)
@@ -566,6 +571,68 @@ struct TwoDeviceSyncTests {
     #expect(item?.title == "Recipe 2")
     #expect(item?.recipeID == UUID(2))
   }
+}
+
+extension TwoDeviceSyncTests {
+  @Test func fetchingBeforeSendingKeepsTheHiddenLabel() async throws {
+    let ipad = try SyncTestDevice()
+    try await ipad.launch()
+    try await ipad.sync()
+    let id = try await ipad.database.write { db in
+      let category = try #require(try Category.fetchAll(db).first)
+      try CategoryRepository.setCategoryHidden(categoryID: category.id, hidden: true, in: db)
+      return category.id
+    }
+    try await ipad.sync()
+    let iphone = try SyncTestDevice(cloudOf: ipad)
+    try await iphone.launch()
+    try await iphone.engine.private.fetchChanges(CKSyncEngine.FetchChangesOptions())
+    try await iphone.sync()
+    try await ipad.receiveCloud(of: iphone)
+    #expect(try await ipad.database.read { try Category.find(id).fetchOne($0)?.hidden } == true)
+    #expect(try await iphone.database.read { try Category.find(id).fetchOne($0)?.hidden } == true)
+  }
+
+  @Test func savingPreferencesAfterSyncKeepsOtherFields() async throws {
+    let ipad = try SyncTestDevice()
+    try await ipad.launch()
+    try await ipad.sync()
+    try await ipad.database.write { db in
+      let opened = try AISettingsRepository.currentSettings(in: db)
+      var edited = opened
+      edited.tasteProfile = "Bright"
+      _ = try AISettingsRepository.save(edited, opened: opened, in: db, now: t0)
+    }
+    try await ipad.sync()
+    let iphone = try SyncTestDevice(cloudOf: ipad)
+    try await iphone.launch()
+    try await iphone.sync()
+    try await iphone.database.write { db in
+      let opened = try AISettingsRepository.currentSettings(in: db)
+      var edited = opened
+      edited.serveWithPreference = "Greens"
+      _ = try AISettingsRepository.save(edited, opened: opened, in: db, now: t0)
+    }
+    try await iphone.sync()
+    try await ipad.receiveCloud(of: iphone)
+    let saved = try await ipad.database.read { try AISettingsRepository.currentSettings(in: $0) }
+    #expect(saved.tasteProfile == "Bright")
+    #expect(saved.serveWithPreference == "Greens")
+  }
+
+  @Test func seedsWithoutSyncMetadata() async throws {
+    let database = try syncTestDatabase()
+    #expect(try await database.read { try DefaultSyncMarks.isAvailable(in: $0) } == false)
+    await YesChefDataPasses.runIfNeeded(in: database)
+    let (facets, categories, settings) = try await database.read { db in
+      (try Facet.fetchCount(db), try Category.fetchCount(db), try AISettingsRecord.fetchAll(db))
+    }
+    #expect(facets > 0)
+    #expect(categories > 0)
+    #expect(settings.count == 1)
+    #expect(settings.first?.id == AISettingsRepository.singletonID)
+  }
+
 }
 
 private let t0 = Date(timeIntervalSinceReferenceDate: 813_000_000)
