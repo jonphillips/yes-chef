@@ -368,9 +368,6 @@ extension RecipeRepository {
       draftSections: draft.instructionSections,
       existingSections: existingDetail?.instructionSections ?? [],
       existingSteps: existingDetail?.instructionSteps ?? [],
-      preservesExistingOrder: existingDetail.map {
-        RecipeEditorDraft.instructionSectionDrafts(from: $0) == draft.instructionSections
-      } ?? false,
       recipeID: recipeID,
       uuid: uuid
     )
@@ -985,7 +982,6 @@ private extension String {
       .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
       .filter { !$0.isEmpty }
   }
-
 }
 
 func reconcileIngredientLines(

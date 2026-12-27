@@ -51,8 +51,8 @@ extension RecipeRepository {
     }
     return result
   }
-
 }
+
 private extension String {
   var noteParagraphs: [String] {
     components(separatedBy: "\n\n")

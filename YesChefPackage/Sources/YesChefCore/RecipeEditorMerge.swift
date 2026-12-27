@@ -117,7 +117,8 @@ private enum TextKey: Hashable {
   case added(Occurrence)
 }
 
-/// Match unchanged lines to their positions in the opened copy, including repeated text.
+/// Match lines to their positions in the opened copy: unchanged runs first, so repeated text lines up,
+/// then lines that moved. What's left was typed.
 private func alignedText(_ lines: [String], with before: [String]) -> [TextKey] {
   var lengths = Array(repeating: Array(repeating: 0, count: lines.count + 1), count: before.count + 1)
   for i in before.indices.reversed() {
@@ -139,9 +140,13 @@ private func alignedText(_ lines: [String], with before: [String]) -> [TextKey] 
       j += 1
     }
   }
+  var unmatched = before.indices.filter { !matches.values.contains($0) }
   var counts: [String: Int] = [:]
   return lines.enumerated().map { index, text in
     if let match = matches[index] { return .original(match) }
+    if let moved = unmatched.firstIndex(where: { before[$0] == text }) {
+      return .original(unmatched.remove(at: moved))
+    }
     let number = counts[text, default: 0]
     counts[text] = number + 1
     return .added(Occurrence(text: text, number: number))
@@ -156,6 +161,8 @@ private func mergeInstructions(
   if edited == opened { return current }
   if current == opened { return edited }
   let before = Dictionary(uniqueKeysWithValues: opened.map { ($0.id, $0) })
+  // A recipe with no sections opens on a blank card, under a new ID each time it's read.
+  let current = current.filter { before[$0.id] != nil || !$0.name.isEmpty || !$0.text.isEmpty }
   let latest = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
   let local = Dictionary(uniqueKeysWithValues: edited.map { ($0.id, $0) })
   let retaining = Set((current + edited).compactMap { section -> UUID? in
@@ -203,12 +210,15 @@ private func mergeIngredients(
   if edited == opened { return current }
   if current == opened { return edited }
   let before = Dictionary(uniqueKeysWithValues: opened.map { ($0.id, $0) })
+  // A recipe with no sections opens on a blank card, under a new ID each time it's read.
+  let current = current.filter { before[$0.id] != nil || !$0.name.isEmpty || !$0.text.isEmpty }
   let latest = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
   let local = Dictionary(uniqueKeysWithValues: edited.map { ($0.id, $0) })
   let retaining = Set((current + edited).compactMap { section -> UUID? in
     guard let old = before[section.id],
-      (local[section.id] == nil || latest[section.id] == nil),
-      ingredientKeys(section).contains(where: { key in !ingredientKeys(old).contains(where: { $0.0 == key.0 }) })
+      local[section.id] == nil || latest[section.id] == nil,
+      section.name != old.name
+        || !Set(ingredientKeys(section).map(\.0)).isSubset(of: ingredientKeys(old).map(\.0))
     else { return nil }
     return section.id
   })
@@ -224,9 +234,14 @@ private func mergeIngredients(
   let originalLocations = locations(opened)
   let editedLocations = locations(edited)
   let currentLocations = locations(current)
+  // Across every section, so a line you moved still takes the row's text.
+  let values = Dictionary(
+    (current + edited + opened).flatMap(ingredientKeys).compactMap { key, line in line.map { (key, $0) } },
+    uniquingKeysWith: { first, _ in first }
+  )
   let order = mergeOrder(edited.map(\.id), opened.map(\.id), current.map(\.id), retaining: retaining)
   return order.compactMap { id in
-    guard let old = before[id] else { return local[id] ?? latest[id] }
+    let old = before[id] ?? RecipeEditorIngredientSectionDraft(id: id)
     let edit = local[id]
     let now = latest[id]
     guard var section = edit ?? now else { return nil }
@@ -235,10 +250,6 @@ private func mergeIngredients(
     let editedLines = edit.map(ingredientKeys) ?? []
     let currentLines = now.map(ingredientKeys) ?? []
     let keys = mergeOrder(editedLines.map(\.0), oldLines.map(\.0), currentLines.map(\.0))
-    let values = Dictionary((currentLines + editedLines + oldLines).compactMap { key, line in
-      line.map { (key, $0) }
-    },
-      uniquingKeysWith: { first, _ in first })
     let kept = keys.filter { key in
       guard case let .id(lineID) = key else { return true }
       let original = originalLocations[lineID]

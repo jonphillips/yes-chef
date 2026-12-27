@@ -220,6 +220,84 @@ extension RecipeCoreTests {
       #expect(merged.ingredientSections[0].lineDrafts.first?.id == salt)
     }
 
+    @Test func aLineMovedHereAndSplitOrRetypedThereAppearsOnceWhereYouPutIt() {
+      let soup = UUID(), finish = UUID(), sauce = UUID(), water = UUID(), salt = UUID(), oil = UUID()
+      func card(_ id: UUID, _ name: String, _ lines: [(UUID, String)]) -> RecipeEditorIngredientSectionDraft {
+        .init(id: id, name: name, text: lines.map(\.1).joined(separator: "\n"),
+          lineDrafts: lines.enumerated().map { .init(id: $1.0, originalText: $1.1, sortOrder: $0) })
+      }
+      var opened = RecipeEditorDraft()
+      opened.ingredientSections = [
+        card(soup, "Soup", [(water, "Water"), (salt, "Salt")]), card(finish, "Finish", [(oil, "Oil")]),
+      ]
+      var edited = opened
+      edited.ingredientSections = [
+        card(soup, "Soup", [(water, "Water")]), card(finish, "Finish", [(oil, "Oil"), (salt, "Salt")]),
+      ]
+      var split = opened
+      split.ingredientSections = [
+        card(soup, "Soup", [(water, "Water")]), card(sauce, "Sauce", [(salt, "Salt")]),
+        card(finish, "Finish", [(oil, "Oil")]),
+      ]
+      let afterSplit = RecipeEditorDraft.merging(edited, opened: opened, current: split).ingredientSections
+      #expect(afterSplit.map(\.name) == ["Soup", "Sauce", "Finish"])
+      #expect(afterSplit.map(\.text) == ["Water", "", "Oil\nSalt"])
+
+      var retyped = opened
+      retyped.ingredientSections[0] = card(soup, "Soup", [(water, "Water"), (salt, "Sea salt")])
+      let afterRetype = RecipeEditorDraft.merging(edited, opened: opened, current: retyped).ingredientSections
+      #expect(afterRetype.map(\.text) == ["Water", "Oil\nSea salt"])
+      #expect(afterRetype[1].lineDrafts.last?.id == salt)
+    }
+
+    @Test func aSectionRenamedHereStaysWhenRemovedElsewhere() {
+      let line = UUID()
+      var opened = RecipeEditorDraft()
+      opened.ingredientSections = [
+        .init(name: "Soup"),
+        .init(name: "Sauce", text: "Salt", lineDrafts: [.init(id: line, originalText: "Salt", sortOrder: 0)]),
+      ]
+      var edited = opened
+      edited.ingredientSections[1].name = "Gravy"
+      var current = opened
+      current.ingredientSections.remove(at: 1)
+      let merged = RecipeEditorDraft.merging(edited, opened: opened, current: current)
+      #expect(merged.ingredientSections.map(\.name) == ["Soup", "Gravy"])
+      #expect(merged.ingredientSections.map(\.text) == ["", ""])
+    }
+
+    @Test func mergingKeepsARepeatAddedElsewhereWhenYouMoveItsTwin() {
+      let opened = RecipeEditorDraft(noteText: "Stir\n\nBake\n\nStir\n\nRest\n\nServe")
+      var edited = opened
+      edited.noteText = "Bake\n\nStir\n\nStir\n\nRest\n\nServe"
+      var current = opened
+      current.noteText = "Stir\n\nBake\n\nStir\n\nServe\n\nRest\n\nStir"
+      let merged = RecipeEditorDraft.merging(edited, opened: opened, current: current)
+      #expect(merged.noteText.components(separatedBy: "\n\n").filter { $0 == "Stir" }.count == 3)
+    }
+
+    @Test func savingARecipeThatHadNoSectionsKeepsWhatYouTyped() throws {
+      @Dependency(\.defaultDatabase) var database
+      let now = Date(timeIntervalSince1970: 100)
+      try database.write { db in
+        for text in ["", "Salt"] {
+          let id = try RecipeRepository.save(draft: .init(title: "Soup"), in: db, now: now, uuid: { UUID() })
+          let opened = RecipeEditorDraft(detail: try #require(try RecipeRepository.fetchDetail(recipeID: id, in: db)))
+          var edited = opened
+          edited.ingredientSections[0].name = "Sauce"
+          edited.ingredientSections[0].text = text
+          edited.instructionSections[0].text = "Stir"
+          _ = try RecipeRepository.save(draft: edited, opened: opened, in: db, now: now, uuid: { UUID() })
+          let saved = try #require(try RecipeRepository.fetchDetail(recipeID: id, in: db))
+          #expect(saved.ingredientSections.map(\.name) == ["Sauce"])
+          #expect(saved.ingredientSections.map(\.sortOrder) == [0])
+          #expect(saved.ingredientLines.map(\.originalText) == (text.isEmpty ? [] : [text]))
+          #expect(saved.instructionSections.map(\.sortOrder) == [0])
+          #expect(saved.instructionSteps.map(\.text) == ["Stir"])
+        }
+      }
+    }
+
     @Test func savingPreservesCurrentMetadataAndMergesOppositeLabelChanges() throws {
       @Dependency(\.defaultDatabase) var database
       let now = Date(timeIntervalSince1970: 100)
@@ -277,7 +355,6 @@ extension RecipeCoreTests {
         #expect(try Recipe.fetchAll(db).contains { $0.rating == 2 })
       }
     }
-
   }
 
   @Test func savingPreservesMultilineNotesAndImportedLineOrder() throws {
