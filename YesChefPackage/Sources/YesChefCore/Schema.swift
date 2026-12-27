@@ -1607,7 +1607,7 @@ private func recipeSyncMetadataStates(
 public enum YesChefDataPasses {
   // Raise codeVersion when the pass list changes. The file version independently re-runs passes
   // when promoted kitchen knowledge changes.
-  private static let codeVersion = 4
+  private static let codeVersion = 5
   public static var currentVersion: Int { codeVersion + BuiltInKnowledge.current.version }
 
   public static func runIfNeeded(in database: any DatabaseWriter) async {
@@ -1674,6 +1674,10 @@ public enum YesChefDataPasses {
       ("cuisine and course", { db in
         let audit = try RecipeRepository.backfillCuisineCourseFacets(in: db)
         if audit.hasFindings { AppLog.dataIntegrity.warning("\(audit.logSummary, privacy: .public)") }
+      }),
+      ("values lost to editing", { db in
+        let audit = try RecipeRepository.restoreValuesLostToEditing(in: db)
+        AppLog.dataIntegrity.notice("editing-value-repair ratings=\(audit.ratings, privacy: .public) totals=\(audit.totals, privacy: .public)")
       }),
       ("sync repair", { db in
         try db.inSavepoint {

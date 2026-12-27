@@ -7,6 +7,49 @@ import Testing
 
 @Suite(.serialized)
 struct TwoDeviceSyncTests {
+  @Test func savingAnOpenEditorKeepsAnIngredientAddedOnAnotherDevice() async throws {
+    let ipad = try SyncTestDevice()
+    try await ipad.launch()
+    let id = try await ipad.database.write { db in
+      try RecipeRepository.save(draft: .init(title: "Soup", ingredientText: "Salt"),
+        in: db, now: t0, uuid: { UUID() })
+    }
+    try await ipad.sync()
+    let iphone = try SyncTestDevice(cloudOf: ipad)
+    try await iphone.launch()
+    try await iphone.engine.private.fetchChanges(CKSyncEngine.FetchChangesOptions())
+    try await iphone.sync()
+    try await ipad.receiveCloud(of: iphone)
+    let opened = try await ipad.database.read { db in
+      RecipeEditorDraft(detail: try #require(try RecipeRepository.fetchDetail(recipeID: id, in: db)))
+    }
+    try await iphone.database.write { db in
+      let detail = try #require(try RecipeRepository.fetchDetail(recipeID: id, in: db))
+      let before = RecipeEditorDraft(detail: detail)
+      var edited = before
+      edited.favorite = true
+      edited.ingredientSections[0].text += "\nPepper"
+      _ = try RecipeRepository.save(draft: edited, opened: before, in: db, now: t0, uuid: { UUID() })
+    }
+    try await iphone.sync()
+    try await ipad.receiveCloud(of: iphone)
+    try await ipad.database.write { db in
+      var edited = opened
+      edited.title = "Stew"
+      _ = try RecipeRepository.save(draft: edited, opened: opened, in: db, now: t0, uuid: { UUID() })
+    }
+    try await ipad.sync()
+    try await iphone.receiveCloud(of: ipad)
+    for device in [ipad, iphone] {
+      let detail = try await device.database.read { db in
+        try #require(try RecipeRepository.fetchDetail(recipeID: id, in: db))
+      }
+      #expect(detail.recipe.title == "Stew")
+      #expect(detail.recipe.favorite)
+      #expect(Set(detail.ingredientLines.map(\.originalText)) == ["Salt", "Pepper"])
+    }
+  }
+
   @Test func addingASourceOnTwoDevicesShowsTheSameSource() async throws {
     let ipad = try SyncTestDevice()
     try await ipad.launch()

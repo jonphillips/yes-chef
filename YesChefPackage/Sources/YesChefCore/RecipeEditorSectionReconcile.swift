@@ -89,6 +89,7 @@ enum RecipeEditorSectionReconcile {
     draftSections: [RecipeEditorInstructionSectionDraft],
     existingSections: [InstructionSection],
     existingSteps: [InstructionStep],
+    preservesExistingOrder: Bool,
     recipeID: Recipe.ID,
     uuid: () -> UUID
   ) -> InstructionPlan {
@@ -103,10 +104,12 @@ enum RecipeEditorSectionReconcile {
         sectionID: draftSection.id,
         uuid: uuid
       )
-      let reconciled = RecipeRepository.reconcileInstructionSteps(
-        parsedSteps,
-        existing: existingStepsBySection[draftSection.id] ?? []
-      )
+      let existing = (existingStepsBySection[draftSection.id] ?? []).sorted { $0.sortOrder < $1.sortOrder }
+      let reconciled = if preservesExistingOrder && parsedSteps.map(\.text) == existing.map(\.text) {
+        existing
+      } else {
+        RecipeRepository.reconcileInstructionSteps(parsedSteps, existing: existing)
+      }
       guard !reconciled.isEmpty else { continue }
       sections.append(
         InstructionSection(
