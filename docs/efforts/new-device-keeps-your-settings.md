@@ -16,26 +16,31 @@ AI Settings is one shared row and works the same way, and its Save writes every 
 
 ## Decisions
 
-1. **A default this device made up is older than any real edit.** SQLiteData stores a row's edit time in
-   `sqlitedata_icloud_metadata.userModificationTime` and copies it onto each field it sends. After the data pass seeds
-   facets and labels (`audit.seededFacetIDs`, `seededCategoryIDs`), set it to **0** for those rows, in the same write and
-   only where `lastKnownServerRecord` is null. iCloud then wins every field it has, and a label iCloud lacks still
-   uploads. `RecipeSyncRepair` already updates this table the same way.
-2. **Keep the mark through the first start.** `SyncEngine.start()` on a store that has never synced runs
-   `UPDATE … SET id = id` on every table, which stamps every row as new. So in `YesChefCloudSync`, wrap both places that
-   call `engine.start()` (`startIfManuallyEnabled` and the redrain): read the rows still marked, start, then mark those
-   same rows again in one write. On a device that has synced there are none, and it does nothing.
-3. **AI Settings gets the same treatment.** The pass also inserts the default row when there is none, marked 0. A later
-   edit to one preference then sends only that field.
+*Decisions 1, 2, 3 and 5 were replaced on 2026-12-27, after Codex showed on #617 that one time for the whole row can't
+tell an edited field from an untouched default. Two early edits on two devices undid each other, and hiding a label
+before the first sync undid a rename.*
+
+1. **A default this device made up is older than any real edit, field by field.** SQLiteData sends a row by starting from
+   `sqlitedata_icloud_metadata._lastKnownServerRecordAllFields` and giving the row's edit time only to fields that differ
+   from it. A row iCloud has never sent has nothing there, so every field gets that time. After the data pass seeds facets
+   and labels (`audit.seededFacetIDs`, `seededCategoryIDs`), store a **baseline** there in the same write: a `CKRecord` of
+   the row as saved, every field at time **0**, only where `lastKnownServerRecord` is null. iCloud then wins every field you
+   haven't touched, an edit made before the first sync sends only that field, and a label iCloud lacks still uploads.
+2. **The first start leaves the baseline alone.** `SyncEngine.start()` on a store that has never synced touches every row,
+   which is harmless now: unchanged fields still match the baseline. But it also copies the stored record over the local
+   row (`updateLocalFromSchemaChange`), which would undo an early edit. In jon-platform's SQLiteData copy, make that step
+   skip rows with no `lastKnownServerRecord`, and make `CKRecord.update(with:userModificationTime:columns:)` public so the
+   baseline is written by the same code that sends rows. Nothing wraps `engine.start()`.
+3. **AI Settings gets the same treatment.** The pass also inserts the default row when there is none, with a baseline.
 4. **Save writes only what you changed.** `AISettingsRepository.save(_:opened:in:now:)` reads the row again, takes the
    preferences that differ from the opened copy (`savedPreferences`), and writes nothing if none do. `AISettingsModel`
    uses it, then takes the saved row as its new opened copy. Picking a model, a device-local choice, no longer touches the
    synced row.
-5. **A preference typed before the first sync** marks the row **1**, not a real time: above a default, below any real
-   edit. Without this, one typed preference would carry the other six defaults over iCloud's.
+5. **A preference typed before the first sync is an ordinary edit.** It has its real time and the newest edit wins, as
+   after the first sync. If a save finds no row yet, it writes the default row and its baseline first.
 6. Keep the SQL in one small type with a comment saying what it relies on. If the metadata table isn't there (previews,
    most tests), it does nothing.
-7. **A restored backup is unaffected.** It has no marks, so its rows still go up as the newest, as a restore should.
+7. **A restored backup is unaffected.** It has no baselines, so its rows still go up as the newest, as a restore should.
 
 ### The sync check
 
@@ -48,36 +53,39 @@ AI Settings is one shared row and works the same way, and its Save writes every 
 
 On a throwaway prototype, against the review's two-device harness:
 
-- `freshDevice…` and `savingAIModel…` fail on `main` and pass with D1–D5. The first design, D1 without D2, failed them:
-  that's how the `start()` re-stamp was found.
+- 2026-12-27, a prototype of the baseline on #617's head: both devices editing a different preference before their first
+  sync, and a label hidden on a new device before its first sync after a rename elsewhere, each send-first and
+  fetch-first; an edit after a second start and before the first send; and the first device's defaults arriving whole on an
+  empty one. `YesChefPackage` (1,039 tests) and the vendored SQLiteData (408) pass. Without D2's skip, the early edits are lost.
+- 2026-12-26, with the row marks D1–D5 first had: `freshDevice…` and `savingAIModel…` fail on `main` and pass.
 - Also passing: a label renamed on the new device after its first sync reaches the other; a preference typed after
   the first sync arrives, and so does one typed before it when iCloud has no edit to that preference, and neither blanks
   anything; the very first device's preferences upload; a stale AI Settings screen
   saves only its own change.
 - **Not proven:** the harness assumes real CloudKit answers `serverRecordChanged` when a record already exists. The pantry
   collision points that way, but nobody has measured it. If iCloud's copy arrives first, it wins today and still does.
-- **Not tested:** a send that starts between the engine's touch and the re-mark in D2. That gap is one local write, and
-  CloudKit must create the zone before it sends any records.
 - Not run: the app target, and D8.
 
 ## Tests
 
 - In `TwoDeviceSyncTests`: `freshDevice…`, its control and `savingAIModel…` from the review, the last through the new
-  save, plus each case listed above. The harness's `launch()` calls the wrapped start.
-- A marked row that has been sent is never marked again. A store with no metadata table seeds normally.
-- `DataPassesTests` and `KitchenKnowledgeTests` make their own metadata table: add `userModificationTime` to it.
+  save, plus each case listed above. The harness's `launch()` calls `engine.start()`.
+- The four 2026-12-27 cases above. In jon-platform, a first start keeps a local edit to a row that has a stored record and no
+  `lastKnownServerRecord`; it fails without the skip.
+- A row that has been sent never gets a new baseline (compare the stored record). A store with no metadata table seeds normally.
+- `DataPassesTests` and `KitchenKnowledgeTests` make their own metadata table: add the columns the baseline reads and writes.
 - App: `AISettingsModel`: saving after only a model change writes no settings row; a preference changed elsewhere while
   the screen is open survives a save. `SyncHealthModel`: a failing report read gives `.checkFailed` with the error in it,
   a start error still gives `.error`, and a later good read clears it. Inject the report read as the model's other
   closures are.
 
-**Verification:** `scripts/verify`.
+**Verification:** `scripts/verify`; in jon-platform, `swift test` in `Vendor/sqlite-data`. The jon-platform PR merges first.
 
 **Done when:** the tests above pass, and closeout has run.
 
 ## Out of scope
 
-- Changing SQLiteData's first start to leave edit times alone. Worth raising upstream, but the app doesn't need it.
+- Changing SQLiteData's first start to leave edit times alone. The baseline makes it unnecessary.
 - Renames and hides already lost. Nothing records them.
 - An empty second Groceries list from a new device: [two-devices-one-row](archive/two-devices-one-row.md) keeps the older list as
   the default.
