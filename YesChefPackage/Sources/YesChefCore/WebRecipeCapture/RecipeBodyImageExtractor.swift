@@ -81,7 +81,9 @@ enum RecipeBodyImageExtractor {
   }
 
   private static func firstSrcsetURL(_ srcset: String) -> String? {
-    guard let token = srcset.split(whereSeparator: \.isWhitespace).first else { return nil }
+    let separators: Set<Character> = [" ", "\t", "\n", "\r", "\u{0C}"]
+    let start = srcset.drop(while: { separators.contains($0) || $0 == "," })
+    guard let token = start.split(whereSeparator: { separators.contains($0) }).first else { return nil }
     let url = token.reversed().drop(while: { $0 == "," }).reversed()
     return url.isEmpty ? nil : String(url)
   }

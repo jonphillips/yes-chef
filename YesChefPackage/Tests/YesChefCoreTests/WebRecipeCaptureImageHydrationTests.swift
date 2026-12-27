@@ -12,7 +12,7 @@ extension RecipeCoreTests {
       let page = WebRecipePageParser.parse(
         html: #"""
           <html><body>
-          <img srcset="https://example.com/resize,w=800/photo.jpg 1x, https://example.com/large.jpg 2x">
+          <img srcset=", https://example.com/resize,w=800/photo.jpg 1x, https://example.com/large.jpg 2x">
           <img src="data:image/png;base64,AAAA" data-srcset="https://example.com/lazy.jpg, https://example.com/other.jpg 2x">
           </body></html>
           """#,
@@ -21,6 +21,15 @@ extension RecipeCoreTests {
       expectNoDifference(page.imageURLs.map(\.absoluteString), [
         "https://example.com/resize,w=800/photo.jpg", "https://example.com/lazy.jpg",
       ])
+    }
+
+    @Test
+    func lazyImageUsesDataSrcWhenSrcIsPlaceholder() {
+      let page = WebRecipePageParser.parse(
+        html: #"<html><body><img src="data:image/png;base64,AAAA" data-src="https://example.com/real.jpg"></body></html>"#,
+        sourceURL: URL(string: "https://example.com/recipe")
+      )
+      expectNoDifference(page.imageURLs.map(\.absoluteString), ["https://example.com/real.jpg"])
     }
 
     @Test

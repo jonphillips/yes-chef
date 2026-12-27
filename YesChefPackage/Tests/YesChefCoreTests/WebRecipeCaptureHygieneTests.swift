@@ -1,4 +1,5 @@
 import CustomDump
+import Dependencies
 import Foundation
 import Testing
 import YesChefCore
@@ -12,27 +13,31 @@ extension RecipeCoreTests {
         <script type="application/ld+json">
         {"@type":"Recipe","name":"Cook’s &amp; &quot;Soup&quot;",
          "description":"AT&T at https://example.com/?a=1&copy=2",
-         "recipeIngredient":["1&nbsp;cup flour"],"recipeInstructions":["Mix &amp; stir."]}
+         "image":"https://example.com/photo.jpg?a=1&copy&b=2",
+         "recipeIngredient":["1&nbsp;cup flour"],"recipeInstructions":["Bake at 350&#176;F."]}
         </script>
         """#
       let page = WebRecipePageParser.parse(html: html, sourceURL: nil)
       expectNoDifference(page.title, "Cook’s & \"Soup\"")
       expectNoDifference(page.summary, "AT&T at https://example.com/?a=1&copy=2")
       expectNoDifference(page.ingredientSections.flatMap(\.lines), ["1 cup flour"])
-      expectNoDifference(page.instructionSections.flatMap(\.steps), ["Mix & stir."])
+      expectNoDifference(page.instructionSections.flatMap(\.steps), ["Bake at 350°F."])
+      expectNoDifference(page.imageURLs.map(\.absoluteString), ["https://example.com/photo.jpg?a=1&copy&b=2"])
     }
 
     @Test
-    func salvagedJSONLDEntitiesDecodeOnce() {
+    func salvagedJSONLDEntitiesDecodeOnceOnPaste() async throws {
       let html = #"""
-        <script type="application/ld+json">
         {“@type”:“Recipe”,“name”:“Fish &amp; Chips”,“recipeIngredient”:[“1 cup flour”],
          “recipeInstructions”:[“Mix &amp;amp; stir.”]}
-        </script>
         """#
-      let page = WebRecipePageParser.parse(html: html, sourceURL: nil)
-      expectNoDifference(page.title, "Fish & Chips")
-      expectNoDifference(page.instructionSections.flatMap(\.steps), ["Mix &amp; stir."])
+      let result = try await withDependencies {
+        $0.recipeExtractionClient = .testValue
+      } operation: {
+        try await CreateRecipeExtraction.extract(text: html)
+      }
+      expectNoDifference(result.title, "Fish & Chips")
+      expectNoDifference(result.instructionSections.flatMap(\.steps), ["Mix &amp; stir."])
     }
 
     @Test

@@ -47,7 +47,18 @@ enum RecipeJSONLDExtractor {
   private static func decodingEntities(in value: Any) -> Any {
     switch value {
     case let string as String:
-      return ((try? Parser.unescapeEntities(string, true)) ?? string)
+      // URL query separators can resemble legacy entities without a semicolon.
+      // Protect them before decoding explicit entities such as &amp;.
+      let lower = string.lowercased()
+      let input = if lower.hasPrefix("https://") || lower.hasPrefix("http://") || lower.hasPrefix("//") {
+        string.replacingOccurrences(
+          of: #"&(?!#(?:[xX][0-9a-fA-F]+|[0-9]+);|[a-zA-Z][a-zA-Z0-9]+;)"#,
+          with: "&amp;", options: .regularExpression
+        )
+      } else {
+        string
+      }
+      return ((try? Parser.unescapeEntities(input, true)) ?? string)
         .replacingOccurrences(of: "\u{00a0}", with: " ")
     case let array as [Any]:
       return array.map { decodingEntities(in: $0) }
