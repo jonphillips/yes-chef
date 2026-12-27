@@ -48,7 +48,7 @@ enum RecipeJSONLDExtractor {
     switch value {
     case let string as String:
       return ((try? Parser.unescapeEntities(string, true)) ?? string)
-        .replacingOccurrences(of: "\u00a0", with: " ")
+        .replacingOccurrences(of: "\u{00a0}", with: " ")
     case let array as [Any]:
       return array.map { decodingEntities(in: $0) }
     case let dictionary as [String: Any]:
