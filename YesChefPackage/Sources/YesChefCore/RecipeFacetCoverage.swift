@@ -58,7 +58,8 @@ public struct RecipeFacetCoverage: Equatable, Sendable {
     let visibleCategoriesByID = Dictionary(uniqueKeysWithValues: visibleCategories.map { ($0.id, $0) })
     let visibleFacets = CategoryRepository.sortedFacets(facets.filter { !$0.hidden })
     let facetIDsByName = Dictionary(
-      uniqueKeysWithValues: visibleFacets.map { ($0.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current), $0.id) }
+      visibleFacets.map { ($0.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current), $0.id) },
+      uniquingKeysWith: { first, _ in first }
     )
     let editorialFacetIDs = Set(["Protein", "Dietary", "Dish Type", "Technique"].compactMap {
       facetIDsByName[$0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)]

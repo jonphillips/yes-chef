@@ -46,10 +46,7 @@ public struct RecipeListRequest: FetchKeyRequest {
       )
       .map { ($0.id, $0) }
     )
-    let sourcesByRecipeID = Dictionary(
-      grouping: try RecipeSource.fetchAll(db),
-      by: \.recipeID
-    )
+    let sourcesByRecipeID = RecipeSource.shownByRecipeID(try RecipeSource.fetchAll(db))
     let categorySummariesByRecipeID = Dictionary(grouping: try RecipeCategory.fetchAll(db), by: \.recipeID)
       .mapValues { recipeCategories in
         let categories = recipeCategories
@@ -93,7 +90,7 @@ public struct RecipeListRequest: FetchKeyRequest {
     return recipes.map { recipe in
       RecipeListRowData(
         recipe: recipe,
-        source: sourcesByRecipeID[recipe.id]?.first,
+        source: sourcesByRecipeID[recipe.id],
         thumbnailData: thumbnailsByRecipeID[recipe.id]?.listImageData,
         categoryNames: categorySummariesByRecipeID[recipe.id]?.displayNames ?? [],
         categoryFilterNames: categorySummariesByRecipeID[recipe.id]?.filterNames ?? []

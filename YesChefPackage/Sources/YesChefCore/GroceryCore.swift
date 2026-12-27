@@ -955,7 +955,8 @@ private func areGroceryListsInIncreasingOrder(_ lhs: GroceryList, _ rhs: Grocery
   if lhs.sortOrder != rhs.sortOrder {
     return lhs.sortOrder < rhs.sortOrder
   }
-  return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+  if lhs.dateCreated != rhs.dateCreated { return lhs.dateCreated < rhs.dateCreated }
+  return lhs.id.uuidString < rhs.id.uuidString
 }
 
 private func areGroceryItemRowsInIncreasingOrder(

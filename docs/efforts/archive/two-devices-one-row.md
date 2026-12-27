@@ -4,8 +4,8 @@ Status: Ready
 Summary: Adding a source to one recipe on two devices no longer crashes Chat Access exports and cookbook publishing, adding a guest no longer drops another one, and both devices agree on the default grocery list. No schema change.
 
 Takes `docs/bugs.md` **two-sources-crash**, **guest-dropped** and **two-default-lists**.
-Related: [2026-12-24 bug hunt](../reviews/2026-12-24-bug-hunt.md) (tests and the two-device harness), jon-platform
-`docs/ios/persistence-and-sync.md` law 3, [guests-on-the-calendar](archive/guests-on-the-calendar.md).
+Related: [2026-12-24 bug hunt](../../reviews/2026-12-24-bug-hunt.md) (tests and the two-device harness), jon-platform
+`docs/ios/persistence-and-sync.md` law 3, [guests-on-the-calendar](guests-on-the-calendar.md).
 
 ## Why
 

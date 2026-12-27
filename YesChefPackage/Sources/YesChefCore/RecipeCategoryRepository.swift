@@ -884,7 +884,7 @@ extension RecipeRepository {
     let facets = try Facet.fetchAll(db)
     let existing = try RecipeCategory.where { $0.recipeID.eq(recipeID) }.fetchAll(db)
     var kept: Set<RecipeCategory.ID> = []
-    var recipeCategoryIDByCategoryID = Dictionary(uniqueKeysWithValues: existing.map { ($0.categoryID, $0.id) })
+    var recipeCategoryIDByCategoryID = Dictionary(existing.map { ($0.categoryID, $0.id) }, uniquingKeysWith: { min($0, $1) })
 
     for path in CategoryHierarchy.paths(from: names) {
       let category = try findOrCreateImportedCategory(

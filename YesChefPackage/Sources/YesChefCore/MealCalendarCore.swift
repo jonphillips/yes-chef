@@ -124,7 +124,7 @@ enum MealCalendarProjection {
     )
     let mealNoteLines = Dictionary(grouping: try MealPlanItemIngredient.fetchAll(db), by: \.mealPlanItemID)
     let menuNoteLines = Dictionary(grouping: try MenuItemIngredient.fetchAll(db), by: \.menuItemID)
-    let sourcesByRecipeID = Dictionary(grouping: try RecipeSource.fetchAll(db), by: \.recipeID)
+    let sourcesByRecipeID = RecipeSource.shownByRecipeID(try RecipeSource.fetchAll(db))
     let photoRows = try RecipePhoto
       .select {
         MealCalendarPhotoRow.Columns(
@@ -165,7 +165,7 @@ enum MealCalendarProjection {
               .map(\.originalText)
           } ?? [],
           noteIngredientLines: (mealNoteLines[item.id] ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.originalText),
-          source: recipe.map { sourcesByRecipeID[$0.id]?.first } ?? nil,
+          source: recipe.flatMap { sourcesByRecipeID[$0.id] },
           thumbnailData: recipe.flatMap { thumbnailsByRecipeID[$0.id]?.listImageData }
         )
       }
@@ -188,7 +188,7 @@ enum MealCalendarProjection {
     recipesByID: [Recipe.ID: Recipe],
     ingredientLinesByRecipeID: [Recipe.ID: [IngredientLine]],
     menuNoteLines: [MenuItem.ID: [MenuItemIngredient]],
-    sourcesByRecipeID: [Recipe.ID: [RecipeSource]],
+    sourcesByRecipeID: [Recipe.ID: RecipeSource],
     thumbnailsByRecipeID: [Recipe.ID: MealCalendarPhotoRow]
   ) throws -> [MealPlanItemRowData] {
     let menusByID = Dictionary(uniqueKeysWithValues: try Menu.fetchAll(db).map { ($0.id, $0) })
@@ -227,7 +227,7 @@ enum MealCalendarProjection {
               .map(\.originalText)
           } ?? [],
           noteIngredientLines: (menuNoteLines[menuItem.id] ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.originalText),
-          source: recipe.map { sourcesByRecipeID[$0.id]?.first } ?? nil,
+          source: recipe.flatMap { sourcesByRecipeID[$0.id] },
           thumbnailData: recipe.flatMap { thumbnailsByRecipeID[$0.id]?.listImageData },
           menu: menu,
           menuPlacement: placement,

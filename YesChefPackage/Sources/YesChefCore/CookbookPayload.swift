@@ -24,7 +24,7 @@ public enum CookbookProvenance {
 public enum CookbookPayload {
   public static func identityKeys(in db: Database) throws -> [Recipe.ID: RecipeImportIdentityKey] {
     let recipes = try Recipe.fetchAll(db).filter { !$0.archived }
-    let sourcesByRecipeID = Dictionary(uniqueKeysWithValues: try RecipeSource.fetchAll(db).map { ($0.recipeID, $0) })
+    let sourcesByRecipeID = RecipeSource.shownByRecipeID(try RecipeSource.fetchAll(db))
     return Dictionary(uniqueKeysWithValues: recipes.map { recipe in
       (recipe.id, RecipeImportIdentityKey(sourceURL: sourcesByRecipeID[recipe.id]?.url, title: recipe.title))
     })
@@ -68,7 +68,7 @@ public enum CookbookPayload {
     let serves = try RecipeServeWith.fetchAll(db)
     let related = try RecipeRelatedRecipe.fetchAll(db)
     let variations = try RecipeVariation.fetchAll(db)
-    let sourcesByRecipe = Dictionary(uniqueKeysWithValues: sources.map { ($0.recipeID, $0) })
+    let sourcesByRecipe = RecipeSource.shownByRecipeID(sources)
     return assemble(recipesToBuild: recipes.filter { !$0.archived }, targets: recipes.map { recipe in
         .init(recipeID: recipe.id, title: recipe.title, sourceURL: sourcesByRecipe[recipe.id]?.url)
       }, sources: sources,
@@ -89,7 +89,7 @@ public enum CookbookPayload {
     let categoriesByID = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0) })
     let facetsByID = Dictionary(uniqueKeysWithValues: facets.map { ($0.id, $0) })
     let targetsByID = Dictionary(uniqueKeysWithValues: targets.map { ($0.recipeID, $0) })
-    let sourcesByID = Dictionary(uniqueKeysWithValues: sources.map { ($0.recipeID, $0) })
+    let sourcesByID = RecipeSource.shownByRecipeID(sources)
     let ingredientSectionsByRecipeID = Dictionary(grouping: ingredientSections, by: \.recipeID)
     let ingredientLinesByRecipeID = Dictionary(grouping: ingredientLines, by: \.recipeID)
     let instructionSectionsByRecipeID = Dictionary(grouping: instructionSections, by: \.recipeID)
@@ -158,9 +158,9 @@ public enum CookbookPayload {
     let related = try RecipeRelatedRecipe.where { $0.recipeID.eq(id) || $0.relatedRecipeID.eq(id) }.fetchAll(db)
     let targetIDs = Set(serves.compactMap(\.linkedRecipeID) + related.map { $0.recipeID == id ? $0.relatedRecipeID : $0.recipeID })
     let sources = try (targetIDs.union([id])).compactMap { targetID in
-      try RecipeSource.where { $0.recipeID.eq(targetID) }.fetchOne(db)
+      RecipeSource.shown(in: try RecipeSource.where { $0.recipeID.eq(targetID) }.fetchAll(db))
     }
-    let sourceByRecipe = Dictionary(uniqueKeysWithValues: sources.map { ($0.recipeID, $0) })
+    let sourceByRecipe = RecipeSource.shownByRecipeID(sources)
     let targets = try targetIDs.compactMap { targetID -> RecipeBundleCoding.LinkTarget? in
       guard let title = try Recipe.find(targetID).select(\.title).fetchOne(db) else { return nil }
       return .init(recipeID: targetID, title: title, sourceURL: sourceByRecipe[targetID]?.url)

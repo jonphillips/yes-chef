@@ -70,6 +70,136 @@ struct GuestViewModelTests {
   }
 
   @Test
+  func switchingMealsResetsTheOpenedSelectionAndPreservesConcurrentChanges() async throws {
+    let now = Date(timeIntervalSinceReferenceDate: 900_650_000)
+    let day = Calendar.current.startOfDay(for: now)
+    let beth = SampleUUIDSequence.uuid(91_201)
+    let tony = SampleUUIDSequence.uuid(91_202)
+    let ann = SampleUUIDSequence.uuid(91_203)
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = now
+      $0.uuid = .incrementing
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      try await database.write { db in
+        for (id, name) in [(beth, "Beth"), (tony, "Tony"), (ann, "Ann")] {
+          try Guest.insert { Guest(id: id, name: name, dateCreated: now, dateModified: now) }.execute(db)
+        }
+        try GuestRepository.setGuests([beth], day: day, mealSlot: .dinner, in: db, now: now)
+        try GuestRepository.setGuests([tony], day: day, mealSlot: .lunch, in: db, now: now)
+      }
+      let model = GuestSheetModel(day: day)
+      await model.load()
+      model.selectMeal(.lunch)
+      #expect(model.openedGuestIDs == [tony])
+      try await database.write { db in
+        try GuestRepository.setGuests([tony, beth], day: day, mealSlot: .lunch, in: db, now: now)
+      }
+      model.toggle(tony)
+      model.toggle(ann)
+      model.save()
+      let attendance = try await database.read { try MealGuest.fetchAll($0) }
+      #expect(Set(attendance.filter { $0.mealSlot == .lunch }.map(\.guestID)) == [beth, ann])
+      #expect(Set(attendance.filter { $0.mealSlot == .dinner }.map(\.guestID)) == [beth])
+    }
+  }
+
+  @Test
+  func addingATypedGuestPreservesRemovalAfterDuplicateConvergence() async throws {
+    let now = Date(timeIntervalSinceReferenceDate: 900_650_000)
+    let day = Calendar.current.startOfDay(for: now)
+    let older = SampleUUIDSequence.uuid(91_301), newer = SampleUUIDSequence.uuid(91_302)
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = now
+      $0.uuid = .incrementing
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      try await database.write { db in
+        try Guest.insert { Guest(id: newer, name: "Beth", dateCreated: now, dateModified: now) }.execute(db)
+        try GuestRepository.setGuests([newer], day: day, mealSlot: .dinner, in: db, now: now)
+      }
+      let model = GuestSheetModel(day: day)
+      await model.load()
+      model.toggle(newer)
+      try await database.write { db in
+        try Guest.insert {
+          Guest(id: older, name: "Beth", dateCreated: now.addingTimeInterval(-60), dateModified: now)
+        }.execute(db)
+      }
+      model.search = "Tony"
+      model.addTypedGuest()
+      model.save()
+      let names = try await database.read { try MealGuestsRequest().fetch($0).flatMap(\.guests).map(\.name) }
+      #expect(names == ["Tony"])
+    }
+  }
+
+  @Test
+  func detailSavesNameAndNotesToTheSurvivingGuest() async throws {
+    let now = Date(timeIntervalSinceReferenceDate: 900_650_000)
+    let older = SampleUUIDSequence.uuid(91_401), newer = SampleUUIDSequence.uuid(91_402)
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = now
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      try await database.write { db in
+        try Guest.insert { Guest(id: newer, name: "Beth", notes: "Vegetarian", dateCreated: now, dateModified: now) }.execute(db)
+      }
+      let model = GuestDetailModel(guestID: newer, today: now)
+      await model.load()
+      try await database.write { db in
+        try Guest.insert {
+          Guest(id: older, name: "Beth", notes: "Peanut allergy", dateCreated: now.addingTimeInterval(-60), dateModified: now)
+        }.execute(db)
+        let day = Calendar.current.startOfDay(for: now)
+        try MealGuest.insert {
+          MealGuest(id: UUID(), guestID: newer, day: day, mealSlot: .dinner, dateCreated: now)
+        }.execute(db)
+      }
+      model.name = "Bethany"
+      model.notes = "No salt"
+      model.leave()
+      let guest = try await database.read { try Guest.find(older).fetchOne($0) }
+      #expect(guest?.name == "Bethany")
+      #expect(guest?.notes?.contains("No salt") == true)
+      #expect(guest?.notes?.contains("Peanut allergy") == true)
+      #expect(model.guestID == older)
+      await model.load()
+      #expect(model.upcoming.contains { Calendar.current.isDate($0.day, inSameDayAs: now) })
+    }
+  }
+
+  @Test
+  func editingIdenticalDuplicateNotesDoesNotRestoreTheOldText() async throws {
+    let now = Date(timeIntervalSinceReferenceDate: 900_650_000)
+    let older = SampleUUIDSequence.uuid(91_501), newer = SampleUUIDSequence.uuid(91_502)
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = now
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      try await database.write { db in
+        try Guest.insert { Guest(id: newer, name: "Beth", notes: "No dairy", dateCreated: now, dateModified: now) }.execute(db)
+      }
+      let model = GuestDetailModel(guestID: newer, today: now)
+      await model.load()
+      try await database.write { db in
+        try Guest.insert {
+          Guest(id: older, name: "Beth", notes: "No dairy", dateCreated: now.addingTimeInterval(-60), dateModified: now)
+        }.execute(db)
+      }
+      model.notes = "    - Dairy is fine\n    - Check labels"
+      model.saveNotes()
+      let guest = try await database.read { try Guest.find(older).fetchOne($0) }
+      #expect(guest?.notes == model.notes)
+      #expect(guest?.notes == "    - Dairy is fine\n    - Check labels")
+    }
+  }
+
+  @Test
   func guestOnlyMealOccupiesCalendarSlotAndDeletePreservesCalendarRows() async throws {
     let now = Date(timeIntervalSinceReferenceDate: 900_660_000)
     let day = Calendar.current.startOfDay(for: now)

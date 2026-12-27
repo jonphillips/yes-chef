@@ -18,6 +18,7 @@ final class GuestSheetModel: Identifiable {
   var mealSlot: MealPlanItemSlot
   var search = ""
   var selectedGuestIDs: Set<Guest.ID>
+  private(set) var openedGuestIDs: Set<Guest.ID> = []
   var errorMessage: String?
   var isDismissed = false
 
@@ -47,6 +48,7 @@ final class GuestSheetModel: Identifiable {
     mealSlot = slot
     let meal = meals.first { Calendar.current.isDate($0.day, inSameDayAs: day) && $0.mealSlot == slot }
     selectedGuestIDs = Set(meal?.guests.map(\.id) ?? [])
+    openedGuestIDs = selectedGuestIDs
   }
 
   func load() async {
@@ -57,7 +59,13 @@ final class GuestSheetModel: Identifiable {
 
   func addTypedGuest() {
     do {
-      let id = try database.write { try GuestRepository.addGuest(named: search, in: $0, now: now, uuid: { uuid() }) }
+      let (id, merged) = try database.write { db in
+        let merged = try GuestRepository.convergeDuplicateNames(in: db, now: now)
+        let id = try GuestRepository.addGuest(named: search, in: db, now: now, uuid: { uuid() })
+        return (id, merged)
+      }
+      selectedGuestIDs = Set(selectedGuestIDs.map { merged[$0] ?? $0 })
+      openedGuestIDs = Set(openedGuestIDs.map { merged[$0] ?? $0 })
       selectedGuestIDs.insert(id)
       search = ""
       errorMessage = nil
@@ -71,7 +79,7 @@ final class GuestSheetModel: Identifiable {
 
   func save() {
     do {
-      try database.write { try GuestRepository.setGuests(selectedGuestIDs, day: day, mealSlot: mealSlot, in: $0, now: now) }
+      try database.write { try GuestRepository.setGuests(selectedGuestIDs, openedWith: openedGuestIDs, day: day, mealSlot: mealSlot, in: $0, now: now) }
       isDismissed = true
     } catch { errorMessage = String(describing: error) }
   }
@@ -169,7 +177,8 @@ final class GuestDetailModel {
   @ObservationIgnored @Fetch(GuestListRequest(), animation: .default) private var guests: [GuestListRow] = []
   @ObservationIgnored @Fetch private var history: GuestHistory
 
-  let guestID: Guest.ID
+  private(set) var guestID: Guest.ID
+  private let today: Date
   var name: String
   var notes: String
   var errorMessage: String?
@@ -180,6 +189,7 @@ final class GuestDetailModel {
 
   init(guestID: Guest.ID, today: Date) {
     self.guestID = guestID
+    self.today = today
     self.name = ""
     self.notes = ""
     self._history = Fetch(
@@ -207,8 +217,19 @@ final class GuestDetailModel {
     let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard trimmedName != saved.name else { errorMessage = nil; return }
     do {
-      try database.write { try GuestRepository.rename(guestID, to: trimmedName, in: $0, now: now) }
-      self.saved?.name = trimmedName
+      let previousID = guestID
+      let result = try database.write { db in
+        let otherNotes = try duplicateNotes(in: db)
+        let merged = try GuestRepository.convergeDuplicateNames(in: db, now: now)
+        let id = merged[guestID] ?? guestID
+        try GuestRepository.rename(id, to: trimmedName, in: db, now: now)
+        let storedNotes = try Guest.find(id).fetchOne(db)?.notes ?? ""
+        return (id, storedNotes, otherNotes)
+      }
+      retarget(to: result.0, previousID: previousID)
+      if notes == saved.notes { notes = result.1 }
+      else { notes = combinedNotes(notes, with: result.2) }
+      self.saved = (trimmedName, result.1)
       errorMessage = nil
     } catch GuestRepositoryError.emptyName {
       errorMessage = "A guest needs a name."
@@ -223,11 +244,53 @@ final class GuestDetailModel {
     guard let saved, !isDeleted, notes != saved.notes else { return }
     do {
       let stored = notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : notes
-      try database.write { try GuestRepository.updateNotes(guestID, notes: stored, in: $0, now: now) }
+      let previousID = guestID
+      let result = try database.write { db in
+        let otherNotes = try duplicateNotes(in: db)
+        let merged = try GuestRepository.convergeDuplicateNames(in: db, now: now)
+        let id = merged[guestID] ?? guestID
+        let combined = combinedNotes(stored ?? "", with: otherNotes)
+        try GuestRepository.updateNotes(id, notes: combined.isEmpty ? nil : combined, in: db, now: now)
+        return (id, combined)
+      }
+      retarget(to: result.0, previousID: previousID)
+      notes = result.1
       self.saved?.notes = notes
     } catch {
       errorMessage = String(describing: error)
     }
+  }
+
+  private func duplicateNotes(in db: Database) throws -> [String] {
+    guard let current = try Guest.find(guestID).fetchOne(db) else { return [] }
+    let name = GuestRepository.normalizedName(current.name)
+    return try Guest.fetchAll(db)
+      .filter { $0.id != current.id && GuestRepository.normalizedName($0.name) == name }
+      .sorted {
+        if $0.dateCreated != $1.dateCreated { return $0.dateCreated < $1.dateCreated }
+        return $0.id.uuidString < $1.id.uuidString
+      }
+      .compactMap(\.notes)
+      .filter { $0 != saved?.notes }
+  }
+
+  private func combinedNotes(_ text: String, with others: [String]) -> String {
+    var parts: [String] = []
+    for note in [text] + others {
+      let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+      if !trimmed.isEmpty && !parts.contains(note) { parts.append(note) }
+    }
+    return parts.joined(separator: "\n")
+  }
+
+  private func retarget(to id: Guest.ID, previousID: Guest.ID) {
+    guestID = id
+    guard id != previousID else { return }
+    _history = Fetch(
+      wrappedValue: GuestHistory(upcoming: [], past: []),
+      GuestHistoryRequest(guestID: id, today: today),
+      animation: .default
+    )
   }
 
   /// Leaving the page saves an edited name and notes, as Done would.
