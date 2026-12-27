@@ -9,6 +9,14 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-27 — Two devices adding the same thing don’t crash or drop it (`effort/two-devices-one-row`)
+
+- **Result:** Recipe sources now converge on a consistent displayed row, guest edits preserve concurrent attendance and merged notes, and grocery lists use deterministic ordering. Added regression tests for duplicate facets, labels and the synced move fixes.
+- **Verification:** Ran against 6457f7e (pushed to origin/effort/two-devices-one-row). Passed: scripts/app-tests; xcodebuild test -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -only-testing:YesChefTests -skipMacroValidation; scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. Core 1,010 tests with 3 known issues, MCP 23 tests and app 227 tests passed.
+- **Waits:** 13 polls (0 short), 1.3M of 6.7M input
+- **Owed:** two-devices-one-row's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-26 — Claude moves to Opus 5.6, and Settings shows when a model is out of date (`effort/current-claude-model-s1`)
 
 - **Result:** AI Settings loads provider catalogs and shows newer and retiring models. Reader feedback curation requests a native JSON schema and records its outcome. The package half, S1, is jon-platform #406 (`effort/current-claude-model-s1`).

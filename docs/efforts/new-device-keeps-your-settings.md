@@ -79,7 +79,7 @@ On a throwaway prototype, against the review's two-device harness:
 
 - Changing SQLiteData's first start to leave edit times alone. Worth raising upstream, but the app doesn't need it.
 - Renames and hides already lost. Nothing records them.
-- An empty second Groceries list from a new device: [two-devices-one-row](two-devices-one-row.md) keeps the older list as
+- An empty second Groceries list from a new device: [two-devices-one-row](archive/two-devices-one-row.md) keeps the older list as
   the default.
 
 ## Device gate (Jon)

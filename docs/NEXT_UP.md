@@ -1,6 +1,6 @@
-# Next Up — Two devices adding the same thing don't crash or drop it
+# Next Up — The recipe editor saves only what you changed
 
-**Slices:** effort `two-devices-one-row`
-**Briefs:** [docs/efforts/two-devices-one-row.md](efforts/two-devices-one-row.md)
+**Slices:** effort `recipe-editor-saves-what-changed`
+**Briefs:** [docs/efforts/recipe-editor-saves-what-changed.md](efforts/recipe-editor-saves-what-changed.md)
 **Done when:** per the brief
 **Owed:** see [device-passes.md](device-passes.md)

@@ -34,6 +34,7 @@ Dev, on CloudKit Development.
 - **Check iCloud across devices (risk):** Build from main after #597 (not in build 1375), on iPad and iPhone. Close Yes Chef on iPhone and change several grocery items on iPad. Open Yes Chef on iPhone and immediately run Check iCloud → new rows appear under Not on this device yet or are absent, and never appear above Delete from iCloud. Check again a minute later → No missing or leftover records found. ([brief](efforts/archive/leftover-check-unfetched-records.md))
 - **tip-lines-return S1 (risk):** iPad, Browser, NYT recipe. Load Comments → Capture → Copy Prompt → paste into ChatGPT → copy reply and paste back → tips open for review without a missing-tag prompt and a multi-comment tip shows its comments. ([brief](efforts/archive/tip-lines-return.md))
 - **current-claude-model S1:** (risk) iPad with a Claude key. Open Settings → AI → Frontier models → Default (Claude Opus 5.6) and a list of models appear. In Browser load NYT recipe comments and tap Curate in Yes Chef → tips appear. In Galavant, ask the chat to add a place → it does, and the reply isn't cut off. ([brief](efforts/archive/current-claude-model.md))
+- **two-devices-one-row:** (risk) TestFlight on iPad and iPhone with a shared scratch recipe with no source. Put the iPhone in Airplane mode, add a different source on each device, then reconnect. Within a minute both show the same source. On iPhone open Settings → Chat Access → Refresh and confirm a new Last export time without a crash. ([brief](efforts/archive/two-devices-one-row.md))
 
 ## Held
 
