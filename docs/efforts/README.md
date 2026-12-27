@@ -29,4 +29,5 @@ discoverable"):
 | --- | --- | --- |
 | [new-device-keeps-your-settings.md](new-device-keeps-your-settings.md) | 2026-12-24 bug hunt | Ready, after current-claude-model S2 |
 | [captured-pages-read-right.md](captured-pages-read-right.md) | 2026-12-24 bug hunt | Ready |
+| [background-sync-on-push.md](background-sync-on-push.md) | Jon, 2026-12-27: the list is on the phone at the store | Ready |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
