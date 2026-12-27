@@ -4,9 +4,9 @@ Status: Ready
 Summary: Saving a recipe you had open no longer deletes an ingredient, step or note another device added meanwhile, or undoes its favorite. A one-time repair puts back the 15 star ratings and 9 total times that editing erased before #608. No schema change.
 
 Takes `docs/bugs.md` **open-editor-stale** and **lost-ratings-unrepaired**. After
-[two-devices-one-row](archive/two-devices-one-row.md), which changes how a source is saved and sets up the two-device tests.
-Related: [2026-12-24 bug hunt](../reviews/2026-12-24-bug-hunt.md), galavant's `forms-save-what-changed` (the same rule,
-shipped in galavant #305), [recipe-editor-section-grain](archive/recipe-editor-section-grain.md), #608.
+[two-devices-one-row](two-devices-one-row.md), which changes how a source is saved and sets up the two-device tests.
+Related: [2026-12-24 bug hunt](../../reviews/2026-12-24-bug-hunt.md), galavant's `forms-save-what-changed` (the same rule,
+shipped in galavant #305), [recipe-editor-section-grain](recipe-editor-section-grain.md), #608.
 
 ## Why
 
