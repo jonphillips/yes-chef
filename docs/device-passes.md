@@ -35,6 +35,7 @@ Dev, on CloudKit Development.
 - **two-devices-one-row:** (risk) TestFlight on iPad and iPhone with a shared scratch recipe with no source. Put the iPhone in Airplane mode, add a different source on each device, then reconnect. Within a minute both show the same source. On iPhone open Settings → Chat Access → Refresh and confirm a new Last export time without a crash. ([brief](efforts/archive/two-devices-one-row.md))
 - **recipe-editor-saves-what-changed:** (risk) TestFlight iPad and iPhone: open the recipe editor on iPad, add an ingredient and favorite on iPhone, then change the title and save on iPad → both devices show the title, ingredient and favorite. Power Browser Rating 1 or more → both devices show the same increased count. ([brief](efforts/archive/recipe-editor-saves-what-changed.md))
 - **new-device-keeps-your-settings:** (risk) Next time you set up or reinstall a device, use the TestFlight build. On the iPad, note a renamed or hidden label and your taste profile → the current values are visible. Install on the new device and turn on sync in Settings → sync finishes. Check both devices → the label and taste profile match the values you noted. ([brief](efforts/archive/new-device-keeps-your-settings.md))
+- **captured-pages-read-right:** (risk) On iPhone, share a Safari recipe with an ampersand to Yes Chef; review shows & rather than an entity code and includes the photo. ([brief](efforts/archive/captured-pages-read-right.md))
 
 ## Held
 

@@ -1,6 +1,6 @@
-# Next Up — Captured pages keep their text and photo
+# Next Up — The grocery list is on your phone before you open it
 
-**Slices:** effort `captured-pages-read-right`
-**Briefs:** [docs/efforts/captured-pages-read-right.md](efforts/captured-pages-read-right.md)
+**Slices:** effort `background-sync-on-push`
+**Briefs:** [docs/efforts/background-sync-on-push.md](efforts/background-sync-on-push.md)
 **Done when:** per the brief
 **Owed:** see [device-passes.md](device-passes.md)

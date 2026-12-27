@@ -9,6 +9,14 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-27 — Captured pages keep their text and photo (`effort/captured-pages-read-right`)
+
+- **Result:** Decode JSON-LD entities after parsing, preserve lazy image URLs, upgrade HTTP at load boundaries, and interpret Latin-1 as Windows-1252 with fallback.
+- **Verification:** Ran against 9704577 (pushed to origin/effort/captured-pages-read-right). Passed: scripts/app-tests; xcodebuild test -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -only-testing:YesChefTests -skipMacroValidation; scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. 1050 core tests (3 known issues), 23 MCP tests, 231 app tests; iOS build and lint passed.
+- **Waits:** 3 polls (0 short), 0.2M of 2.3M input
+- **Owed:** captured-pages-read-right's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-27 — New devices preserve labels and AI preferences (`effort/new-device-keeps-your-settings`)
 
 - **Result:** Seed per-field CloudKit baselines and preserve newer edits across first sync. Report failed sync checks separately from start errors.
