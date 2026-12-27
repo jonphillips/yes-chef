@@ -37,11 +37,25 @@ enum RecipeJSONLDExtractor {
   private static func jsonObject(from raw: String) -> Any? {
     if let data = raw.data(using: .utf8),
       let object = try? JSONSerialization.jsonObject(with: data) {
-      return object
+      return decodingEntities(in: object)
     }
     guard let salvaged = cleanedJSON(raw),
       let object = try? JSONSerialization.jsonObject(with: salvaged) else { return nil }
-    return object
+    return decodingEntities(in: object)
+  }
+
+  private static func decodingEntities(in value: Any) -> Any {
+    switch value {
+    case let string as String:
+      return ((try? Parser.unescapeEntities(string, true)) ?? string)
+        .replacingOccurrences(of: "\u00a0", with: " ")
+    case let array as [Any]:
+      return array.map { decodingEntities(in: $0) }
+    case let dictionary as [String: Any]:
+      return dictionary.mapValues { decodingEntities(in: $0) }
+    default:
+      return value
+    }
   }
 
   /// Fidelity: lossless-or-loud. A page can contain more than one complete Recipe node, but this

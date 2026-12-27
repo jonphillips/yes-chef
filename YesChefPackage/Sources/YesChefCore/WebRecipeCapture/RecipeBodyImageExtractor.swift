@@ -30,9 +30,12 @@ enum RecipeBodyImageExtractor {
   }
 
   private static func extractSrcsets(_ document: Document, into builder: inout RecipeParseBuilder) {
-    for element in (try? document.select("img[srcset], source[srcset], img[data-srcset]").array()) ?? [] {
-      let srcset = (try? element.attr("srcset")) ?? (try? element.attr("data-srcset")) ?? ""
-      if let first = firstSrcsetURL(srcset) { builder.addImage(first) }
+    for element in (try? document.select("img[srcset], source[srcset], img[data-srcset], source[data-srcset]").array()) ?? [] {
+      for attribute in ["srcset", "data-srcset"] {
+        if let srcset = try? element.attr(attribute), let first = firstSrcsetURL(srcset) {
+          builder.addImage(first)
+        }
+      }
     }
   }
 
@@ -78,9 +81,9 @@ enum RecipeBodyImageExtractor {
   }
 
   private static func firstSrcsetURL(_ srcset: String) -> String? {
-    guard let firstEntry = srcset.split(separator: ",").first else { return nil }
-    let token = firstEntry.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" }).first
-    return token.map(String.init)
+    guard let token = srcset.split(whereSeparator: \.isWhitespace).first else { return nil }
+    let url = token.reversed().drop(while: { $0 == "," }).reversed()
+    return url.isEmpty ? nil : String(url)
   }
 
   private static func cssURLs(in css: String) -> [String] {
@@ -99,6 +102,7 @@ enum RecipeBodyImageExtractor {
 
 enum RecipeImageFiltering {
   static func isRelevant(_ url: URL) -> Bool {
+    guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else { return false }
     let absolute = url.absoluteString.lowercased()
     if ["logo", "icon", "sprite", "avatar", "placeholder", "blank"].contains(where: absolute.contains) {
       return false
