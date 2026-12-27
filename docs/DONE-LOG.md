@@ -9,6 +9,18 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-27 — Device passes pruned, 22 → 20 (architect)
+
+- **Result:** pruned by jon-platform `agent-collaboration.md` § Device gates, in the plan PR for
+  [background-sync-on-push](efforts/background-sync-on-push.md). No feel line is 21 days old yet, so none lapsed.
+- **Replaced by a later gate:** calendar-reorder-and-range-groceries. calendar-drag-one-list covers the drag, and now
+  checks the order on iPhone, so it's a risk line. planning-handoff-and-calendar-prep retired the calendar's Complement
+  hand-off and has its own From Chat step. chat-access-export-refresh's 15-minute step, by chat-export-on-change, which
+  exports on every change; the two are now one line.
+- **Reworded:** suspend-shared-store's day-long step says to open Yes Chef, because edits don't reliably download while
+  it's closed until background-sync-on-push lands.
+
+---
 ## 2026-12-27 — The recipe editor saves only what you changed (`effort/recipe-editor-saves-what-changed`)
 
 - **Result:** Recipe saves merge edits with the current library and preserve unchanged child rows. A data pass restores lost ratings and total times from matching snapshots.
