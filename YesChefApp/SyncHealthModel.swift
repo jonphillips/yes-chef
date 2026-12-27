@@ -59,7 +59,6 @@ final class SyncHealthModel {
   private let reportCheckIssue: @MainActor (String) -> Void
   private let accountStatusReader: @Sendable () async throws -> CKAccountStatus
 
-
   #if DEBUG
   private(set) var isDiagnosingSyncFailure = false
   private(set) var syncFailureDiagnosisReadout: String?
@@ -468,7 +467,7 @@ final class SyncHealthModel {
     await start()
   }
 
-  func currentSyncFailureReport(isEngineRunning: Bool) async -> SyncFailureReport? {
+  private func currentSyncFailureReport(isEngineRunning: Bool) async -> SyncFailureReport? {
     do {
       let signals = engineSignals
       let result = try await reportReader(
@@ -653,15 +652,11 @@ extension SyncHealthModel {
     await refresh()
   }
 
-}
-
-extension SyncHealthModel {
   private var engineSignals: EngineSignals {
     if let readEngineSignals { return readEngineSignals() }
     return EngineSignals(running: syncEngine.isRunning, sending: syncEngine.isSendingChanges,
       fetching: syncEngine.isFetchingChanges)
   }
-
 }
 
 extension SyncHealthModel {

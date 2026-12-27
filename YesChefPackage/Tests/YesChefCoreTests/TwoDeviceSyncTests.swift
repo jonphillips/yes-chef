@@ -72,7 +72,7 @@ struct TwoDeviceSyncTests {
     }
   }
 
-  @Test func sentDefaultsAreNeverMarkedAgain() async throws {
+  @Test func sentDefaultsNeverGetANewBaseline() async throws {
     let device = try SyncTestDevice()
     try await device.launch()
     try await device.sync()
