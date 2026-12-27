@@ -220,18 +220,23 @@ struct TwoDeviceSyncTests {
   }
 
   @Test func twoDevicesPickTheSameDefaultGroceryList() throws {
-    func survivor(_ ids: [Int]) throws -> UUID {
+    func survivor(_ lists: [(id: Int, age: Double)]) throws -> UUID {
       try syncTestDatabase().write { db in
-        for id in ids {
+        for list in lists {
           try GroceryList.insert {
-            GroceryList(id: UUID(id), title: GroceryRepository.defaultListTitle, sortOrder: 0, isDefault: true,
-              dateCreated: t0.addingTimeInterval(Double(id)), dateModified: t0)
+            GroceryList(id: UUID(list.id), title: GroceryRepository.defaultListTitle, sortOrder: 0, isDefault: true,
+              dateCreated: t0.addingTimeInterval(-list.age), dateModified: t0)
           }.execute(db)
         }
         return try GroceryRepository.ensureDefaultList(in: db, now: t0, uuid: { UUID() })
       }
     }
-    #expect(try survivor([1, 2]) == survivor([2, 1]))
+    // The older list wins, even with the higher ID.
+    #expect(try survivor([(1, 0), (2, 60)]) == UUID(2))
+    #expect(try survivor([(2, 60), (1, 0)]) == UUID(2))
+    // Created at the same moment, the lower ID wins.
+    #expect(try survivor([(1, 0), (2, 0)]) == UUID(1))
+    #expect(try survivor([(2, 0), (1, 0)]) == UUID(1))
   }
 
   @Test func addingAGuestKeepsAGuestThatTwoDevicesCreated() throws {
@@ -293,6 +298,7 @@ struct TwoDeviceSyncTests {
       #expect(Set(try MealGuest.fetchAll(db).map(\.guestID)) == [UUID(2), UUID(3)])
     }
   }
+
   /// Two devices holding the same rows, both fully synced.
   private func syncedPair(
     _ seed: @escaping @Sendable (Database) throws -> Void
@@ -410,8 +416,6 @@ struct TwoDeviceSyncTests {
     #expect(item?.title == "Recipe 2")
     #expect(item?.recipeID == UUID(2))
   }
-
-
 }
 
 private let t0 = Date(timeIntervalSinceReferenceDate: 813_000_000)
