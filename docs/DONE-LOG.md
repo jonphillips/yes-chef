@@ -9,6 +9,14 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-27 — New devices preserve labels and AI preferences (`effort/new-device-keeps-your-settings`)
+
+- **Result:** Seed per-field CloudKit baselines and preserve newer edits across first sync. Report failed sync checks separately from start errors.
+- **Verification:** Ran against 94e3bce (pushed to origin/effort/new-device-keeps-your-settings). Passed: scripts/app-tests; xcodebuild test -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -only-testing:YesChefTests -skipMacroValidation; scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; swift test --package-path YesChefPackage --filter SeedSyncBaseline; scripts/check-drift.sh; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache; xcodebuild -project YesChef.xcodeproj -scheme YesChef -destination generic/platform=iOS -derivedDataPath ../dd-yes-chef -skipMacroValidation CODE_SIGNING_ALLOWED=NO build. Failed: none. 1,043 core tests passed with 3 known issues, 23 MCP tests and 231 app tests passed. SQLiteData passed 409 tests with 2 known issues in platform #416.
+- **Waits:** 22 polls (0 short), 3.6M of 29.8M input
+- **Owed:** new-device-keeps-your-settings's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-27 — The recipe editor saves only what you changed (`effort/recipe-editor-saves-what-changed`)
 
 - **Result:** Recipe saves merge edits with the current library and preserve unchanged child rows. A data pass restores lost ratings and total times from matching snapshots.

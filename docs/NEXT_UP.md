@@ -1,6 +1,6 @@
-# Next Up — A new device doesn't undo your labels and AI preferences
+# Next Up — Captured pages keep their text and photo
 
-**Slices:** effort `new-device-keeps-your-settings`
-**Briefs:** [docs/efforts/new-device-keeps-your-settings.md](efforts/new-device-keeps-your-settings.md)
+**Slices:** effort `captured-pages-read-right`
+**Briefs:** [docs/efforts/captured-pages-read-right.md](efforts/captured-pages-read-right.md)
 **Done when:** per the brief
 **Owed:** see [device-passes.md](device-passes.md)

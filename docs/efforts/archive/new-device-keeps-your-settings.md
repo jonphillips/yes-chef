@@ -4,9 +4,9 @@ Status: Ready
 Summary: Turning on sync on a new or reinstalled device no longer un-renames or un-hides labels everywhere, or blanks the taste profile and AI preferences. A sync check that fails says why, in orange, and isn't shown as a sync error. No schema change.
 
 Takes `docs/bugs.md` **fresh-device-labels**, **fresh-device-ai-settings** and **sync-check-red**. After
-[current-claude-model](archive/current-claude-model.md) S2, which also changes `AISettingsModel`.
-Related: [2026-12-24 bug hunt](../reviews/2026-12-24-bug-hunt.md) (see its harness note),
-[pantry-seed-collision](archive/pantry-seed-collision.md), galavant #286.
+[current-claude-model](current-claude-model.md) S2, which also changes `AISettingsModel`.
+Related: [2026-12-24 bug hunt](../../reviews/2026-12-24-bug-hunt.md) (see its harness note),
+[pantry-seed-collision](pantry-seed-collision.md), galavant #286.
 
 ## Why
 
@@ -90,7 +90,7 @@ On a throwaway prototype, against the review's two-device harness:
 
 - Changing SQLiteData's first start to leave edit times alone. The baseline makes it unnecessary.
 - Renames and hides already lost. Nothing records them.
-- An empty second Groceries list from a new device: [two-devices-one-row](archive/two-devices-one-row.md) keeps the older list as
+- An empty second Groceries list from a new device: [two-devices-one-row](two-devices-one-row.md) keeps the older list as
   the default.
 
 ## Device gate (Jon)
