@@ -51,11 +51,14 @@ enum RecipeEditorSectionReconcile {
         sectionID: draftSection.id,
         uuid: uuid
       )
-      let reconciled = reconcileIngredientLines(
-        parsedLines,
-        drafts: draftSection.lineDrafts,
-        existingByID: existingLinesByID
-      )
+      let existing = existingLines.filter { $0.sectionID == draftSection.id }.sorted { $0.sortOrder < $1.sortOrder }
+      let reconciled = if parsedLines.map(\.originalText) == existing.map(\.originalText),
+        draftSection.lineDrafts.sorted(by: { $0.sortOrder < $1.sortOrder }).map(\.id) == existing.map(\.id)
+      {
+        existing
+      } else {
+        reconcileIngredientLines(parsedLines, drafts: draftSection.lineDrafts, existingByID: existingLinesByID)
+      }
       guard !reconciled.isEmpty || draftSection.name.nonEmptySectionName != nil else { continue }
       sections.append(
         IngredientSection(

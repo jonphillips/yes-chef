@@ -342,7 +342,6 @@ extension RecipeRepository {
       _ = draft.ingredientTextChanged(sectionID: sectionID, uuid: uuid)
     }
     let recipeID = draft.id ?? uuid()
-    let dateCreated = draft.dateCreated ?? now
     // Archived rows too: a missing detail here would write every carried-over column as its default.
     let existingDetail = try draft.id.flatMap {
       try fetchDetail(recipeID: $0, includingArchivedRecipe: true, in: db)
@@ -350,6 +349,7 @@ extension RecipeRepository {
     if let opened, let existingDetail {
       draft = .merging(draft, opened: opened, current: RecipeEditorDraft(detail: existingDetail))
     }
+    let dateCreated = draft.dateCreated ?? now
     // `existingDetail.photos` is now a slim projection with no `displayData` bytes
     // (ADR-0029 Amd2 S5b). The photo reconcile below must merge and re-write full
     // rows, so fetch the writable `RecipePhoto`s directly rather than reusing the
@@ -710,34 +710,6 @@ extension RecipeRepository {
     }
   }
 
-  private static func reconcileGeneralNotes(
-    _ text: String,
-    recipeID: Recipe.ID,
-    existing existingNotes: [RecipeNote],
-    now: Date,
-    uuid: () -> UUID
-  ) -> [RecipeNote] {
-    var unmatchedExistingNotes = existingNotes.sorted { $0.dateCreated < $1.dateCreated }
-    return text.noteParagraphs.map { paragraph in
-      let noteID: RecipeNote.ID
-      let dateCreated: Date
-      if let matchIndex = unmatchedExistingNotes.firstIndex(where: { $0.text == paragraph }) {
-        return unmatchedExistingNotes.remove(at: matchIndex)
-      } else {
-        noteID = uuid()
-        dateCreated = now
-      }
-      return RecipeNote(
-        id: noteID,
-        recipeID: recipeID,
-        text: paragraph,
-        noteType: .general,
-        dateCreated: dateCreated,
-        dateModified: now
-      )
-    }
-  }
-
   private static func deleteMissingRows(
     _ rows: [IngredientLine],
     keeping keptIDs: Set<IngredientLine.ID>,
@@ -1014,11 +986,6 @@ private extension String {
       .filter { !$0.isEmpty }
   }
 
-  var noteParagraphs: [String] {
-    components(separatedBy: "\n\n")
-      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-      .filter { !$0.isEmpty }
-  }
 }
 
 func reconcileIngredientLines(

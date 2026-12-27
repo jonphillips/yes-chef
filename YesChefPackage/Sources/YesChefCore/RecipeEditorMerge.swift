@@ -100,10 +100,52 @@ private func mergeOrder<Key: Hashable>(
 private func mergeText(_ edited: String, _ opened: String, _ current: String, separator: String) -> String {
   if edited == opened { return current }
   if current == opened { return edited }
-  return mergeOrder(
-    occurrences(edited, separator: separator), occurrences(opened, separator: separator),
-    occurrences(current, separator: separator)
-  ).map(\.text).joined(separator: separator)
+  let before = occurrences(opened, separator: separator).map(\.text)
+  let local = alignedText(occurrences(edited, separator: separator).map(\.text), with: before)
+  let latest = alignedText(occurrences(current, separator: separator).map(\.text), with: before)
+  let original = before.indices.map { TextKey.original($0) }
+  return mergeOrder(local, original, latest).map { key in
+    switch key {
+    case let .original(index): before[index]
+    case let .added(occurrence): occurrence.text
+    }
+  }.joined(separator: separator)
+}
+
+private enum TextKey: Hashable {
+  case original(Int)
+  case added(Occurrence)
+}
+
+/// Match unchanged lines to their positions in the opened copy, including repeated text.
+private func alignedText(_ lines: [String], with before: [String]) -> [TextKey] {
+  var lengths = Array(repeating: Array(repeating: 0, count: lines.count + 1), count: before.count + 1)
+  for i in before.indices.reversed() {
+    for j in lines.indices.reversed() {
+      lengths[i][j] = before[i] == lines[j]
+        ? 1 + lengths[i + 1][j + 1] : max(lengths[i + 1][j], lengths[i][j + 1])
+    }
+  }
+  var matches: [Int: Int] = [:]
+  var i = 0, j = 0
+  while i < before.count && j < lines.count {
+    if before[i] == lines[j] {
+      matches[j] = i
+      i += 1
+      j += 1
+    } else if lengths[i + 1][j] >= lengths[i][j + 1] {
+      i += 1
+    } else {
+      j += 1
+    }
+  }
+  var counts: [String: Int] = [:]
+  return lines.enumerated().map { index, text in
+    if let match = matches[index] { return .original(match) }
+    let number = counts[text, default: 0]
+    counts[text] = number + 1
+    return .added(Occurrence(text: text, number: number))
+  }
 }
 
 private func mergeInstructions(
@@ -163,14 +205,25 @@ private func mergeIngredients(
   let before = Dictionary(uniqueKeysWithValues: opened.map { ($0.id, $0) })
   let latest = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
   let local = Dictionary(uniqueKeysWithValues: edited.map { ($0.id, $0) })
-  let oldKeys = Set(opened.flatMap { ingredientKeys($0).map(\.0) })
   let retaining = Set((current + edited).compactMap { section -> UUID? in
-    guard before[section.id] != nil,
+    guard let old = before[section.id],
       (local[section.id] == nil || latest[section.id] == nil),
-      ingredientKeys(section).contains(where: { !oldKeys.contains($0.0) })
+      ingredientKeys(section).contains(where: { key in !ingredientKeys(old).contains(where: { $0.0 == key.0 }) })
     else { return nil }
     return section.id
   })
+  func locations(_ sections: [RecipeEditorIngredientSectionDraft]) -> [UUID: UUID] {
+    var result: [UUID: UUID] = [:]
+    for section in sections {
+      for (key, _) in ingredientKeys(section) {
+        if case let .id(id) = key { result[id] = section.id }
+      }
+    }
+    return result
+  }
+  let originalLocations = locations(opened)
+  let editedLocations = locations(edited)
+  let currentLocations = locations(current)
   let order = mergeOrder(edited.map(\.id), opened.map(\.id), current.map(\.id), retaining: retaining)
   return order.compactMap { id in
     guard let old = before[id] else { return local[id] ?? latest[id] }
@@ -186,8 +239,14 @@ private func mergeIngredients(
       line.map { (key, $0) }
     },
       uniquingKeysWith: { first, _ in first })
-    let otherSections = Set(edited.filter { $0.id != id }.flatMap { ingredientKeys($0).map(\.0) })
-    let kept = keys.filter { !otherSections.contains($0) }
+    let kept = keys.filter { key in
+      guard case let .id(lineID) = key else { return true }
+      let original = originalLocations[lineID]
+      let local = editedLocations[lineID]
+      let latest = currentLocations[lineID]
+      let destination = if let local, local != original { local } else { latest }
+      return destination == id
+    }
     section.text = kept.compactMap { key -> String? in
       switch key {
       case .id: return values[key]?.originalText
