@@ -259,8 +259,7 @@ public enum RecipeRepository {
       }
       .fetchAll(db)
       .map(\.detailPhoto)
-    let source = try (RecipeSource.where { $0.recipeID.eq(recipeID) })
-      .fetchOne(db)
+    let source = RecipeSource.shown(in: try RecipeSource.where { $0.recipeID.eq(recipeID) }.fetchAll(db))
     let recipeCategories = try (RecipeCategory.where { $0.recipeID.eq(recipeID) })
       .fetchAll(db)
     let variations = try (RecipeVariation.where { $0.recipeID.eq(recipeID) })
@@ -578,9 +577,8 @@ extension RecipeRepository {
     existingSource: RecipeSource?,
     uuid: () -> UUID
   ) -> RecipeSource? {
-    guard draft.hasSourceData else { return nil }
-    return RecipeSource(
-      id: existingSource?.id ?? uuid(),
+    let proposed = RecipeSource(
+      id: existingSource?.id ?? recipeID,
       recipeID: recipeID,
       name: draft.sourceName.nonEmpty,
       url: draft.sourceURL.nonEmpty,
@@ -592,6 +590,16 @@ extension RecipeRepository {
       dateImported: existingSource?.dateImported,
       sourceNotes: draft.sourceNotes.nonEmpty
     )
+    if proposed == existingSource { return existingSource }
+    guard draft.hasSourceData else { return nil }
+    let replacement = RecipeSource(
+      id: uuid(), recipeID: recipeID, name: proposed.name, url: proposed.url,
+      author: proposed.author, publicationName: proposed.publicationName,
+      bookTitle: proposed.bookTitle, pageNumber: proposed.pageNumber,
+      importedFrom: proposed.importedFrom, dateImported: proposed.dateImported,
+      sourceNotes: proposed.sourceNotes
+    )
+    return replacement
   }
 
   static func replaceSource(_ source: RecipeSource?, recipeID: Recipe.ID, in db: Database) throws {
@@ -607,7 +615,9 @@ extension RecipeRepository {
         AND "id" != \(bind: source.id)
       """)
       .execute(db)
-    try RecipeSource.upsert { source }.execute(db)
+    if try RecipeSource.find(source.id).fetchOne(db) != source {
+      try RecipeSource.upsert { source }.execute(db)
+    }
   }
 
   private static func saveEditableChildren(

@@ -24,10 +24,9 @@ extension WorkbenchRepository {
         guard !seenRecipeIDs.contains(candidateRecipeID) else { return nil }
         seenRecipeIDs.insert(candidateRecipeID)
         if let recipe = try Recipe.find(candidateRecipeID).fetchOne(db), !recipe.archived {
-          let sourceName = try RecipeSource
+          let sourceName = RecipeSource.shown(in: try RecipeSource
             .where { $0.recipeID.eq(candidateRecipeID) }
-            .fetchOne(db)
-            .flatMap(\.workbenchDisplayName)
+            .fetchAll(db))?.workbenchDisplayName
           return WorkbenchCandidateLink(
             id: candidate.id,
             recipeID: candidateRecipeID,

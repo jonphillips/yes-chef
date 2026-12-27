@@ -34,7 +34,8 @@ public enum GuestRepository {
   }
 
   public static func rename(_ guestID: Guest.ID, to name: String, in db: Database, now: Date) throws {
-    try convergeDuplicateNames(in: db, now: now)
+    let merged = try convergeDuplicateNames(in: db, now: now)
+    let guestID = merged[guestID] ?? guestID
     guard try Guest.find(guestID).fetchOne(db) != nil else { return }
     let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
     let normalized = normalizedName(trimmedName)
@@ -49,7 +50,8 @@ public enum GuestRepository {
   }
 
   public static func updateNotes(_ guestID: Guest.ID, notes: String?, in db: Database, now: Date) throws {
-    try convergeDuplicateNames(in: db, now: now)
+    let merged = try convergeDuplicateNames(in: db, now: now)
+    let guestID = merged[guestID] ?? guestID
     guard try Guest.find(guestID).fetchOne(db) != nil else { return }
     try Guest.find(guestID).update {
       $0.notes = #bind(notes)
@@ -58,27 +60,40 @@ public enum GuestRepository {
   }
 
   public static func delete(_ guestID: Guest.ID, in db: Database, now: Date) throws {
-    try convergeDuplicateNames(in: db, now: now)
+    let merged = try convergeDuplicateNames(in: db, now: now)
+    let guestID = merged[guestID] ?? guestID
     // The delete relies on SQLite foreign keys being enabled so mealGuests cascade with the guest.
     try Guest.find(guestID).delete().execute(db)
   }
 
   public static func setGuests(
     _ guestIDs: Set<Guest.ID>,
+    openedWith openedGuestIDs: Set<Guest.ID>? = nil,
     day: Date,
     mealSlot: MealPlanItemSlot,
     in db: Database,
     now: Date
   ) throws {
     let normalizedDay = Calendar.current.startOfDay(for: day)
-    try convergeDuplicateNames(in: db, now: now)
-    let validGuestIDs = Set(try Guest.fetchAll(db).map(\.id)).intersection(guestIDs)
+    let merged = try convergeDuplicateNames(in: db, now: now)
+    let validIDs = Set(try Guest.fetchAll(db).map(\.id))
+    func resolved(_ ids: Set<Guest.ID>) -> Set<Guest.ID> {
+      Set(ids.map { merged[$0] ?? $0 }).intersection(validIDs)
+    }
     let existing = try MealGuest.fetchAll(db).filter { $0.day == normalizedDay && $0.mealSlot == mealSlot }
-    for row in existing where !validGuestIDs.contains(row.guestID) {
+    let existingGuestIDs = Set(existing.map(\.guestID))
+    let selected = resolved(guestIDs)
+    let desired: Set<Guest.ID>
+    if let openedGuestIDs {
+      let opened = resolved(openedGuestIDs)
+      desired = existingGuestIDs.subtracting(opened.subtracting(selected)).union(selected.subtracting(opened))
+    } else {
+      desired = selected
+    }
+    for row in existing where !desired.contains(row.guestID) {
       try MealGuest.find(row.id).delete().execute(db)
     }
-    let existingGuestIDs = Set(existing.map(\.guestID))
-    for guestID in validGuestIDs.subtracting(existingGuestIDs) {
+    for guestID in desired.subtracting(existingGuestIDs) {
       let attendance = MealGuest(
         id: DeterministicID.mealGuest(guestID: guestID, day: normalizedDay, mealSlot: mealSlot),
         guestID: guestID,
@@ -91,7 +106,9 @@ public enum GuestRepository {
   }
 
   /// Reads stay non-mutating. Any write touching guests performs the convergence instead.
-  public static func convergeDuplicateNames(in db: Database, now: Date) throws {
+  @discardableResult
+  public static func convergeDuplicateNames(in db: Database, now: Date) throws -> [Guest.ID: Guest.ID] {
+    var merged: [Guest.ID: Guest.ID] = [:]
     let guests = try Guest.fetchAll(db)
     let groups = Dictionary(grouping: guests) { normalizedName($0.name) }
     for (_, group) in groups where group.count > 1 {
@@ -134,10 +151,12 @@ public enum GuestRepository {
         }.execute(db)
       }
       for loser in losers {
+        merged[loser.id] = survivor.id
         // This delete relies on foreign keys being on for the attendance cascade.
         try Guest.find(loser.id).delete().execute(db)
       }
     }
+    return merged
   }
 
   private static func guestOrder(_ lhs: Guest, _ rhs: Guest) -> Bool {

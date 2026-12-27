@@ -212,7 +212,7 @@ public enum ChatAccessExportBuilder {
     let allCategories = try Category.fetchAll(db)
     let categoriesByID = Dictionary(uniqueKeysWithValues: allCategories.map { ($0.id, $0.name) })
     let photos = try RecipePhoto.fetchAll(db)
-    let sourcesByRecipeID = Dictionary(uniqueKeysWithValues: sources.map { ($0.recipeID, $0) })
+    let sourcesByRecipeID = RecipeSource.shownByRecipeID(sources)
     let ingredientSectionsByRecipeID = Dictionary(grouping: ingredientSections, by: \.recipeID)
     let ingredientLinesByRecipeID = Dictionary(grouping: ingredientLines, by: \.recipeID)
     let instructionSectionsByRecipeID = Dictionary(grouping: instructionSections, by: \.recipeID)

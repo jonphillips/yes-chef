@@ -611,7 +611,7 @@ struct RecipeCoreTests {
         updated.ingredientSections.map(\.id),
         [ingredientSectionID, extraIngredientSectionID]
       )
-      expectNoDifference(updated.source?.id, sourceID)
+      expectNoDifference(updated.source?.id != sourceID, true)
       expectNoDifference(updated.source?.author, "Source Author")
       expectNoDifference(updated.source?.publicationName, "Source Publication")
       expectNoDifference(updated.source?.bookTitle, "Source Book")
