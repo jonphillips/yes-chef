@@ -182,12 +182,23 @@ public struct WebRecipeCaptureClient: Sendable {
     return try await capture(url: sourceURL, capturedAt: capturedAt)
   }
 
+  /// Upgrade cleartext links at the network boundary while retaining the shared source URL.
+  public static func httpsUpgraded(_ url: URL) -> URL {
+    guard url.scheme?.lowercased() == "http",
+      var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+    else { return url }
+    components.scheme = "https"
+    return components.url ?? url
+  }
+
   public static func decodedHTML(data: Data, response: URLResponse) -> String {
     if let encodingName = response.textEncodingName ?? contentTypeCharset(response),
-       let encoding = stringEncoding(named: encodingName),
-       let html = String(data: data, encoding: encoding)
+       let encoding = stringEncoding(named: encodingName)
     {
-      return html
+      if encoding == .isoLatin1, let html = String(data: data, encoding: .windowsCP1252) {
+        return html
+      }
+      if let html = String(data: data, encoding: encoding) { return html }
     }
     return String(decoding: data, as: UTF8.self)
   }
@@ -248,7 +259,7 @@ extension WebRecipeCaptureClient: DependencyKey {
   public static var liveValue: Self {
     Self(
       fetchHTML: { url in
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: httpsUpgraded(url))
         request.setValue(
           "Mozilla/5.0 AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
           forHTTPHeaderField: "User-Agent"
@@ -264,7 +275,7 @@ extension WebRecipeCaptureClient: DependencyKey {
       },
       renderHTML: { _ in nil },
       fetchImageData: { url in
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: httpsUpgraded(url))
         request.setValue(
           "Mozilla/5.0 AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
           forHTTPHeaderField: "User-Agent"

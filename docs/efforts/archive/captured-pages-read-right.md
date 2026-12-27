@@ -5,7 +5,7 @@ Summary: Captured recipes stop showing codes like `&amp;`, keep their curly quot
 
 Takes `docs/bugs.md` **json-ld-entities**, **http-pages**, **body-image-fallback** and **latin1-curly-quotes**. All in
 `YesChefPackage/Sources/YesChefCore/WebRecipeCapture/`, plus one closure in the app. Independent of the other briefs.
-Related: [2026-12-24 bug hunt](../reviews/2026-12-24-bug-hunt.md), galavant #59, jon-platform #399.
+Related: [2026-12-24 bug hunt](../../reviews/2026-12-24-bug-hunt.md), galavant #59, jon-platform #399.
 
 ## Decisions
 

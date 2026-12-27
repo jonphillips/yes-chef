@@ -38,7 +38,7 @@ struct YesChefApp: App {
           $0.webRecipeCaptureClient = WebRecipeCaptureClient(
             fetchHTML: WebRecipeCaptureClient.liveValue.fetchHTML,
             renderHTML: { url in
-              await RenderedDOMFetcher.renderedHTML(of: url)
+              await RenderedDOMFetcher.renderedHTML(of: WebRecipeCaptureClient.httpsUpgraded(url))
             },
             fetchImageData: WebRecipeCaptureClient.liveValue.fetchImageData
           )
