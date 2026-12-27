@@ -18,6 +18,7 @@ import YesChefCore
 @MainActor
 @Observable
 final class SyncHealthModel {
+  let backgroundCheck: BackgroundCheckStore
   private(set) var health: SyncHealth
   /// True while a start attempt (Try again / Enable) is in flight — drives the
   /// button's progress affordance.
@@ -93,6 +94,7 @@ final class SyncHealthModel {
       try await CKContainer(identifier: YesChefCloudSync.containerIdentifier).accountStatus()
     }
   ) {
+    backgroundCheck = BackgroundCheckStore(defaults: defaults)
     let store = MissingICloudRowsStore(defaults: defaults)
     missingRowsStore = store
     let untrackedStore = UntrackedICloudRowsStore(defaults: defaults)

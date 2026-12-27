@@ -76,6 +76,16 @@ struct SyncStatusDetailView: View {
       Form {
         Section {
           LabeledContent("Status", value: model.displayStatus.summary)
+          LabeledContent("Last background check") {
+            switch model.backgroundCheck.check {
+            case .none:
+              Text("None yet")
+            case .finished(let date):
+              Text(date, format: .dateTime)
+            case .unfinished(let date):
+              Text("Didn't finish · \(date.formatted(date: .abbreviated, time: .shortened))")
+            }
+          }
           if let detail = detailLine {
             LabeledContent("Details", value: detail)
           }
@@ -420,6 +430,7 @@ struct SyncStatusDetailView: View {
         await model.refresh()
       }
       .navigationTitle("Sync")
+      .onAppear { model.backgroundCheck.reload() }
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
