@@ -238,7 +238,7 @@ List**. The brief carries the exact text, which fits the 1,800-character cap (AD
 
 ## Amendment 2 — Matching items sit together and can be combined (2026-12-28)
 
-Status: **Accepted** — 2026-12-28 (Jon), by merging the plan PR. Effort: [`efforts/grocery-already-matched.md`](../efforts/grocery-already-matched.md).
+Status: **Accepted** — 2026-12-28 (Jon), by merging the plan PR. Effort: [`efforts/archive/grocery-already-matched.md`](../efforts/archive/grocery-already-matched.md).
 Origin: Jon, 2026-12-28, looking for "thinly sliced red onion" in **Same As…** from "large red onion", and the same with
 two shallots: *"Maybe that means they are already matched somehow? But if so, they should be next to each other in the
 list."* They were matched. The built-in rules drop "large" and "thinly sliced", so both have the key `red onion`, and

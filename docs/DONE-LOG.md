@@ -9,6 +9,14 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-28 — Matching grocery items sit together, and you can combine them (`effort/grocery-already-matched`)
+
+- **Result:** Grocery rows sort by resolved ingredient and Same As shows already matched rows. Combining preserves incompatible amounts and recalculates remaining shares.
+- **Verification:** Ran against d2f31f5 (pushed to origin/effort/grocery-already-matched). Passed: scripts/app-tests; xcodebuild test -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -only-testing:YesChefTests -skipMacroValidation; scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none.
+- **Waits:** 4 polls (0 short), 0.3M of 3.9M input
+- **Owed:** grocery-already-matched (one slice, one PR)'s device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-27 — The grocery list is on your phone before you open it (`effort/background-sync-on-push`)
 
 - **Result:** Handle CloudKit pushes during background suspension, skip retired record cleanup during wakes, and show the last background check in Sync settings. Shared engine and wake changes merged in jon-platform #417.

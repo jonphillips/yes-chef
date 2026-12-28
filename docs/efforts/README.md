@@ -28,4 +28,3 @@ discoverable"):
 | Brief | Implements | Status |
 | --- | --- | --- |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
-| [grocery-already-matched.md](grocery-already-matched.md) | [ADR-0069](../decisions/ADR-0069-ingredient-name-fixes.md) Amendment 2 | Ready |
