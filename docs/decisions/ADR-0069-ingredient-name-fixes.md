@@ -8,6 +8,7 @@
 
 Status: **Accepted** — 2026-11-12 (Jon). Effort: [`efforts/archive/ingredient-name-fixes.md`](../efforts/archive/ingredient-name-fixes.md).
 Amended: [Amendment 1](#amendment-1--notes-and-store-areas-dont-block-a-merge-consolidate-list-2026-11-12) (2026-11-12): notes and store areas no longer block a merge; **Consolidate List**; items sort by name within an area.
+[Amendment 2](#amendment-2--matching-items-sit-together-and-can-be-combined-2026-12-28) (2026-12-28): items sort by the matched name; **Same As…** shows items that already match and can combine them when their amounts can't be added.
 Origin: Jon, 2026-11-12, graduating the [Tandoor idea harvest](../efforts/archive/tandoor-idea-harvest.md): *"this is
 the 'same misses over and over' trigger: a table of editable name fixes using the ADR-0052 shape. You'd add
 'flat-leaf parsley → parsley' once and it would apply everywhere, instead of relying on a growing hardcoded list. The
@@ -234,3 +235,53 @@ List**. The brief carries the exact text, which fits the 1,800-character cap (AD
   fix. Jon would rather merge and fix the area once.
 - **Joining every recipe's notes on a merged item.** Three prep notes on one row is unreadable, and the sources keep
   them anyway.
+
+## Amendment 2 — Matching items sit together and can be combined (2026-12-28)
+
+Status: **Accepted** — 2026-12-28 (Jon), by merging the plan PR. Effort: [`efforts/grocery-already-matched.md`](../efforts/grocery-already-matched.md).
+Origin: Jon, 2026-12-28, looking for "thinly sliced red onion" in **Same As…** from "large red onion", and the same with
+two shallots: *"Maybe that means they are already matched somehow? But if so, they should be next to each other in the
+list."* They were matched. The built-in rules drop "large" and "thinly sliced", so both have the key `red onion`, and
+Same As… leaves out items that share a key. They stayed two lines because a count and cups can't be added. A4 sorted them
+by title, L and T, so nothing on screen showed that they matched.
+
+### B1 — Items sort by the matched name (replaces A4's sort)
+
+Within a store area, items sort by their fixed key (D2), then title. The title on the row doesn't change, so "large red
+onion" sits under R. A4 wanted duplicates side by side, and title order only did that when the titles were identical.
+
+### B2 — Same As… shows what already matches
+
+Items with the same fixed key appear under **Already Matched**, above the ones you can match. Tapping one combines the two
+lines. It teaches nothing, because there's nothing to teach.
+
+### B3 — A combined item keeps amounts that can't be added side by side
+
+The amount reads "½ cup + 1". It's stored in the existing `quantityText`, with `quantity` and `unit` empty, which is how
+an amount you type is stored already. The app reads the parts back from that text. Units come first and a plain count
+last, because "1 + ½ cup" reads as 1½ cups. The item you tap survives (A2). If the two titles differ, the title becomes
+the matched name, since "large red onion" is wrong for half of it.
+
+### B4 — Combining sticks
+
+A1 still holds for everything else: amounts that can't be added never merge by themselves. But once you've combined an
+ingredient on a list, later amounts of it join that line, from recipes, Consolidate List or moved items. You've already
+said you want one line.
+
+### B5 — Removing one recipe's share leaves the right amount
+
+The amount is worked out again from the shares that are left, including one you typed, whose amount is kept on its
+`GroceryItemSource` when the lines merge. This also fixes a blank amount on older items whose remaining shares can't be added.
+
+### B6 — Changing the aisle doesn't stop an item merging
+
+An edit clears the number behind the amount only when you change the amount or unit. Until now any edit did, so an item
+whose aisle you fixed never merged again.
+
+### Rejected
+
+- **A table or column for the parts.** It needs a migration and a Production schema deploy to store what one line of text
+  already holds. Revisit if something other than the grocery list needs the parts.
+- **Merging everything with the same key by itself.** Two lines you can read are better than a joined amount you didn't
+  ask for. B4 starts only after you ask.
+- **Converting between counts and cups.** It needs a size for every ingredient, and a wrong guess buys the wrong amount.
