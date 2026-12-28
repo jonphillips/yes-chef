@@ -116,6 +116,7 @@ struct SameAsPickerSheet: View {
   let rows: [GroceryItemRowData]
   let fixes: IngredientNameFixes
   let onSelect: (GroceryItem.ID) -> Void
+  let onCombine: (GroceryItem.ID) -> Void
   @Environment(\.dismiss) private var dismiss
 
   private var item: GroceryItemRowData? {
@@ -126,6 +127,10 @@ struct SameAsPickerSheet: View {
     GrocerySameAsCandidates.rows(for: itemID, from: rows, fixes: fixes)
   }
 
+  private var matched: [GroceryItemRowData] {
+    GrocerySameAsCandidates.alreadyMatched(for: itemID, from: rows, fixes: fixes)
+  }
+
   var body: some View {
     List {
       if let item {
@@ -134,14 +139,37 @@ struct SameAsPickerSheet: View {
         }
       }
 
-      if candidates.isEmpty {
+      if !matched.isEmpty {
+        Section {
+          ForEach(matched) { row in
+            Button {
+              onCombine(row.id)
+            } label: {
+              SameAsGroceryRow(item: row.item)
+            }
+            .buttonStyle(.plain)
+            .disabled(row.item.isPurchased || item?.item.isPurchased == true)
+            .overlay(alignment: .trailing) {
+              if row.item.isPurchased || item?.item.isPurchased == true {
+                Text("Checked off").font(.caption).foregroundStyle(.secondary)
+              }
+            }
+          }
+        } header: {
+          Text("Already Matched")
+        } footer: {
+          Text("The app already knows these are the same. Tap one to combine them, even if the amounts don't add up.")
+        }
+      }
+
+      if candidates.isEmpty && matched.isEmpty {
         ContentUnavailableView("Nothing Else to Match", systemImage: "arrow.left.arrow.right")
-      } else {
+      }
+      if !candidates.isEmpty {
         Section("Same As") {
           ForEach(candidates) { row in
             Button {
               onSelect(row.id)
-              dismiss()
             } label: {
               SameAsGroceryRow(item: row.item)
             }
