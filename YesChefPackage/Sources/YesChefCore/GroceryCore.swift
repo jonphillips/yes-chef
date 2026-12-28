@@ -601,9 +601,7 @@ public enum GroceryRepository {
         }
         return $0.id.uuidString < $1.id.uuidString
       }
-      .first { item in
-        GroceryRepository.canConsolidate(item, with: draft, fixes: fixes)
-      }
+      .preferredForGeneratedDraft(draft, fixes: fixes)
   }
 
   static func requireList(_ listID: GroceryList.ID, in db: Database) throws -> GroceryList {
@@ -916,7 +914,7 @@ private func deleteGroceryItemSources(
       continue
     }
 
-    let amounts = try remainingSources.map { try generatedAmount(for: $0, in: db) }
+    let amounts = try remainingSources.map { try generatedAmount(for: $0, item: item, in: db) }
     let total = amounts.compactMap { $0 }.reduce(GroceryAmount(quantity: nil, quantityText: nil, unit: nil)) {
       $0.adding($1)
     }
@@ -1046,28 +1044,6 @@ public extension IngredientLine {
   }
 }
 
-private func generatedAmount(for source: GroceryItemSource, in db: Database) throws -> GroceryAmount? {
-  if source.origin == .custom {
-    guard let text = source.ingredientText, let parsed = GroceryRapidAddItem(line: text),
-          let quantityText = parsed.quantityText
-    else { return nil }
-    return GroceryAmount(quantity: nil, quantityText: quantityText, unit: parsed.unit)
-  }
-  let line: GroceryIngredientLine?
-  if let lineID = source.ingredientLineID {
-    line = try IngredientLine.find(lineID).fetchOne(db).map(GroceryIngredientLine.init)
-  } else if source.noteIngredientID != nil {
-    line = try NoteIngredientRepository.groceryLine(for: source, in: db)
-  } else {
-    line = nil
-  }
-  guard let line else { return nil }
-  let scale = try groceryScale(
-    recipeID: source.recipeID, menuItemID: source.menuItemID, mealPlanItemID: source.mealPlanItemID, in: db
-  )
-  let amount = GroceryGeneratedItemDraft(line: line, scale: scale, fixes: try IngredientNameFixes.load(in: db))
-  return amount.groceryAmount.parts.isEmpty ? nil : amount.groceryAmount
-}
 
 func groceryScale(
   recipeID: Recipe.ID?,

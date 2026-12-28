@@ -150,7 +150,8 @@ extension GroceryRepository {
       updated.dateModified = now
       try GroceryItem.upsert { updated }.execute(db)
     }
-    for var source in itemSources {
+    for original in itemSources {
+      guard var source = try GroceryItemSource.find(original.id).fetchOne(db) else { continue }
       source.groceryItemID = survivor.id
       try GroceryItemSource.upsert { source }.execute(db)
     }
@@ -194,6 +195,13 @@ extension GroceryRepository {
     }
   }
 
+  private static func preferredConsolidationIndex(
+    in items: [GroceryItem], with item: GroceryItem, fixes: IngredientNameFixes
+  ) -> Int? {
+    items.firstIndex { $0.hasCombinedGroceryAmount && canConsolidate($0, item, fixes: fixes) }
+      ?? items.firstIndex { canConsolidate($0, item, fixes: fixes) }
+  }
+
   @discardableResult
   public static func consolidate(listID: GroceryList.ID, in db: Database, now: Date) throws -> Int {
     _ = try requireList(listID, in: db)
@@ -208,8 +216,12 @@ extension GroceryRepository {
     var survivors: [GroceryItem] = []
     var mergedCount = 0
     for item in items {
-      if let survivorIndex = survivors.firstIndex(where: { canConsolidate($0, item, fixes: fixes) }) {
-        survivors[survivorIndex] = try merge(item, into: survivors[survivorIndex], in: db, now: now)
+      if let survivorIndex = preferredConsolidationIndex(in: survivors, with: item, fixes: fixes) {
+        if item.hasCombinedGroceryAmount && !survivors[survivorIndex].hasCombinedGroceryAmount {
+          survivors[survivorIndex] = try merge(survivors[survivorIndex], into: item, in: db, now: now)
+        } else {
+          survivors[survivorIndex] = try merge(item, into: survivors[survivorIndex], in: db, now: now)
+        }
         mergedCount += 1
       } else {
         survivors.append(item)
@@ -245,7 +257,7 @@ extension GroceryRepository {
 
     for var item in items {
       if !item.isPurchased,
-         let survivorIndex = survivors.firstIndex(where: { canConsolidate($0, item, fixes: fixes) }) {
+         let survivorIndex = preferredConsolidationIndex(in: survivors, with: item, fixes: fixes) {
         survivors[survivorIndex] = try merge(item, into: survivors[survivorIndex], in: db, now: now)
         mergedCount += 1
       } else {

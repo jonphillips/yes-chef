@@ -10,12 +10,12 @@ public struct GroceryAmount: Equatable, Sendable {
   public private(set) var parts: [Part] = []
 
   public init(quantity: Double?, quantityText: String?, unit: String?) {
-    if let quantity {
+    if let quantity, quantity.isFinite {
       parts = [.measure(Measure(quantity: quantity, unit: unit))]
     } else if let text = quantityText?.nonEmptyGroceryText {
       let pieces = unit?.nonEmptyGroceryText == nil ? text.components(separatedBy: " + ") : [text]
       parts = pieces.compactMap(\.nonEmptyGroceryText).map { piece in
-        if let number = QuantityParser.leadingQuantity(in: piece), number.upperBound == nil {
+        if let number = QuantityParser.leadingQuantity(in: piece), number.value.isFinite, number.upperBound == nil {
           let remainder = String(piece[number.range.upperBound...]).nonEmptyGroceryText
           let parsedUnit = unit?.nonEmptyGroceryText ?? remainder
           if unit == nil || remainder == nil {
@@ -51,19 +51,30 @@ public struct GroceryAmount: Equatable, Sendable {
 
   public var stored: (quantity: Double?, quantityText: String?, unit: String?) {
     if parts.count == 1, case let .measure(measure) = parts[0] {
-      return (measure.quantity, formatGroceryQuantity(measure.quantity), measure.unit?.nonEmptyGroceryText)
+      return (measure.quantity, Self.displayQuantity(measure.quantity), measure.unit?.nonEmptyGroceryText)
     }
     let ordered = parts.sorted { rank($0) < rank($1) }
     let text = ordered.map { part in
       switch part {
       case let .measure(measure):
-        return [formatGroceryQuantity(measure.quantity), measure.unit?.nonEmptyGroceryText]
+        return [Self.storedQuantity(measure.quantity), measure.unit?.nonEmptyGroceryText]
           .compactMap { $0 }.joined(separator: " ")
       case let .text(text):
         return text
       }
     }.joined(separator: " + ").nonEmptyGroceryText
     return (nil, text, nil)
+  }
+
+  private static func displayQuantity(_ quantity: Double) -> String {
+    guard abs(quantity) < Double(Int.max) / 16 else { return String(quantity) }
+    return formatGroceryQuantity(quantity)
+  }
+
+  private static func storedQuantity(_ quantity: Double) -> String {
+    let formatted = displayQuantity(quantity)
+    if QuantityParser.leadingQuantity(in: formatted)?.value == quantity { return formatted }
+    return String(quantity)
   }
 
   private func rank(_ part: Part) -> Int {
@@ -95,4 +106,44 @@ extension GroceryGeneratedItemDraft {
   var groceryAmount: GroceryAmount {
     GroceryAmount(quantity: quantity, quantityText: quantityText, unit: unit)
   }
+}
+
+extension Array where Element == GroceryItem {
+  func preferredForGeneratedDraft(_ draft: GroceryGeneratedItemDraft, fixes: IngredientNameFixes) -> GroceryItem? {
+    first { $0.hasCombinedGroceryAmount && GroceryRepository.canConsolidate($0, with: draft, fixes: fixes) }
+      ?? first { GroceryRepository.canConsolidate($0, with: draft, fixes: fixes) }
+  }
+}
+
+func generatedAmount(
+  for source: GroceryItemSource, item: GroceryItem, in db: Database
+) throws -> GroceryAmount? {
+  if source.origin == .custom {
+    guard let text = source.ingredientText?.nonEmptyGroceryText else { return nil }
+    let fixes = try IngredientNameFixes.load(in: db)
+    let key = fixes.canonicalName(item.canonicalName ?? item.title)
+    let words = text.split(whereSeparator: \.isWhitespace)
+    for index in words.indices where index > 0 {
+      let suffix = words[index...].joined(separator: " ")
+      if key != nil, fixes.canonicalName(suffix) == key {
+        let prefix = words[..<index].joined(separator: " ")
+        return GroceryAmount(quantity: nil, quantityText: prefix, unit: nil)
+      }
+    }
+    return nil
+  }
+  let line: GroceryIngredientLine?
+  if let lineID = source.ingredientLineID {
+    line = try IngredientLine.find(lineID).fetchOne(db).map(GroceryIngredientLine.init)
+  } else if source.noteIngredientID != nil {
+    line = try NoteIngredientRepository.groceryLine(for: source, in: db)
+  } else {
+    line = nil
+  }
+  guard let line else { return nil }
+  let scale = try groceryScale(
+    recipeID: source.recipeID, menuItemID: source.menuItemID, mealPlanItemID: source.mealPlanItemID, in: db
+  )
+  let amount = GroceryGeneratedItemDraft(line: line, scale: scale, fixes: try IngredientNameFixes.load(in: db))
+  return amount.groceryAmount.parts.isEmpty ? nil : amount.groceryAmount
 }
