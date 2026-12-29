@@ -144,16 +144,18 @@ struct SameAsPickerSheet: View {
           ForEach(matched) { row in
             Button {
               onCombine(row.id)
+              dismiss()
             } label: {
-              SameAsGroceryRow(item: row.item)
+              HStack {
+                SameAsGroceryRow(item: row.item)
+                if row.item.isPurchased || item?.item.isPurchased == true {
+                  Spacer()
+                  Text("Checked off").font(.caption).foregroundStyle(.secondary)
+                }
+              }
             }
             .buttonStyle(.plain)
             .disabled(row.item.isPurchased || item?.item.isPurchased == true)
-            .overlay(alignment: .trailing) {
-              if row.item.isPurchased || item?.item.isPurchased == true {
-                Text("Checked off").font(.caption).foregroundStyle(.secondary)
-              }
-            }
           }
         } header: {
           Text("Already Matched")
@@ -170,6 +172,7 @@ struct SameAsPickerSheet: View {
           ForEach(candidates) { row in
             Button {
               onSelect(row.id)
+              dismiss()
             } label: {
               SameAsGroceryRow(item: row.item)
             }

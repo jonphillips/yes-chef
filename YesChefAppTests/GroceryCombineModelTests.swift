@@ -9,7 +9,7 @@ import YesChefCore
 @MainActor
 struct GroceryCombineModelTests {
   @Test
-  func combinesAndClosesOnlyOnSuccess() throws {
+  func combinesAndClosesOrShowsTheError() throws {
     let now = Date(timeIntervalSinceReferenceDate: 910_000_200)
     try withDependencies {
       try $0.bootstrapDatabase()
@@ -36,7 +36,6 @@ struct GroceryCombineModelTests {
       model.destination = .sameAs(first)
       model.combineButtonTapped(itemID: first, targetItemID: UUID())
       #expect(model.isShowingError)
-      if case .sameAs = model.destination {} else { Issue.record("Failed combine should keep the sheet open") }
       model.isShowingError = false
       model.combineButtonTapped(itemID: first, targetItemID: second)
       #expect(model.destination == nil)

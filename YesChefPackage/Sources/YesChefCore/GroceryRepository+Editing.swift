@@ -209,7 +209,9 @@ extension GroceryRepository {
     let items = try GroceryItem.where { $0.groceryListID.eq(listID) }
       .fetchAll(db)
       .filter { !$0.isPurchased }
+      // Combined items go first, so every matching item joins them in one pass.
       .sorted {
+        if $0.hasCombinedGroceryAmount != $1.hasCombinedGroceryAmount { return $0.hasCombinedGroceryAmount }
         if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
         return $0.id.uuidString < $1.id.uuidString
       }
@@ -217,11 +219,7 @@ extension GroceryRepository {
     var mergedCount = 0
     for item in items {
       if let survivorIndex = preferredConsolidationIndex(in: survivors, with: item, fixes: fixes) {
-        if item.hasCombinedGroceryAmount && !survivors[survivorIndex].hasCombinedGroceryAmount {
-          survivors[survivorIndex] = try merge(survivors[survivorIndex], into: item, in: db, now: now)
-        } else {
-          survivors[survivorIndex] = try merge(item, into: survivors[survivorIndex], in: db, now: now)
-        }
+        survivors[survivorIndex] = try merge(item, into: survivors[survivorIndex], in: db, now: now)
         mergedCount += 1
       } else {
         survivors.append(item)
@@ -250,6 +248,7 @@ extension GroceryRepository {
     let items = try GroceryItem.fetchAll(db)
       .filter { itemIDs.contains($0.id) && $0.groceryListID != destinationListID }
       .sorted {
+        if $0.hasCombinedGroceryAmount != $1.hasCombinedGroceryAmount { return $0.hasCombinedGroceryAmount }
         if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
         return $0.id.uuidString < $1.id.uuidString
       }

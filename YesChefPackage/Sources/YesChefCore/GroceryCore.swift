@@ -1044,7 +1044,6 @@ public extension IngredientLine {
   }
 }
 
-
 func groceryScale(
   recipeID: Recipe.ID?,
   menuItemID: MenuItem.ID?,

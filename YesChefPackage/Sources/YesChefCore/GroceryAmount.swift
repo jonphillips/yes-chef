@@ -71,10 +71,16 @@ public struct GroceryAmount: Equatable, Sendable {
     return formatGroceryQuantity(quantity)
   }
 
+  /// A kitchen fraction when it's within a hundredth, otherwise at most two decimals. People read this
+  /// text and the parser reads it back, so it never rounds up to an eighth or uses the locale's separators.
   private static func storedQuantity(_ quantity: Double) -> String {
     let formatted = displayQuantity(quantity)
-    if QuantityParser.leadingQuantity(in: formatted)?.value == quantity { return formatted }
-    return String(quantity)
+    if let reread = QuantityParser.leadingQuantity(in: formatted)?.value, abs(reread - quantity) < 0.01 {
+      return formatted
+    }
+    return quantity.formatted(
+      .number.precision(.fractionLength(0...2)).grouping(.never).locale(Locale(identifier: "en_US_POSIX"))
+    )
   }
 
   private func rank(_ part: Part) -> Int {
@@ -122,6 +128,8 @@ func generatedAmount(
     guard let text = source.ingredientText?.nonEmptyGroceryText else { return nil }
     let fixes = try IngredientNameFixes.load(in: db)
     let key = fixes.canonicalName(item.canonicalName ?? item.title)
+    // "large red onion" is a title whose descriptors the key drops, not an amount of "large".
+    if key != nil, fixes.canonicalName(text) == key, !text.contains(where: \.isNumber) { return nil }
     let words = text.split(whereSeparator: \.isWhitespace)
     for index in words.indices where index > 0 {
       let suffix = words[index...].joined(separator: " ")
@@ -130,7 +138,10 @@ func generatedAmount(
         return GroceryAmount(quantity: nil, quantityText: prefix, unit: nil)
       }
     }
-    return nil
+    // The item was renamed since, so its key no longer finds the title in the source.
+    let typed = GroceryRapidAddItem(line: text)
+    let amount = GroceryAmount(quantity: nil, quantityText: typed?.quantityText, unit: typed?.unit)
+    return amount.parts.isEmpty ? nil : amount
   }
   let line: GroceryIngredientLine?
   if let lineID = source.ingredientLineID {

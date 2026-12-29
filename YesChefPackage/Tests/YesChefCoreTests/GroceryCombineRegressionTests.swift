@@ -189,6 +189,89 @@ extension RecipeCoreTests {
     }
 
     @Test
+    func typedShareKeepsOnlyARealAmount() throws {
+      @Dependency(\.defaultDatabase) var database
+      let now = Date(timeIntervalSinceReferenceDate: 911_000_500)
+      var ids = SampleUUIDSequence(start: 97_500)
+      try database.write { db in
+        let list = try GroceryRepository.ensureDefaultList(in: db, now: now, uuid: { ids.next() })
+        for (title, quantity, renamed, expected) in [
+          ("large red onion", nil as String?, nil as String?, nil as String?),
+          ("thinly sliced red onion", nil, nil, nil),
+          ("large red onions", "2", nil, "2"),
+          ("red onions", "a few", nil, "a few"),
+          ("red onions", "2", "shallots", "2"),
+        ] {
+          let typed = try GroceryRepository.addCustomItem(
+            title: title, quantityText: quantity, groceryListID: list, in: db, now: now, uuid: { ids.next() }
+          )
+          let recipeID = ids.next()
+          let sectionID = ids.next()
+          let line = IngredientLine(id: ids.next(), recipeID: recipeID, sectionID: sectionID,
+            originalText: "½ cup red onion", quantity: 0.5, quantityText: "½", unit: "cup", item: "red onion", sortOrder: 0)
+          try insertRecipeFixture(recipeID: recipeID, sectionID: sectionID, title: "Salsa", lines: [line], now: now, in: db)
+          let generated = try #require(try GroceryRepository.addRecipe(
+            recipeID: recipeID, groceryListID: list, in: db, now: now, uuid: { ids.next() }
+          ).first)
+          let source = try #require(try GroceryItemSource.where { $0.groceryItemID.eq(generated) }.fetchOne(db))
+          try GroceryRepository.combine(itemID: typed, targetItemID: generated, in: db, now: now)
+          if let renamed {
+            let combined = try #require(try GroceryItem.find(generated).fetchOne(db))
+            try GroceryRepository.updateItem(
+              itemID: generated, title: renamed, quantityText: combined.quantityText, unit: combined.unit,
+              aisle: combined.aisle, in: db, now: now, uuid: { ids.next() }
+            )
+          }
+          try GroceryRepository.deleteSource(sourceID: source.id, in: db, now: now)
+          #expect(try GroceryItem.find(generated).fetchOne(db)?.quantityText == expected)
+          try GroceryItem.find(generated).delete().execute(db)
+        }
+      }
+    }
+
+    @Test
+    func oneConsolidateJoinsEveryTwinToACombinedItemBelowThem() throws {
+      @Dependency(\.defaultDatabase) var database
+      let now = Date(timeIntervalSinceReferenceDate: 911_000_600)
+      var ids = SampleUUIDSequence(start: 97_600)
+      try database.write { db in
+        let list = try GroceryRepository.ensureDefaultList(in: db, now: now, uuid: { ids.next() })
+        let other = try GroceryRepository.addList(title: "Other", in: db, now: now, uuid: { ids.next() })
+        let combined = ids.next()
+        for (order, item) in [
+          (ids.next(), 50.0 as Double?, "50", "g" as String?), (ids.next(), 1, "1", "cup"), (combined, nil, "½ cup + 1", nil),
+        ].enumerated() {
+          try GroceryItem.insert {
+            GroceryItem(id: item.0, groceryListID: list, title: "onion", canonicalName: "onion",
+              quantity: item.1, quantityText: item.2, unit: item.3, sortOrder: order, dateCreated: now, dateModified: now)
+          }.execute(db)
+        }
+        let before = try GroceryItem.fetchAll(db)
+        #expect(try GroceryRepository.consolidate(listID: list, in: db, now: now) == 2)
+        #expect(try GroceryItem.fetchAll(db).map(\.id) == [combined])
+        #expect(try GroceryItem.find(combined).fetchOne(db)?.quantityText == "1 ½ cup + 50 g + 1")
+
+        try GroceryItem.find(combined).delete().execute(db)
+        for item in before { try GroceryItem.insert { item }.execute(db) }
+        #expect(try GroceryRepository.moveItems(Set(before.map(\.id)), toListID: other, in: db, now: now) == 2)
+        #expect(try GroceryItem.fetchAll(db).map(\.id) == [combined])
+      }
+    }
+
+    @Test
+    func combinedAmountsReadClearly() {
+      func amount(_ quantity: Double, _ unit: String?) -> GroceryAmount {
+        GroceryAmount(quantity: quantity, quantityText: nil, unit: unit)
+      }
+      let cups = amount(1.0 / 3, "cup").adding(amount(2, "tablespoons")).adding(amount(1, nil))
+      #expect(cups.stored.quantityText == "0.46 cup + 1")
+      let grams = amount(1_234.567, "g").adding(amount(1, nil))
+      #expect(grams.stored.quantityText == "1234.57 g + 1")
+      #expect(GroceryAmount(quantity: nil, quantityText: grams.stored.quantityText, unit: nil).parts
+        == [.measure(Measure(quantity: 1_234.57, unit: "g")), .measure(Measure(quantity: 1))])
+    }
+
+    @Test
     func storedAmountsKeepPrecisionAndRejectNonfiniteNumbers() {
       let decimal = GroceryAmount(quantity: 0.3, quantityText: nil, unit: "cup")
         .adding(GroceryAmount(quantity: 1, quantityText: nil, unit: nil))
