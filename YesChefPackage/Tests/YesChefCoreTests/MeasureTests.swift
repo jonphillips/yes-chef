@@ -266,7 +266,7 @@ extension RecipeCoreTests {
     }
 
     @Test
-    func deletingSourceClearsLegacyIncompatibleQuantityInsteadOfLeavingStaleTotal() throws {
+    func deletingSourceRecalculatesLegacyIncompatibleQuantities() throws {
       @Dependency(\.defaultDatabase) var database
       let now = Date(timeIntervalSinceReferenceDate: 821_200_000)
       let modifiedAt = Date(timeIntervalSinceReferenceDate: 821_201_000)
@@ -385,7 +385,7 @@ extension RecipeCoreTests {
 
         let item = try #require(try GroceryItem.find(itemID).fetchOne(db))
         expectNoDifference(item.quantity, nil)
-        expectNoDifference(item.quantityText, nil)
+        expectNoDifference(item.quantityText, "1 cup + 1 lb")
         expectNoDifference(item.unit, nil)
         expectNoDifference(item.dateModified, modifiedAt)
       }

@@ -7,7 +7,7 @@ Origin: Jon, 2026-12-28: *"I am consistently not seeing the other item in the li
 matched somehow? But if so, they should be next to each other in the list."* His pairs: large red onion and thinly
 sliced red onion; medium shallots and finely chopped shallots. One slice, one PR.
 
-Decisions: [ADR-0069 Amendment 2](../decisions/ADR-0069-ingredient-name-fixes.md#amendment-2--matching-items-sit-together-and-can-be-combined-2026-12-28)
+Decisions: [ADR-0069 Amendment 2](../../decisions/ADR-0069-ingredient-name-fixes.md#amendment-2--matching-items-sit-together-and-can-be-combined-2026-12-28)
 (B1–B6). Read it first, then Amendment 1 (A1–A4).
 
 ## Where things are (architect, 2026-12-28, `origin/main` 389008b)

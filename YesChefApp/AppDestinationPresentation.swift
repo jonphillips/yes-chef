@@ -152,10 +152,14 @@ private struct GroceryDestinationsModifier: ViewModifier {
           SameAsPickerSheet(
             itemID: itemID,
             rows: groceryModel.selectedItemRows,
-            fixes: groceryModel.ingredientFixes
-          ) { targetID in
-            groceryModel.confirmSameAsButtonTapped(itemID: itemID, targetItemID: targetID)
-          }
+            fixes: groceryModel.ingredientFixes,
+            onSelect: { targetID in
+              groceryModel.confirmSameAsButtonTapped(itemID: itemID, targetItemID: targetID)
+            },
+            onCombine: { targetID in
+              groceryModel.combineButtonTapped(itemID: itemID, targetItemID: targetID)
+            }
+          )
         }
       }
       .confirmationDialog(

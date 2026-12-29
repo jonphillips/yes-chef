@@ -28,6 +28,7 @@ extension GroceryRepository {
           let rhsName = fixes.canonicalName(rhs.canonicalIngredientName),
           lhsName == rhsName
     else { return false }
+    if lhs.hasCombinedGroceryAmount || rhs.hasCombinedGroceryAmount { return true }
     return measuresCanMerge(lhs.quantity, lhs.quantityText, lhs.unit, rhs.quantity, rhs.quantityText, rhs.unit)
   }
 
@@ -39,6 +40,7 @@ extension GroceryRepository {
     guard let itemName = fixes.canonicalName(item.canonicalIngredientName),
           itemName == draft.fixedName
     else { return false }
+    if item.hasCombinedGroceryAmount { return true }
     return measuresCanMerge(item.quantity, item.quantityText, item.unit, draft.quantity, draft.quantityText, draft.unit)
   }
 
@@ -137,24 +139,67 @@ extension GroceryRepository {
     let itemSources = try GroceryItemSource.where { $0.groceryItemID.eq(item.id) }.fetchAll(db)
     let survivorSources = try GroceryItemSource.where { $0.groceryItemID.eq(survivor.id) }.fetchAll(db)
     var updated = survivor
-    if let quantity = item.quantity, let survivorQuantity = survivor.quantity,
-       let amount = Measure(quantity: survivorQuantity, unit: survivor.unit)
-         .merged(with: Measure(quantity: quantity, unit: item.unit)) {
-      updated.quantity = amount.quantity
-      updated.quantityText = formatGroceryQuantity(amount.quantity)
-      updated.unit = amount.unit?.nonEmptyGroceryText
+    let incoming = item.groceryAmount
+    if !incoming.parts.isEmpty {
+      updated.setGroceryAmount(survivor.groceryAmount.adding(incoming))
     }
+    try preserveCustomAmount(item, sources: itemSources, in: db)
+    try preserveCustomAmount(survivor, sources: survivorSources, in: db)
     updated.notes = try mergedNotes(survivor, sources: survivorSources, with: item, sources: itemSources, in: db)
     if updated != survivor {
       updated.dateModified = now
       try GroceryItem.upsert { updated }.execute(db)
     }
-    for var source in itemSources {
+    for original in itemSources {
+      guard var source = try GroceryItemSource.find(original.id).fetchOne(db) else { continue }
       source.groceryItemID = survivor.id
       try GroceryItemSource.upsert { source }.execute(db)
     }
     try GroceryItem.find(item.id).delete().execute(db)
     return updated
+  }
+
+  private static func preserveCustomAmount(
+    _ item: GroceryItem, sources: [GroceryItemSource], in db: Database
+  ) throws {
+    guard !item.hasCombinedGroceryAmount, let text = item.quantityText?.nonEmptyGroceryText,
+          sources.count == 1, var source = sources.first, source.origin == .custom
+    else { return }
+    source.ingredientText = [text, item.unit?.nonEmptyGroceryText, item.title].compactMap { $0 }.joined(separator: " ")
+    try GroceryItemSource.upsert { source }.execute(db)
+  }
+
+  public static func combine(
+    itemID: GroceryItem.ID, targetItemID: GroceryItem.ID, in db: Database, now: Date
+  ) throws {
+    guard var item = try GroceryItem.find(itemID).fetchOne(db) else {
+      throw GroceryRepositoryError.itemNotFound(itemID)
+    }
+    guard let target = try GroceryItem.find(targetItemID).fetchOne(db) else {
+      throw GroceryRepositoryError.itemNotFound(targetItemID)
+    }
+    let fixes = try IngredientNameFixes.load(in: db)
+    guard item.id != target.id, !item.isPurchased, !target.isPurchased,
+          item.groceryListID == target.groceryListID,
+          let key = fixes.canonicalName(item.canonicalName ?? item.title),
+          key == fixes.canonicalName(target.canonicalName ?? target.title)
+    else { return }
+    if item.title.caseInsensitiveCompare(target.title) != .orderedSame {
+      item = try merge(item, into: target, in: db, now: now)
+      item.title = key
+      item.canonicalName = CanonicalIngredient.baseName(key)
+      item.dateModified = now
+      try GroceryItem.upsert { item }.execute(db)
+    } else {
+      _ = try merge(item, into: target, in: db, now: now)
+    }
+  }
+
+  private static func preferredConsolidationIndex(
+    in items: [GroceryItem], with item: GroceryItem, fixes: IngredientNameFixes
+  ) -> Int? {
+    items.firstIndex { $0.hasCombinedGroceryAmount && canConsolidate($0, item, fixes: fixes) }
+      ?? items.firstIndex { canConsolidate($0, item, fixes: fixes) }
   }
 
   @discardableResult
@@ -164,14 +209,16 @@ extension GroceryRepository {
     let items = try GroceryItem.where { $0.groceryListID.eq(listID) }
       .fetchAll(db)
       .filter { !$0.isPurchased }
+      // Combined items go first, so every matching item joins them in one pass.
       .sorted {
+        if $0.hasCombinedGroceryAmount != $1.hasCombinedGroceryAmount { return $0.hasCombinedGroceryAmount }
         if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
         return $0.id.uuidString < $1.id.uuidString
       }
     var survivors: [GroceryItem] = []
     var mergedCount = 0
     for item in items {
-      if let survivorIndex = survivors.firstIndex(where: { canConsolidate($0, item, fixes: fixes) }) {
+      if let survivorIndex = preferredConsolidationIndex(in: survivors, with: item, fixes: fixes) {
         survivors[survivorIndex] = try merge(item, into: survivors[survivorIndex], in: db, now: now)
         mergedCount += 1
       } else {
@@ -201,6 +248,7 @@ extension GroceryRepository {
     let items = try GroceryItem.fetchAll(db)
       .filter { itemIDs.contains($0.id) && $0.groceryListID != destinationListID }
       .sorted {
+        if $0.hasCombinedGroceryAmount != $1.hasCombinedGroceryAmount { return $0.hasCombinedGroceryAmount }
         if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
         return $0.id.uuidString < $1.id.uuidString
       }
@@ -208,7 +256,7 @@ extension GroceryRepository {
 
     for var item in items {
       if !item.isPurchased,
-         let survivorIndex = survivors.firstIndex(where: { canConsolidate($0, item, fixes: fixes) }) {
+         let survivorIndex = preferredConsolidationIndex(in: survivors, with: item, fixes: fixes) {
         survivors[survivorIndex] = try merge(item, into: survivors[survivorIndex], in: db, now: now)
         mergedCount += 1
       } else {
@@ -283,11 +331,7 @@ extension GroceryRepository {
     let aisle = aisle?.nonEmptyGroceryText
     let notes = notes?.nonEmptyGroceryText
     let didChangeAisle = item.aisle != aisle
-    let didChangeDisplayFields = item.title != title
-      || item.quantityText != quantityText
-      || item.unit != unit
-      || item.aisle != aisle
-      || item.notes != notes
+    let didChangeAmount = item.quantityText != quantityText || item.unit != unit
 
     item.title = title
     item.canonicalName = CanonicalIngredient.baseName(title)
@@ -295,7 +339,7 @@ extension GroceryRepository {
     item.unit = unit
     item.aisle = aisle
     item.notes = notes
-    if didChangeDisplayFields {
+    if didChangeAmount {
       item.quantity = nil
     }
     item.dateModified = now

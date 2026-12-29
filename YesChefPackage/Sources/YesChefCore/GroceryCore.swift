@@ -14,6 +14,19 @@ public struct GroceryItemRowData: Identifiable, Equatable, Sendable {
 }
 
 public enum GrocerySameAsCandidates {
+  public static func alreadyMatched(
+    for itemID: GroceryItem.ID,
+    from rows: [GroceryItemRowData],
+    fixes: IngredientNameFixes
+  ) -> [GroceryItemRowData] {
+    guard let item = rows.first(where: { $0.id == itemID }),
+          let name = fixes.canonicalName(item.item.canonicalName ?? item.item.title)
+    else { return [] }
+    return rows.filter {
+      $0.id != itemID && fixes.canonicalName($0.item.canonicalName ?? $0.item.title) == name
+    }
+  }
+
   public static func rows(
     for itemID: GroceryItem.ID,
     from rows: [GroceryItemRowData],
@@ -68,7 +81,12 @@ public struct GroceryItemListRequest: FetchKeyRequest {
   public func fetch(_ db: Database) throws -> [GroceryItemRowData] {
     let sourcesByItemID = Dictionary(grouping: try GroceryItemSource.fetchAll(db), by: \.groceryItemID)
 
-    return try GroceryItem.fetchAll(db)
+    let fixes = try IngredientNameFixes.load(in: db)
+    let items = try GroceryItem.fetchAll(db)
+    let keys = Dictionary(uniqueKeysWithValues: items.map {
+      ($0.id, fixes.canonicalName($0.canonicalName ?? $0.title) ?? $0.title)
+    })
+    return items
       .map { item in
         GroceryItemRowData(
           item: item,
@@ -76,7 +94,9 @@ public struct GroceryItemListRequest: FetchKeyRequest {
             .sorted(by: areGroceryItemSourcesInIncreasingOrder)
         )
       }
-      .sorted(by: areGroceryItemRowsInIncreasingOrder)
+      .sorted {
+        areGroceryItemRowsInIncreasingOrder($0, $1, keys: keys)
+      }
   }
 }
 
@@ -502,12 +522,8 @@ public enum GroceryRepository {
       fixes: fixes,
       in: db
     ) {
-      if let itemMeasure = item.measure,
-         let draftMeasure = draft.measure,
-         let mergedMeasure = itemMeasure.merged(with: draftMeasure) {
-        item.quantity = mergedMeasure.quantity
-        item.quantityText = formatGroceryQuantity(mergedMeasure.quantity)
-        item.unit = mergedMeasure.unit?.nonEmptyGroceryText
+      if !draft.groceryAmount.parts.isEmpty {
+        item.setGroceryAmount(item.groceryAmount.adding(draft.groceryAmount))
       }
       item.notes = try GroceryRepository.mergedNotes(
         for: item,
@@ -585,9 +601,7 @@ public enum GroceryRepository {
         }
         return $0.id.uuidString < $1.id.uuidString
       }
-      .first { item in
-        GroceryRepository.canConsolidate(item, with: draft, fixes: fixes)
-      }
+      .preferredForGeneratedDraft(draft, fixes: fixes)
   }
 
   static func requireList(_ listID: GroceryList.ID, in db: Database) throws -> GroceryList {
@@ -900,10 +914,12 @@ private func deleteGroceryItemSources(
       continue
     }
 
-    if let recalculatedMeasure = try generatedMeasure(for: remainingSources, in: db) {
-      item.quantity = recalculatedMeasure.quantity
-      item.quantityText = formatGroceryQuantity(recalculatedMeasure.quantity)
-      item.unit = recalculatedMeasure.unit?.nonEmptyGroceryText
+    let amounts = try remainingSources.map { try generatedAmount(for: $0, item: item, in: db) }
+    let total = amounts.compactMap { $0 }.reduce(GroceryAmount(quantity: nil, quantityText: nil, unit: nil)) {
+      $0.adding($1)
+    }
+    if amounts.allSatisfy({ $0 != nil }) || item.hasCombinedGroceryAmount {
+      item.setGroceryAmount(total)
     } else {
       item.quantity = nil
       item.quantityText = nil
@@ -961,7 +977,8 @@ private func areGroceryListsInIncreasingOrder(_ lhs: GroceryList, _ rhs: Grocery
 
 private func areGroceryItemRowsInIncreasingOrder(
   _ lhs: GroceryItemRowData,
-  _ rhs: GroceryItemRowData
+  _ rhs: GroceryItemRowData,
+  keys: [GroceryItem.ID: String]
 ) -> Bool {
   if lhs.item.groceryListID != rhs.item.groceryListID {
     return lhs.item.groceryListID.uuidString < rhs.item.groceryListID.uuidString
@@ -969,6 +986,8 @@ private func areGroceryItemRowsInIncreasingOrder(
   if lhs.item.isPurchased != rhs.item.isPurchased {
     return !lhs.item.isPurchased
   }
+  let keyComparison = (keys[lhs.id] ?? lhs.item.title).localizedStandardCompare(keys[rhs.id] ?? rhs.item.title)
+  if keyComparison != .orderedSame { return keyComparison == .orderedAscending }
   let titleComparison = lhs.item.title.localizedStandardCompare(rhs.item.title)
   if titleComparison != .orderedSame {
     return titleComparison == .orderedAscending
@@ -1023,38 +1042,6 @@ public extension IngredientLine {
   var isShoppableForGroceries: Bool {
     !doNotShop && !isHeader && !originalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
-}
-
-private func generatedMeasure(
-  for sources: [GroceryItemSource],
-  in db: Database
-) throws -> Measure? {
-  var measure: Measure?
-  for source in sources {
-    let line: GroceryIngredientLine?
-    if let lineID = source.ingredientLineID {
-      line = try IngredientLine.find(lineID).fetchOne(db).map(GroceryIngredientLine.init)
-    } else if source.noteIngredientID != nil {
-      line = try NoteIngredientRepository.groceryLine(for: source, in: db)
-    } else {
-      line = nil
-    }
-    guard let line, let lineQuantity = line.quantity else { return nil }
-    let scale = try groceryScale(
-      recipeID: source.recipeID,
-      menuItemID: source.menuItemID,
-      mealPlanItemID: source.mealPlanItemID,
-      in: db
-    )
-    let lineMeasure = Measure(quantity: lineQuantity * scale, unit: line.unit)
-    if let existingMeasure = measure {
-      guard let mergedMeasure = existingMeasure.merged(with: lineMeasure) else { return nil }
-      measure = mergedMeasure
-    } else {
-      measure = lineMeasure
-    }
-  }
-  return measure
 }
 
 func groceryScale(

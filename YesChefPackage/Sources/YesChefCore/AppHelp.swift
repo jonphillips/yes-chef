@@ -68,8 +68,8 @@ public struct AppHelpPage: Equatable, Sendable {
         "Turn on **Split into two trips** to send lines to **Advance** or **Fresh**; tap a line's tag to switch it. Lines needed before the Fresh trip go on Advance."
       ]),
       Section(heading: "Merging", bullets: [
-        "Matching ingredients merge when units allow, regardless of notes or areas.",
-        "Use **Same As…** for synonyms. Find fixes in **List Actions › Name Fixes**.",
+        "Matching ingredients merge when units allow, ignoring notes and areas.",
+        "**Same As…** teaches synonyms (see **Name Fixes**) or combines items that already match.",
         "**List Actions › Consolidate List** merges after a fix. **Select Items** moves lines to another list and merges there.",
         "Long-press an item to see where it came from, or remove one recipe's share."
       ]),

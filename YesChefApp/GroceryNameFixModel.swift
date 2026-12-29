@@ -54,6 +54,18 @@ extension GroceryLibraryModel {
     }
   }
 
+  func combineButtonTapped(itemID: GroceryItem.ID, targetItemID: GroceryItem.ID) {
+    do {
+      try database.write { db in
+        try GroceryRepository.combine(itemID: itemID, targetItemID: targetItemID, in: db, now: now)
+      }
+      destination = nil
+    } catch {
+      errorMessage = String(describing: error)
+      isShowingError = true
+    }
+  }
+
   func confirmSameAsButtonTapped(itemID: GroceryItem.ID, targetItemID: GroceryItem.ID) {
     do {
       try database.write { db in
