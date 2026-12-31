@@ -115,13 +115,12 @@ struct SyncGuardTests {
           dayOffset: 1,
           mealSlot: .lunch,
           notes: nil,
-          ingredients: "",
-          openedIngredients: "",
+          ingredients: "1 onion\n2 carrots",
+          openedIngredients: "1 onion",
           in: db,
           now: later,
           uuid: UUID.init
         )
-        try NoteIngredientRepository.save("1 onion\n2 carrots", for: .menu(item), in: db, uuid: { UUID() })
       case .calendarDish:
         try MealCalendarRepository.saveItem(
           opened: try #require(try MealPlanItem.find(item).fetchOne(db)),
@@ -146,13 +145,12 @@ struct SyncGuardTests {
           on: tomorrow,
           mealSlot: .lunch,
           notes: nil,
-          ingredients: "",
-          openedIngredients: "",
+          ingredients: "1 onion\n2 carrots",
+          openedIngredients: "1 onion",
           in: db,
           now: later,
           uuid: UUID.init
         )
-        try NoteIngredientRepository.save("1 onion\n2 carrots", for: .mealPlan(item), in: db, uuid: { UUID() })
       case .grocery:
         try GroceryRepository.updateItem(
           opened: try #require(try GroceryItem.find(item).fetchOne(db)),
@@ -173,13 +171,13 @@ struct SyncGuardTests {
         let note = form == .menuNote
         try MenuRepository.saveItem(opened: row, kind: note ? .note : .recipe, recipeID: note ? nil : first,
           title: note ? "First" : "", dayOffset: 0, mealSlot: .dinner, notes: "My notes",
-          ingredients: note ? "1 onion" : "", openedIngredients: note ? "1 onion" : "",
+          ingredients: note ? "1 onion\n3 peas" : "", openedIngredients: note ? "1 onion" : "",
           in: db, now: later, uuid: { UUID() })
       case let .calendar(row):
         let note = form == .calendarNote
         try MealCalendarRepository.saveItem(opened: row, kind: note ? .note : .recipe, recipeID: note ? nil : first,
           title: note ? "First" : "", on: now, mealSlot: .dinner, notes: "My notes",
-          ingredients: note ? "1 onion" : "", openedIngredients: note ? "1 onion" : "",
+          ingredients: note ? "1 onion\n3 peas" : "", openedIngredients: note ? "1 onion" : "",
           in: db, now: later, uuid: { UUID() })
       case let .grocery(row):
         try GroceryRepository.updateItem(opened: row, title: "First", quantityText: "1", unit: "cup",
@@ -363,7 +361,9 @@ extension SyncGuardTests {
       func check<Row: Equatable>(
         _ opened: Row, fetch: () throws -> Row?, save: (Row) throws -> Void
       ) throws {
+        let writesBefore = db.totalChangesCount
         try save(opened)
+        #expect(db.totalChangesCount == writesBefore)
         #expect(try fetch() == opened)
       }
       switch form {

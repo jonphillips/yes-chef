@@ -216,11 +216,12 @@ struct SmallEditorMergeTests {
       let saved = try #require(try WorkbenchLogEntry.find(id).fetchOne(db))
       #expect(saved.kind == .experiment && saved.hypothesis == "Second" && saved.change == "Chill")
       #expect(saved.outcome == "Done")
-      try WorkbenchRepository.updateLogEntry(entryID: id, draft: .init(kind: .experiment, body: "Legacy"), in: db, now: now)
+      try WorkbenchRepository.updateLogEntry(entryID: id, draft: .init(kind: .note, body: "Legacy"), in: db, now: now)
       try WorkbenchRepository.updateLogEntry(opened: opened, draft: .init(kind: .experiment, body: "Legacy", outcome: "Done"),
         in: db, now: now)
       let cleared = try #require(try WorkbenchLogEntry.find(id).fetchOne(db))
-      #expect(cleared.kind == .experiment && cleared.outcome == "Done")
+      #expect(cleared.kind == .note && cleared.outcome == "Done")
+      try WorkbenchRepository.updateLogEntry(entryID: id, draft: .init(kind: .experiment, body: "Legacy"), in: db, now: now)
       try WorkbenchRepository.updateLogEntry(opened: opened, draft: .init(kind: .experiment, body: "Legacy",
         hypothesis: "Second", change: "Chill", rationale: "Texture"), in: db, now: now)
       let restored = try #require(try WorkbenchLogEntry.find(id).fetchOne(db))
