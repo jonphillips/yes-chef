@@ -27,5 +27,4 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [sync-write-guards.md](sync-write-guards.md) | 2026-12-24 bug hunt, "A gap in the guards" | Dispatched |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |

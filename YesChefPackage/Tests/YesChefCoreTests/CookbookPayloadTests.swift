@@ -6,7 +6,7 @@ import SQLiteData
 import Testing
 import YesChefCore
 
-@Suite(.serialized, .dependencies { try $0.bootstrapDatabase() })
+@Suite(.serialized, .dependencies { try $0.guardedBootstrap() })
 struct CookbookPayloadTests {
   private let now = Date(timeIntervalSince1970: 100)
 

@@ -61,6 +61,7 @@ let package = Package(
       dependencies: [
         "YesChefCore",
         .product(name: "CloudSyncKit", package: "CloudSyncKit"),
+        .product(name: "CloudSyncTestSupport", package: "CloudSyncKit"),
         .product(name: "CustomDump", package: "swift-custom-dump"),
         .product(name: "DependenciesTestSupport", package: "swift-dependencies"),
       ],

@@ -3,9 +3,9 @@
 Status: Dispatched
 Summary: A shared test-support target catches the three sync mistakes behind the 2026-12-24 bug hunt: a row deleted and re-inserted in one write, an editor saving fields you didn't change, and a new device sending its defaults as edits. Tests only: no app behavior or schema change.
 
-Related: [2026-12-24 bug hunt](../reviews/2026-12-24-bug-hunt.md) ("A gap in the guards") ·
-[overwrite-sync-loss](overwrite-sync-loss.md) · [recipe-editor-saves-what-changed](archive/recipe-editor-saves-what-changed.md) ·
-[new-device-keeps-your-settings](archive/new-device-keeps-your-settings.md) · `docs/bugs.md` **small-forms-stale** ·
+Related: [2026-12-24 bug hunt](../../reviews/2026-12-24-bug-hunt.md) ("A gap in the guards") ·
+[overwrite-sync-loss](../overwrite-sync-loss.md) · [recipe-editor-saves-what-changed](recipe-editor-saves-what-changed.md) ·
+[new-device-keeps-your-settings](new-device-keeps-your-settings.md) · `docs/bugs.md` **small-forms-stale** ·
 jon-platform `docs/ios/persistence-and-sync.md` § Edits preserve row identity.
 
 ## Is a shared target justified?

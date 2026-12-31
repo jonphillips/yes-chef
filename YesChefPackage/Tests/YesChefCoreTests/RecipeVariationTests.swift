@@ -1,3 +1,4 @@
+import CloudSyncTestSupport
 import CustomDump
 import Dependencies
 import Foundation
@@ -560,15 +561,19 @@ extension RecipeCoreTests {
       }
 
       let (result, deletedIDs) = try database.write { db in
-        try installRecipeChildDeleteTracking(in: db)
+        let mark = try SyncWriteGuard.mark(db)
         let result = try RecipeRepository.promoteVariationToBase(
           variations.0.id, in: db, now: now.addingTimeInterval(60), uuid: { uuids.next() }
         )
-        return (result, try recipeChildDeleteIDs(in: db))
+        return (result, try SyncWriteGuard.changes(since: mark, in: db).filter { $0.operation == "delete" }
+          .map { "\($0.table):\($0.key)" }.sorted())
       }
       expectNoDifference(result, .promoted)
-      // Only the dropped line is deleted; kept and changed rows keep their IDs.
-      expectNoDifference(deletedIDs, ["ingredientLines:\(oilID.uuidString.lowercased())"])
+      // The dropped line and the promoted variation are deleted.
+      expectNoDifference(deletedIDs, [
+        "ingredientLines:\(oilID.uuidString.lowercased())",
+        "recipeVariations:\(variations.0.id.uuidString.lowercased())",
+      ])
 
       try database.read { db in
         let detail = try #require(try RecipeRepository.fetchDetail(recipeID: recipeID, in: db))

@@ -893,7 +893,7 @@ func syncTestDatabase() throws -> any DatabaseWriter {
   try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
   return try withDependencies { $0.context = .live } operation: {
     var dependencies = DependencyValues()
-    try dependencies.bootstrapDatabase(path: url.appendingPathComponent("db.sqlite").path)
+    try dependencies.guardedBootstrap(path: url.appendingPathComponent("db.sqlite").path)
     return dependencies.defaultDatabase
   }
 }

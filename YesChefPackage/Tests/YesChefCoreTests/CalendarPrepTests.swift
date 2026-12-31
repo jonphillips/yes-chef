@@ -11,7 +11,7 @@ struct CalendarPrepTests {
       $0.context = .live
     } operation: {
       var dependencies = DependencyValues()
-      try dependencies.bootstrapDatabase(path: path)
+      try dependencies.guardedBootstrap(path: path)
       return dependencies.defaultDatabase
     }
     let day = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 20)))
@@ -50,7 +50,7 @@ struct CalendarPrepTests {
       $0.context = .live
     } operation: {
       var dependencies = DependencyValues()
-      try dependencies.bootstrapDatabase(path: path)
+      try dependencies.guardedBootstrap(path: path)
       return dependencies.defaultDatabase
     }
     let day = Calendar.current.startOfDay(for: .now)
@@ -81,7 +81,7 @@ struct CalendarPrepTests {
       $0.context = .live
     } operation: {
       var dependencies = DependencyValues()
-      try dependencies.bootstrapDatabase(path: path)
+      try dependencies.guardedBootstrap(path: path)
       return dependencies.defaultDatabase
     }
     let now = Date.now

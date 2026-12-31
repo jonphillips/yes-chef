@@ -106,7 +106,7 @@ extension RecipeCoreTests {
 
     private func pantryDefaultsSnapshot() throws -> [String: String] {
       try withDependencies {
-        try $0.bootstrapDatabase(path: nil, syncMode: .disabled)
+        try $0.guardedBootstrap(path: nil, syncMode: .disabled)
       } operation: {
         @Dependency(\.defaultDatabase) var database
         return try database.write { db in

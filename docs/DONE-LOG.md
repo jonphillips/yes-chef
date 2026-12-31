@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-30 — Tests catch a write that would undo another device's changes (`effort/sync-write-guards`)
+
+- **Result:** Package tests now guard synced writes and check stale editors and first-launch defaults. Existing small-form failures remain tracked as known issues.
+- **Verification:** Ran against b003c28 (pushed to origin/effort/sync-write-guards). Passed: scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none.
+- **Waits:** 10 polls (0 short), 0.8M of 7.5M input
+
+---
 ## 2026-12-28 — Matching grocery items sit together, and you can combine them (`effort/grocery-already-matched`)
 
 - **Result:** Grocery rows sort by resolved ingredient and Same As shows already matched rows. Combining preserves incompatible amounts and recalculates remaining shares.

@@ -4,7 +4,7 @@ import SQLiteData
 import Testing
 import YesChefCore
 
-@Suite(.serialized, .dependencies { try $0.bootstrapDatabase() })
+@Suite(.serialized, .dependencies { try $0.guardedBootstrap() })
 struct ChatGroceryAddImportTests {
   @Test func appliesParsedLinesWithSourceFidelityAndStableIDs() throws {
     @Dependency(\.defaultDatabase) var database
