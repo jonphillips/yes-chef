@@ -308,7 +308,7 @@ extension GroceryRepository {
     }
   }
 
-  public static func updateItem(
+  static func updateItem(
     itemID: GroceryItem.ID,
     title: String,
     quantityText: String? = nil,

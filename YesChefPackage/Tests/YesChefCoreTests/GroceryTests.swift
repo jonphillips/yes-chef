@@ -3,7 +3,7 @@ import Dependencies
 import Foundation
 import SQLiteData
 import Testing
-import YesChefCore
+@testable import YesChefCore
 
 extension RecipeCoreTests {
   @Suite

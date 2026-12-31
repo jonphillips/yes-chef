@@ -377,7 +377,7 @@ public enum MenuRepository {
     return menu.id
   }
 
-  public static func updateMenu(
+  static func updateMenu(
     menuID: Menu.ID,
     title: String,
     notes: String?,
@@ -524,7 +524,7 @@ public enum MenuRepository {
       dayOffset: suggestion.dayOffset, mealSlot: suggestion.mealSlot, in: db, now: now, uuid: uuid)
   }
 
-  public static func updateRecipeItem(
+  static func updateRecipeItem(
     itemID: MenuItem.ID,
     recipeID: Recipe.ID,
     dayOffset: Int,
@@ -557,7 +557,7 @@ public enum MenuRepository {
     try MenuItem.upsert { item }.execute(db)
   }
 
-  public static func updateNoteItem(
+  static func updateNoteItem(
     itemID: MenuItem.ID,
     title: String,
     notes: String?,
@@ -649,7 +649,7 @@ public enum MenuRepository {
     try MenuPlacement.upsert { placement }.execute(db)
   }
 
-  public static func updateMenuDayCount(
+  static func updateMenuDayCount(
     menuID: Menu.ID,
     dayCount: Int,
     in db: Database,

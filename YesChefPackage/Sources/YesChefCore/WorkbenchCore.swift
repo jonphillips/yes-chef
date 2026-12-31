@@ -579,7 +579,7 @@ public enum WorkbenchRepository {
     return entryID
   }
 
-  public static func updateLogEntry(
+  static func updateLogEntry(
     entryID: WorkbenchLogEntry.ID,
     draft: WorkbenchLogEntryDraft,
     in db: Database,

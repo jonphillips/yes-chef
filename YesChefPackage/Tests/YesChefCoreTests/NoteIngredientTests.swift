@@ -2,7 +2,7 @@ import Dependencies
 import Foundation
 import GRDB
 import Testing
-import YesChefCore
+@testable import YesChefCore
 
 struct NoteIngredientMigrationTests {
   @Test func migrationPreservesExistingRows() throws {

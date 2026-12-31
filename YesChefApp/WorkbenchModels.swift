@@ -514,9 +514,9 @@ final class WorkbenchDetailModel {
     )
     do {
       try database.write { db in
-        if let entryID = editorState.entryID {
+        if let opened = editorState.opened {
           try WorkbenchRepository.updateLogEntry(
-            entryID: entryID,
+            opened: opened,
             draft: draft,
             in: db,
             now: now
@@ -605,6 +605,7 @@ struct WorkbenchCandidatePhoto: Identifiable, Equatable {
 
 struct WorkbenchLogEntryEditorState: Identifiable, Hashable, Sendable {
   var entryID: WorkbenchLogEntry.ID?
+  var opened: WorkbenchLogEntry?
   var kind: WorkbenchLogEntryKind = .note
   var body = ""
   var hypothesis = ""
@@ -617,9 +618,13 @@ struct WorkbenchLogEntryEditorState: Identifiable, Hashable, Sendable {
     entryID?.uuidString ?? "new"
   }
 
+  static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+  func hash(into hasher: inout Hasher) { hasher.combine(id) }
+
   init() {}
 
   init(entry: WorkbenchLogEntry) {
+    opened = entry
     entryID = entry.id
     kind = entry.kind
     body = entry.body

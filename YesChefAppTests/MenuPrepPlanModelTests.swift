@@ -45,7 +45,7 @@ struct MenuPrepPlanModelTests {
       editorDraft.workDayOffset = 1
       editorDraft.timeOfDay = 20 * 60
       editorDraft.makeAheadWindow = "Up to 3 days ahead"
-      model.updatePrepPlanStep(editorDraft.step, id: stepID)
+      model.updatePrepPlanStep(editorDraft.step, opened: try #require(editorDraft.opened))
 
       let savedStep = try #require(database.read { db in try PrepPlanStepRecord.find(stepID).fetchOne(db) })
       #expect(savedStep.workDayOffset == 1)

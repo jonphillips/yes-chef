@@ -229,6 +229,7 @@ final class MealCalendarModel {
     destination = .itemEditor(
       MealPlanItemDraftContext(
         itemID: row.item.id,
+        opened: row.item,
         kind: row.item.kind,
         recipeID: row.item.recipeID,
         title: row.displayTitle,
@@ -241,7 +242,7 @@ final class MealCalendarModel {
   }
 
   func saveRecipeItemButtonTapped(
-    itemID: MealPlanItem.ID? = nil,
+    opened: MealPlanItem? = nil,
     recipeID: Recipe.ID,
     date: Date,
     mealSlot: MealPlanItemSlot,
@@ -251,17 +252,11 @@ final class MealCalendarModel {
       let scheduledDate = startOfDay(date)
       let result = try database.write { db in
         let savedItemID: MealPlanItem.ID
-        if let itemID {
-          try MealCalendarRepository.updateRecipeItem(
-            itemID: itemID,
-            recipeID: recipeID,
-            on: scheduledDate,
-            mealSlot: mealSlot,
-            notes: notes,
-            in: db,
-            now: now
-          )
-          savedItemID = itemID
+        if let opened {
+          try MealCalendarRepository.saveItem(opened: opened, kind: .recipe, recipeID: recipeID, title: "",
+            on: scheduledDate, mealSlot: mealSlot, notes: notes, ingredients: "", openedIngredients: "",
+            in: db, now: now, uuid: { uuid() })
+          savedItemID = opened.id
         } else {
           savedItemID = try MealCalendarRepository.addRecipeItem(
             recipeID: recipeID,
@@ -277,7 +272,7 @@ final class MealCalendarModel {
       }
       applyOptimisticRows(result.1, updatedItemIDs: [result.0])
       selectedDate = scheduledDate
-      if itemID == nil {
+      if opened == nil {
         toastCenter?.postSuccess(
           MealPlanRecipeAddConfirmation(
             recipeTitle: title(forRecipe: recipeID),
@@ -337,7 +332,9 @@ final class MealCalendarModel {
   }
 
   func saveNoteItemButtonTapped(
-    itemID: MealPlanItem.ID? = nil,
+    opened: MealPlanItem? = nil,
+    openedIngredients: String = "",
+    kind: MealPlanItemKind = .note,
     title: String,
     notes: String,
     ingredients: String = "",
@@ -348,29 +345,16 @@ final class MealCalendarModel {
       let scheduledDate = startOfDay(date)
       let result = try database.write { db in
         let savedItemID: MealPlanItem.ID
-        if let itemID {
-          try MealCalendarRepository.updateNoteItem(
-            itemID: itemID,
-            title: title,
-            notes: notes,
-            on: scheduledDate,
-            mealSlot: mealSlot,
-            in: db,
-            now: now
-          )
-          savedItemID = itemID
+        if let opened {
+          try MealCalendarRepository.saveItem(opened: opened, kind: kind, recipeID: nil, title: title,
+            on: scheduledDate, mealSlot: mealSlot, notes: notes, ingredients: ingredients,
+            openedIngredients: openedIngredients, in: db, now: now, uuid: { uuid() })
+          savedItemID = opened.id
         } else {
           savedItemID = try MealCalendarRepository.addNoteItem(
-            title: title,
-            notes: notes,
-            on: scheduledDate,
-            mealSlot: mealSlot,
-            in: db,
-            now: now,
-            uuid: { uuid() }
-          )
+            title: title, notes: notes, on: scheduledDate, mealSlot: mealSlot, in: db, now: now, uuid: { uuid() })
+          try NoteIngredientRepository.save(ingredients, for: .mealPlan(savedItemID), in: db, uuid: { uuid() })
         }
-        try NoteIngredientRepository.save(ingredients, for: .mealPlan(savedItemID), in: db, uuid: { uuid() })
         return (savedItemID, try MealCalendarRequest().fetch(db))
       }
       applyOptimisticRows(result.1, updatedItemIDs: [result.0])
@@ -652,6 +636,7 @@ enum MealCalendarDisplayMode: String, CaseIterable, Identifiable {
 }
 
 struct MealPlanItemDraftContext: Hashable, Sendable {
+  var opened: MealPlanItem?
   var itemID: MealPlanItem.ID?
   var kind: MealPlanItemKind
   var recipeID: Recipe.ID?
@@ -663,6 +648,7 @@ struct MealPlanItemDraftContext: Hashable, Sendable {
 
   init(
     itemID: MealPlanItem.ID? = nil,
+    opened: MealPlanItem? = nil,
     kind: MealPlanItemKind,
     recipeID: Recipe.ID? = nil,
     title: String = "",
@@ -671,6 +657,7 @@ struct MealPlanItemDraftContext: Hashable, Sendable {
     date: Date,
     mealSlot: MealPlanItemSlot
   ) {
+    self.opened = opened
     self.itemID = itemID
     self.kind = kind
     self.recipeID = recipeID
@@ -679,6 +666,23 @@ struct MealPlanItemDraftContext: Hashable, Sendable {
     self.ingredients = ingredients
     self.date = date
     self.mealSlot = mealSlot
+  }
+
+  static func == (lhs: Self, rhs: Self) -> Bool {
+    lhs.itemID == rhs.itemID && lhs.kind == rhs.kind && lhs.recipeID == rhs.recipeID
+      && lhs.title == rhs.title && lhs.notes == rhs.notes && lhs.ingredients == rhs.ingredients
+      && lhs.date == rhs.date && lhs.mealSlot == rhs.mealSlot
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine(itemID)
+    hasher.combine(kind)
+    hasher.combine(recipeID)
+    hasher.combine(title)
+    hasher.combine(notes)
+    hasher.combine(ingredients)
+    hasher.combine(date)
+    hasher.combine(mealSlot)
   }
 
   var isEditing: Bool {

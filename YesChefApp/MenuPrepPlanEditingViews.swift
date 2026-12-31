@@ -89,6 +89,8 @@ struct MenuPrepPlanStepView: View {
 
 struct PrepPlanStepEditorDraft: Identifiable {
   let stepID: PrepPlanStepRecord.ID?
+  var opened: PrepPlanStepRecord? = nil
+  var openedCalendar: CalendarPrepStepRecord? = nil
   var sessionBand: PrepPlanSessionBand
   var customSession: String
   var task: String
@@ -115,6 +117,7 @@ struct PrepPlanStepEditorDraft: Identifiable {
 
   init(step: PrepPlanStepRecord) {
     stepID = step.id
+    opened = step
     sessionBand = PrepPlanSessionBand.allCases.first(where: { $0.title == step.session }) ?? .other
     customSession = step.session
     task = step.task
@@ -128,6 +131,7 @@ struct PrepPlanStepEditorDraft: Identifiable {
 
   init(calendarStep: CalendarPrepStepRecord) {
     stepID = calendarStep.id
+    openedCalendar = calendarStep
     sessionBand = PrepPlanSessionBand(matching: calendarStep.session) ?? .other
     customSession = calendarStep.session
     task = calendarStep.task

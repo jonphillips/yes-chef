@@ -610,7 +610,7 @@ public enum RecipeServeWithRepository {
     try touchRecipe(recipeID, in: db, now: now)
   }
 
-  public static func update(
+  static func update(
     id: RecipeServeWith.ID,
     title: String,
     note: String?,

@@ -11,6 +11,7 @@ struct PantryItemEditorView: View {
 
   let model: GroceryLibraryModel
   let itemID: PantryItem.ID?
+  let opened: PantryItem?
 
   init(model: GroceryLibraryModel, itemID: PantryItem.ID? = nil) {
     self.model = model
@@ -18,6 +19,7 @@ struct PantryItemEditorView: View {
     let item = itemID.flatMap { id in
       model.pantryItems.first { $0.id == id }
     }
+    self.opened = item
     _title = State(initialValue: item?.title ?? "")
     _notes = State(initialValue: item?.notes ?? "")
     _policyMode = State(initialValue: PantryPolicyMode(policy: item?.policy ?? .unlimited))
@@ -86,7 +88,7 @@ struct PantryItemEditorView: View {
       ToolbarItem(placement: .confirmationAction) {
         Button("Save") {
           if model.savePantryItemButtonTapped(
-            itemID: itemID,
+            opened: opened,
             title: title,
             notes: notes,
             policy: selectedPolicy

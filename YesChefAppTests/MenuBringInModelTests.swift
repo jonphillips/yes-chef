@@ -39,6 +39,7 @@ struct MenuBringInModelTests {
       moved.startDate = now.addingTimeInterval(86_400)
       let context = MenuEditDraftContext(
         menuID: menuID,
+        opened: try #require(try database.read { db in try Menu.find(menuID).fetchOne(db) }),
         title: "Updated Menu",
         notes: "New notes",
         dayCount: 3,
@@ -79,7 +80,7 @@ struct MenuBringInModelTests {
         }.execute(db)
       }
       let model = MenuLibraryModel()
-      let context = MenuEditDraftContext(menuID: menuID, title: "Menu", notes: "", dayCount: 2,
+      let context = MenuEditDraftContext(menuID: menuID, opened: try #require(try database.read { db in try Menu.find(menuID).fetchOne(db) }), title: "Menu", notes: "", dayCount: 2,
         minimumDayCount: 1, placements: [MenuEditPlacementDraft(startDate: now)], bringInOffer: nil)
       #expect(model.saveMenuEditsButtonTapped(context: context))
       guard case let .bringIn(presentation) = model.destination else {
@@ -114,7 +115,7 @@ struct MenuBringInModelTests {
         try Menu.insert { Menu(id: menuID, title: "Menu", dayCount: 1, dateCreated: now, dateModified: now) }.execute(db)
       }
       let model = MenuLibraryModel()
-      let context = MenuEditDraftContext(menuID: menuID, title: "Renamed", notes: "", dayCount: 1,
+      let context = MenuEditDraftContext(menuID: menuID, opened: try #require(try database.read { db in try Menu.find(menuID).fetchOne(db) }), title: "Renamed", notes: "", dayCount: 1,
         minimumDayCount: 1, placements: [], bringInOffer: nil)
       #expect(model.saveMenuEditsButtonTapped(context: context))
       #expect(model.destination == nil)
@@ -137,7 +138,7 @@ struct MenuBringInModelTests {
         }.execute(db)
       }
       let model = MenuLibraryModel()
-      let context = MenuEditDraftContext(menuID: menuID, title: "Menu", notes: "", dayCount: 1,
+      let context = MenuEditDraftContext(menuID: menuID, opened: try #require(try database.read { db in try Menu.find(menuID).fetchOne(db) }), title: "Menu", notes: "", dayCount: 1,
         minimumDayCount: 1, placements: [], bringInOffer: nil)
       #expect(!model.saveMenuEditsButtonTapped(context: context))
       #expect(model.isShowingError)

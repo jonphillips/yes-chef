@@ -97,7 +97,7 @@ private func mergeOrder<Key: Hashable>(
   return result
 }
 
-private func mergeText(_ edited: String, _ opened: String, _ current: String, separator: String) -> String {
+func mergeText(_ edited: String, _ opened: String, _ current: String, separator: String) -> String {
   if edited == opened { return current }
   if current == opened { return edited }
   let before = occurrences(opened, separator: separator).map(\.text)

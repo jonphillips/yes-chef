@@ -577,7 +577,7 @@ struct MealPlanItemEditorView: View {
       } else if context.isEditing {
         guard let selectedRecipeID = selectedRecipeIDs.first else { return }
         if model.saveRecipeItemButtonTapped(
-          itemID: context.itemID,
+          opened: context.opened,
           recipeID: selectedRecipeID,
           date: scheduledDate,
           mealSlot: mealSlot,
@@ -597,7 +597,9 @@ struct MealPlanItemEditorView: View {
       }
     case .note, .reservation:
       if model.saveNoteItemButtonTapped(
-        itemID: context.itemID,
+        opened: context.opened,
+        openedIngredients: context.ingredients,
+        kind: kind,
         title: noteTitle,
         notes: notes,
         ingredients: ingredients,

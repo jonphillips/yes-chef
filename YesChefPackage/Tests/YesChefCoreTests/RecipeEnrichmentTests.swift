@@ -3,7 +3,7 @@ import Dependencies
 import Foundation
 import LLMClientKit
 import Testing
-import YesChefCore
+@testable import YesChefCore
 
 extension RecipeCoreTests {
   @Suite

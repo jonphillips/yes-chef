@@ -3,7 +3,7 @@ import DependenciesTestSupport
 import Foundation
 import SQLiteData
 import Testing
-import YesChefCore
+@testable import YesChefCore
 
 @Suite(.serialized, .dependencies { try $0.guardedBootstrap() })
 struct ChatAccessStagedItemsTests {

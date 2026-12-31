@@ -472,7 +472,7 @@ public enum MealCalendarRepository {
     return item.id
   }
 
-  public static func updateRecipeItem(
+  static func updateRecipeItem(
     itemID: MealPlanItem.ID,
     recipeID: Recipe.ID,
     on scheduledDate: Date,
@@ -501,7 +501,7 @@ public enum MealCalendarRepository {
     try MealPlanItem.upsert { item }.execute(db)
   }
 
-  public static func updateNoteItem(
+  static func updateNoteItem(
     itemID: MealPlanItem.ID,
     title: String,
     notes: String?,

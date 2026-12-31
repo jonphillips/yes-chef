@@ -35,6 +35,12 @@ struct SyncGuardTests {
     case menuDish, menuNote, calendarDish, calendarNote, grocery
   }
 
+  enum Opened {
+    case menu(MenuItem)
+    case calendar(MealPlanItem)
+    case grocery(GroceryItem)
+  }
+
   @Test(arguments: Form.allCases)
   func openingAndSavingKeepsOtherDeviceChanges(_ form: Form) throws {
     let database = try syncTestDatabase()
@@ -70,8 +76,12 @@ struct SyncGuardTests {
       }
       return (first, second, item)
     }
-    let undone = try SyncWriteGuard.editsUndone(in: database) { _ -> UUID in
-      item
+    let undone = try SyncWriteGuard.editsUndone(in: database) { db -> Opened in
+      switch form {
+      case .menuDish, .menuNote: return .menu(try #require(try MenuItem.find(item).fetchOne(db)))
+      case .calendarDish, .calendarNote: return .calendar(try #require(try MealPlanItem.find(item).fetchOne(db)))
+      case .grocery: return .grocery(try #require(try GroceryItem.find(item).fetchOne(db)))
+      }
     } elsewhere: { db in
       switch form {
       case .menuDish:
@@ -92,30 +102,26 @@ struct SyncGuardTests {
         try GroceryRepository.updateItem(itemID: item, title: "Second", quantityText: "2", unit: "tablespoons",
           aisle: "Frozen", notes: nil, in: db, now: later, uuid: { UUID() })
       }
-    } save: { db, id in
-      switch form {
-      case .menuDish:
-        try MenuRepository.updateRecipeItem(itemID: id, recipeID: first, dayOffset: 0, mealSlot: .dinner,
-          notes: "My notes", in: db, now: later)
-      case .menuNote:
-        try MenuRepository.updateNoteItem(itemID: id, title: "First", notes: "My notes", dayOffset: 0,
-          mealSlot: .dinner, in: db, now: later)
-        try NoteIngredientRepository.save("1 onion", for: .menu(id), in: db, uuid: { UUID() })
-      case .calendarDish:
-        try MealCalendarRepository.updateRecipeItem(itemID: id, recipeID: first, on: now, mealSlot: .dinner,
-          notes: "My notes", in: db, now: later)
-      case .calendarNote:
-        try MealCalendarRepository.updateNoteItem(itemID: id, title: "First", notes: "My notes", on: now,
-          mealSlot: .dinner, in: db, now: later)
-        try NoteIngredientRepository.save("1 onion", for: .mealPlan(id), in: db, uuid: { UUID() })
-      case .grocery:
-        try GroceryRepository.updateItem(itemID: id, title: "First", quantityText: "1", unit: "cup",
+    } save: { db, opened in
+      switch opened {
+      case let .menu(row):
+        let note = form == .menuNote
+        try MenuRepository.saveItem(opened: row, kind: note ? .note : .recipe, recipeID: note ? nil : first,
+          title: note ? "First" : "", dayOffset: 0, mealSlot: .dinner, notes: "My notes",
+          ingredients: note ? "1 onion" : "", openedIngredients: note ? "1 onion" : "",
+          in: db, now: later, uuid: { UUID() })
+      case let .calendar(row):
+        let note = form == .calendarNote
+        try MealCalendarRepository.saveItem(opened: row, kind: note ? .note : .recipe, recipeID: note ? nil : first,
+          title: note ? "First" : "", on: now, mealSlot: .dinner, notes: "My notes",
+          ingredients: note ? "1 onion" : "", openedIngredients: note ? "1 onion" : "",
+          in: db, now: later, uuid: { UUID() })
+      case let .grocery(row):
+        try GroceryRepository.updateItem(opened: row, title: "First", quantityText: "1", unit: "cup",
           aisle: "Produce", notes: "My notes", in: db, now: later, uuid: { UUID() })
       }
     }
-    withKnownIssue("small-forms-stale") {
-      #expect(undone.isEmpty)
-    }
+    #expect(undone.isEmpty)
   }
 
   @Test func recipeEditorKeepsOtherDeviceChanges() throws {
