@@ -262,4 +262,27 @@ struct SmallEditorMergeTests {
     }
   }
 
+  @Test func reservationShownAsANoteIsNotAnEdit() throws {
+    let database = try syncTestDatabase()
+    let now = Date(timeIntervalSinceReferenceDate: 820_000_000)
+    try database.write { db in
+      let menu = try MenuRepository.addMenu(title: "Menu", notes: nil, dayCount: 2, in: db, now: now, uuid: UUID.init)
+      let id = try MenuRepository.addNoteItem(menuID: menu, title: "Bistro", notes: nil, dayOffset: 0,
+        mealSlot: .dinner, in: db, now: now, uuid: UUID.init)
+      try MenuItem.find(id).update { $0.kind = #bind(.reservation) }.execute(db)
+      let opened = try #require(try MenuItem.find(id).fetchOne(db))
+      try MenuItem.find(id).update { $0.title = #bind("Trattoria") }.execute(db)
+      let current = try #require(try MenuItem.find(id).fetchOne(db))
+      func save(ingredients: String) throws -> MenuItem {
+        try MenuRepository.saveItem(opened: opened, kind: .note, recipeID: nil, title: "Bistro", dayOffset: 0,
+          mealSlot: .dinner, notes: nil, ingredients: ingredients, openedIngredients: "",
+          in: db, now: now.addingTimeInterval(60), uuid: UUID.init)
+        return try #require(try MenuItem.find(id).fetchOne(db))
+      }
+      #expect(try save(ingredients: "") == current)
+      let note = try save(ingredients: "1 lemon")
+      #expect(note.kind == .note && note.title == "Trattoria")
+      #expect(try NoteIngredientRepository.lines(for: .menu(id), in: db).map(\.originalText) == ["1 lemon"])
+    }
+  }
 }

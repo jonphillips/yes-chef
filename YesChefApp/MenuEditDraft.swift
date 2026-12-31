@@ -38,7 +38,6 @@ struct MenuPlacementDeletionContext: Identifiable, Hashable, Sendable {
 struct MenuItemDraftContext: Hashable, Sendable {
   var itemID: MenuItem.ID?
   var opened: MenuItem? = nil
-  var openedIngredients = ""
   var menuID: CoreMenu.ID
   var menuTitle: String
   var dayCount: Int
@@ -49,12 +48,6 @@ struct MenuItemDraftContext: Hashable, Sendable {
   var noteTitle: String = ""
   var notes: String = ""
   var ingredients: String = ""
-
-  static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.itemID == rhs.itemID && lhs.menuID == rhs.menuID && lhs.kind == rhs.kind
-      && lhs.dayOffset == rhs.dayOffset && lhs.mealSlot == rhs.mealSlot && lhs.recipeID == rhs.recipeID
-      && lhs.noteTitle == rhs.noteTitle && lhs.notes == rhs.notes && lhs.ingredients == rhs.ingredients
-  }
 
   func hash(into hasher: inout Hasher) {
     hasher.combine(itemID)

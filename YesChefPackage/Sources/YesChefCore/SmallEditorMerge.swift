@@ -187,7 +187,8 @@ private enum DishSelection: Equatable {
 
   init(kind: MealPlanItemKind, recipeID: Recipe.ID?, title: String) {
     if kind == .recipe, let recipeID { self = .recipe(recipeID) }
-    else { self = .text(kind, title.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    // The editors show a reservation as a note, so that alone isn't an edit.
+    else { self = .text(kind == .reservation ? .note : kind, title.trimmingCharacters(in: .whitespacesAndNewlines)) }
   }
 }
 
@@ -204,7 +205,7 @@ extension MealPlanItem: DishRow {}
 private func mergeDish<Row: DishRow>(
   _ current: Row, opened: Row, kind: MealPlanItemKind, recipeID: Recipe.ID?, title: String,
   notes: String?, ingredients: String, openedIngredients: String, parent: NoteIngredientParent,
-  in db: Database, uuid: () -> UUID
+  in db: Database
 ) throws -> (Row, String?) {
   let before = DishSelection(kind: opened.kind, recipeID: opened.recipeID, title: opened.title)
   let form = DishSelection(kind: kind, recipeID: recipeID, title: title)
@@ -233,6 +234,7 @@ private func mergeDish<Row: DishRow>(
       result.title = title
     }
   }
+  if linesChanged && result.kind == .reservation { result.kind = .note }
   result.notes = edited(clean(notes), clean(opened.notes), clean(current.notes))
   var pendingLines: String?
   if result.kind == .recipe {
@@ -262,7 +264,7 @@ extension MenuRepository {
       throw MenuRepositoryError.menuItemNotFound(opened.id)
     }
     var (result, lines) = try mergeDish(current, opened: opened, kind: kind, recipeID: recipeID, title: title,
-      notes: notes, ingredients: ingredients, openedIngredients: openedIngredients, parent: .menu(opened.id), in: db, uuid: uuid)
+      notes: notes, ingredients: ingredients, openedIngredients: openedIngredients, parent: .menu(opened.id), in: db)
     result.dayOffset = edited(dayOffset, opened.dayOffset, current.dayOffset)
     result.mealSlot = edited(mealSlot, opened.mealSlot, current.mealSlot)
     if result.dayOffset != current.dayOffset || result.mealSlot != current.mealSlot {
@@ -287,7 +289,7 @@ extension MealCalendarRepository {
       throw MealCalendarRepositoryError.itemNotFound(opened.id)
     }
     var (result, lines) = try mergeDish(current, opened: opened, kind: kind, recipeID: recipeID, title: title,
-      notes: notes, ingredients: ingredients, openedIngredients: openedIngredients, parent: .mealPlan(opened.id), in: db, uuid: uuid)
+      notes: notes, ingredients: ingredients, openedIngredients: openedIngredients, parent: .mealPlan(opened.id), in: db)
     let calendar = Calendar.current
     let unchangedDate = date == opened.scheduledDate || date == calendar.startOfDay(for: opened.scheduledDate)
     result.scheduledDate = unchangedDate ? current.scheduledDate : date

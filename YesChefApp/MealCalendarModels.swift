@@ -668,12 +668,6 @@ struct MealPlanItemDraftContext: Hashable, Sendable {
     self.mealSlot = mealSlot
   }
 
-  static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.itemID == rhs.itemID && lhs.kind == rhs.kind && lhs.recipeID == rhs.recipeID
-      && lhs.title == rhs.title && lhs.notes == rhs.notes && lhs.ingredients == rhs.ingredients
-      && lhs.date == rhs.date && lhs.mealSlot == rhs.mealSlot
-  }
-
   func hash(into hasher: inout Hasher) {
     hasher.combine(itemID)
     hasher.combine(kind)

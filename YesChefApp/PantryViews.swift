@@ -143,5 +143,5 @@ extension PantryPolicy {
 }
 
 private func formatPantryThresholdQuantity(_ quantity: Double) -> String {
-  String(quantity)
+  Int(exactly: quantity).map { String($0) } ?? String(quantity)
 }

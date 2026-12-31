@@ -887,7 +887,7 @@ struct MenuItemEditorView: View {
       if let opened = context.opened {
         if model.updateNoteItemButtonTapped(
           opened: opened,
-          openedIngredients: context.openedIngredients,
+          openedIngredients: context.ingredients,
           kind: kind,
           title: noteTitle,
           notes: notes,

@@ -101,7 +101,6 @@ final class MenuLibraryModel {
       MenuItemDraftContext(
         itemID: row.id,
         opened: row.item,
-        openedIngredients: row.noteIngredientLines.joined(separator: "\n"),
         menuID: menu.id,
         menuTitle: menu.title,
         dayCount: menu.dayCount,

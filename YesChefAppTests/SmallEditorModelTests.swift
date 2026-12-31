@@ -30,7 +30,7 @@ struct SmallEditorModelTests {
       try database.write { db in
         try MenuItem.find(item.id).update { $0.dayOffset = #bind(1) }.execute(db)
       }
-      #expect(model.updateNoteItemButtonTapped(opened: opened, openedIngredients: context.openedIngredients,
+      #expect(model.updateNoteItemButtonTapped(opened: opened, openedIngredients: context.ingredients,
         kind: .note, title: context.noteTitle, notes: "My notes", ingredients: context.ingredients,
         dayOffset: context.dayOffset, mealSlot: context.mealSlot))
       let saved = try #require(try database.read { db in try MenuItem.find(item.id).fetchOne(db) })
@@ -94,5 +94,10 @@ struct SmallEditorModelTests {
       let saved = try #require(try database.read { db in try GroceryItem.find(id).fetchOne(db) })
       #expect(saved.title == "Red onion" && saved.notes == "My notes")
     }
+  }
+
+  @Test func pantryThresholdReadsAsItWasTyped() {
+    #expect(PantryPolicy.threshold(quantity: 2, unit: "cups").pantrySummary == "Remind above 2 cups")
+    #expect(PantryPolicy.threshold(quantity: 0.1234567, unit: "cups").pantrySummary == "Remind above 0.1234567 cups")
   }
 }
