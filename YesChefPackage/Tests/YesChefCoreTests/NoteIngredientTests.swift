@@ -2,7 +2,7 @@ import Dependencies
 import Foundation
 import GRDB
 import Testing
-@testable import YesChefCore
+import YesChefCore
 
 struct NoteIngredientMigrationTests {
   @Test func migrationPreservesExistingRows() throws {
@@ -78,10 +78,34 @@ extension RecipeCoreTests {
           #expect(!original.map(\.id).contains(edited[2].id))
           #expect(!edited.map(\.id).contains(original[3].id))
         }
-        try MealCalendarRepository.updateRecipeItem(itemID: calendarID, recipeID: recipeID, on: now,
-          mealSlot: .dinner, notes: nil, in: db, now: now)
-        try MenuRepository.updateRecipeItem(itemID: menuItemID, recipeID: recipeID, dayOffset: 0,
-          mealSlot: .dinner, notes: nil, in: db, now: now)
+        try MealCalendarRepository.saveItem(
+          opened: try #require(try MealPlanItem.find(calendarID).fetchOne(db)),
+          kind: .recipe,
+          recipeID: recipeID,
+          title: "",
+          on: now,
+          mealSlot: .dinner,
+          notes: nil,
+          ingredients: "",
+          openedIngredients: "",
+          in: db,
+          now: now,
+          uuid: UUID.init
+        )
+        try MenuRepository.saveItem(
+          opened: try #require(try MenuItem.find(menuItemID).fetchOne(db)),
+          kind: .recipe,
+          recipeID: recipeID,
+          title: "",
+          dayOffset: 0,
+          mealSlot: .dinner,
+          notes: nil,
+          ingredients: "",
+          openedIngredients: "",
+          in: db,
+          now: now,
+          uuid: UUID.init
+        )
         #expect(try NoteIngredientRepository.lines(for: .mealPlan(calendarID), in: db).isEmpty)
         #expect(try NoteIngredientRepository.lines(for: .menu(menuItemID), in: db).isEmpty)
         #expect(throws: NoteIngredientError.parentIsNotNote) {

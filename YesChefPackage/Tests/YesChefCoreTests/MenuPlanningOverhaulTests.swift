@@ -3,7 +3,7 @@ import Dependencies
 import Foundation
 import LLMClientKit
 import Testing
-@testable import YesChefCore
+import YesChefCore
 
 extension RecipeCoreTests {
   @Suite
@@ -262,30 +262,37 @@ extension RecipeCoreTests {
           )
         }.execute(db)
 
-        try MenuRepository.updateNoteItem(
-          itemID: noteItemID,
+        try MenuRepository.saveItem(
+          opened: try #require(try MenuItem.find(noteItemID).fetchOne(db)),
+          kind: .note,
+          recipeID: nil,
           title: "Edited note",
-          notes: "Pack leftovers.",
           dayOffset: 1,
           mealSlot: .dinner,
+          notes: "Pack leftovers.",
+          ingredients: "",
+          openedIngredients: "",
           in: db,
-          now: modifiedAt
+          now: modifiedAt,
+          uuid: UUID.init
         )
-        try MenuRepository.updateRecipeItem(
-          itemID: recipeItemID,
+        try MenuRepository.saveItem(
+          opened: try #require(try MenuItem.find(recipeItemID).fetchOne(db)),
+          kind: .recipe,
           recipeID: recipeID,
+          title: "",
           dayOffset: 1,
           mealSlot: .lunch,
           notes: "Serve warm.",
+          ingredients: "",
+          openedIngredients: "",
           in: db,
-          now: modifiedAt
+          now: modifiedAt,
+          uuid: UUID.init
         )
-        try MenuRepository.updateMenuDayCount(
-          menuID: menuID,
-          dayCount: 2,
-          in: db,
-          now: modifiedAt
-        )
+        let openedMenu = try #require(try Menu.find(menuID).fetchOne(db))
+        try MenuRepository.updateMenu(opened: openedMenu, title: openedMenu.title, notes: openedMenu.notes,
+          dayCount: 2, in: db, now: modifiedAt)
 
         let detail = try #require(try MenuDetailRequest(menuID: menuID).fetch(db))
         expectNoDifference(detail.menu.dayCount, 2)

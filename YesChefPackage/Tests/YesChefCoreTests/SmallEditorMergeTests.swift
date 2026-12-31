@@ -210,16 +210,27 @@ struct SmallEditorMergeTests {
         hypothesis: "First", change: "Chill", rationale: "Texture"), to: bench, in: db, now: now, uuid: UUID.init)
       let opened = try #require(try WorkbenchLogEntry.find(id).fetchOne(db))
       try WorkbenchRepository.updateLogEntry(entryID: id, draft: .init(kind: .note, body: "Legacy"), in: db, now: now)
-      #expect(throws: SmallEditorError.conflictingKind) {
-        try WorkbenchRepository.updateLogEntry(opened: opened, draft: .init(kind: .experiment, body: "Legacy",
-          hypothesis: "Second", change: "Chill", rationale: "Texture"), in: db, now: now)
-      }
+      try WorkbenchRepository.updateLogEntry(entryID: id, draft: .init(kind: .note, body: "Legacy", outcome: "Done"), in: db, now: now)
+      try WorkbenchRepository.updateLogEntry(opened: opened, draft: .init(kind: .experiment, body: "Legacy",
+        hypothesis: "Second", change: "Chill", rationale: "Texture"), in: db, now: now)
       let saved = try #require(try WorkbenchLogEntry.find(id).fetchOne(db))
-      #expect(saved.kind == .note && saved.body == "Legacy")
+      #expect(saved.kind == .experiment && saved.hypothesis == "Second" && saved.change == "Chill")
+      #expect(saved.outcome == "Done")
+      try WorkbenchRepository.updateLogEntry(entryID: id, draft: .init(kind: .experiment, body: "Legacy"), in: db, now: now)
       try WorkbenchRepository.updateLogEntry(opened: opened, draft: .init(kind: .experiment, body: "Legacy", outcome: "Done"),
         in: db, now: now)
       let cleared = try #require(try WorkbenchLogEntry.find(id).fetchOne(db))
-      #expect(cleared.kind == .note && cleared.outcome == "Done")
+      #expect(cleared.kind == .experiment && cleared.outcome == "Done")
+      try WorkbenchRepository.updateLogEntry(opened: opened, draft: .init(kind: .experiment, body: "Legacy",
+        hypothesis: "Second", change: "Chill", rationale: "Texture"), in: db, now: now)
+      let restored = try #require(try WorkbenchLogEntry.find(id).fetchOne(db))
+      #expect(restored.kind == .experiment && restored.hypothesis == "Second" && restored.rationale == "Texture")
+      try WorkbenchRepository.updateLogEntry(entryID: id, draft: .init(kind: .experiment, body: "Legacy",
+        hypothesis: "First", change: "Bake", rationale: "Texture"), in: db, now: now)
+      try WorkbenchRepository.updateLogEntry(opened: opened, draft: .init(kind: .experiment, body: "Legacy",
+        hypothesis: "Second", change: "Chill", rationale: "Texture"), in: db, now: now)
+      let merged = try #require(try WorkbenchLogEntry.find(id).fetchOne(db))
+      #expect(merged.hypothesis == "Second" && merged.change == "Bake")
     }
   }
 

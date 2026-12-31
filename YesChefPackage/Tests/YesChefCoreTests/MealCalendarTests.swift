@@ -2,7 +2,7 @@ import CustomDump
 import Dependencies
 import Foundation
 import Testing
-@testable import YesChefCore
+import YesChefCore
 
 extension RecipeCoreTests {
   @Suite
@@ -517,14 +517,11 @@ extension RecipeCoreTests {
           uuid: { SampleUUIDSequence.uuid(8_101) }
         )
 
-        try MealCalendarRepository.updateRecipeItem(
-          itemID: itemID,
-          recipeID: updatedRecipeID,
-          on: movedDate,
-          mealSlot: .lunch,
-          notes: "  Serve with rice  ",
-          in: db,
-          now: modifiedAt
+        try MealCalendarRepository.saveItem(
+          opened: try #require(try MealPlanItem.find(itemID).fetchOne(db)), kind: .recipe,
+          recipeID: updatedRecipeID, title: "", on: movedDate,
+          mealSlot: .lunch, notes: "  Serve with rice  ", ingredients: "",
+          openedIngredients: "", in: db, now: modifiedAt, uuid: UUID.init
         )
 
         let recipeRow = try #require(try MealCalendarRequest().fetch(db).first { $0.item.id == itemID })
@@ -539,14 +536,11 @@ extension RecipeCoreTests {
         expectNoDifference(recipeRow.item.dateModified, modifiedAt)
         expectNoDifference(recipeRow.recipe?.id, updatedRecipeID)
 
-        try MealCalendarRepository.updateNoteItem(
-          itemID: itemID,
-          title: "  Leftovers  ",
-          notes: "   ",
-          on: originalDate,
-          mealSlot: .snack,
-          in: db,
-          now: secondModifiedAt
+        try MealCalendarRepository.saveItem(
+          opened: try #require(try MealPlanItem.find(itemID).fetchOne(db)), kind: .note,
+          recipeID: nil, title: "  Leftovers  ", on: originalDate,
+          mealSlot: .snack, notes: "   ", ingredients: "",
+          openedIngredients: "", in: db, now: secondModifiedAt, uuid: UUID.init
         )
 
         let noteRow = try #require(try MealCalendarRequest().fetch(db).first { $0.item.id == itemID })
@@ -601,15 +595,12 @@ extension RecipeCoreTests {
         }
 
         do {
-          try MealCalendarRepository.updateNoteItem(
-            itemID: SampleUUIDSequence.uuid(6_002),
-            title: "Missing",
-            notes: nil,
-            on: scheduledDate,
-            mealSlot: .snack,
-            in: db,
-            now: now
-          )
+          try MealCalendarRepository.saveItem(
+          opened: MealPlanItem(id: SampleUUIDSequence.uuid(6_002), kind: .note, title: "Missing", scheduledDate: scheduledDate, mealSlot: .snack, sortOrder: 0, dateCreated: now, dateModified: now), kind: .note,
+          recipeID: nil, title: "Missing", on: scheduledDate,
+          mealSlot: .snack, notes: nil, ingredients: "",
+          openedIngredients: "", in: db, now: now, uuid: UUID.init
+        )
           #expect(Bool(false), "Expected missing meal plan item to be rejected.")
         } catch let error as MealCalendarRepositoryError {
           expectNoDifference(error, .itemNotFound(SampleUUIDSequence.uuid(6_002)))

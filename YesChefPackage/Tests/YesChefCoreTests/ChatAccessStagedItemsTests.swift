@@ -3,7 +3,7 @@ import DependenciesTestSupport
 import Foundation
 import SQLiteData
 import Testing
-@testable import YesChefCore
+import YesChefCore
 
 @Suite(.serialized, .dependencies { try $0.guardedBootstrap() })
 struct ChatAccessStagedItemsTests {
@@ -402,7 +402,20 @@ struct ChatAccessStagedItemsTests {
       _ = try MenuRepository.addMenu(title: "Week", notes: nil, dayCount: 1, in: db, now: now, uuid: { menuID })
       let itemID = try MenuRepository.addRecipeItem(menuID: menuID, recipeID: recipeID, dayOffset: 0, mealSlot: .dinner, notes: nil, in: db, now: now, uuid: { UUID() })
       let staged = ChatAccessStagedMenuDay.LiveItem(kind: .recipe, title: "Soup", recipeID: recipeID, slot: .dinner, note: nil, scale: 1)
-      try MenuRepository.updateRecipeItem(itemID: itemID, recipeID: recipeID, dayOffset: 0, mealSlot: .dinner, notes: "Changed after chat", in: db, now: now)
+      try MenuRepository.saveItem(
+        opened: try #require(try MenuItem.find(itemID).fetchOne(db)),
+        kind: .recipe,
+        recipeID: recipeID,
+        title: "",
+        dayOffset: 0,
+        mealSlot: .dinner,
+        notes: "Changed after chat",
+        ingredients: "",
+        openedIngredients: "",
+        in: db,
+        now: now,
+        uuid: UUID.init
+      )
       let envelope = ChatAccessStagedMenuDay(menuID: menuID, menuTitle: "Week", dayOffset: 0,
         items: [.init(recipeID: recipeID, title: "Soup", dayOffset: 0, slot: .dinner, note: nil, scale: nil)], dayAtStage: [staged])
       let plan = try ChatMenuDayImport.plan(envelope, in: db)

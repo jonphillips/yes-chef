@@ -558,8 +558,20 @@ struct TwoDeviceSyncTests {
       }.execute(db)
     }
     try await ipad.database.write { db in
-      try MealCalendarRepository.updateRecipeItem(
-        itemID: UUID(3), recipeID: UUID(2), on: t0, mealSlot: .dinner, notes: nil, in: db, now: t0)
+      try MealCalendarRepository.saveItem(
+        opened: try #require(try MealPlanItem.find(UUID(3)).fetchOne(db)),
+        kind: .recipe,
+        recipeID: UUID(2),
+        title: "",
+        on: t0,
+        mealSlot: .dinner,
+        notes: nil,
+        ingredients: "",
+        openedIngredients: "",
+        in: db,
+        now: t0,
+        uuid: UUID.init
+      )
     }
     try await ipad.database.write { db in
       try RecipeRepository.archive(recipeID: UUID(1), in: db, now: t0)

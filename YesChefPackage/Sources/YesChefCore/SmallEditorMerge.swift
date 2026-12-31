@@ -161,16 +161,16 @@ extension WorkbenchRepository {
     }
     let typedEdit = clean(draft.hypothesis) != clean(opened.hypothesis)
       || clean(draft.change) != clean(opened.change) || clean(draft.rationale) != clean(opened.rationale)
-    let hasTypedEdits = clean(draft.hypothesis) != nil || clean(draft.change) != nil || clean(draft.rationale) != nil
-    if typedEdit && hasTypedEdits && current.kind != opened.kind && draft.kind == opened.kind {
-      throw SmallEditorError.conflictingKind
-    }
+    let formComplete = [draft.hypothesis, draft.change, draft.rationale].allSatisfy { clean($0) != nil }
+    let currentComplete = current.kind == .experiment
+      && [current.hypothesis, current.change, current.rationale].allSatisfy { clean($0) != nil }
+    let restoreExperiment = draft.kind == .experiment && formComplete && typedEdit && !currentComplete
     let result = WorkbenchLogEntryDraft(
-      kind: edited(draft.kind, opened.kind, current.kind),
+      kind: restoreExperiment ? .experiment : edited(draft.kind, opened.kind, current.kind),
       body: edited(clean(draft.body) ?? "", clean(opened.body) ?? "", clean(current.body) ?? ""),
-      hypothesis: edited(clean(draft.hypothesis), clean(opened.hypothesis), clean(current.hypothesis)),
-      change: edited(clean(draft.change), clean(opened.change), clean(current.change)),
-      rationale: edited(clean(draft.rationale), clean(opened.rationale), clean(current.rationale)),
+      hypothesis: restoreExperiment ? clean(draft.hypothesis) : edited(clean(draft.hypothesis), clean(opened.hypothesis), clean(current.hypothesis)),
+      change: restoreExperiment ? clean(draft.change) : edited(clean(draft.change), clean(opened.change), clean(current.change)),
+      rationale: restoreExperiment ? clean(draft.rationale) : edited(clean(draft.rationale), clean(opened.rationale), clean(current.rationale)),
       outcome: edited(clean(draft.outcome), clean(opened.outcome), clean(current.outcome)),
       relatedRecipeID: edited(draft.relatedRecipeID, opened.relatedRecipeID, current.relatedRecipeID)
     )
@@ -251,7 +251,6 @@ private func mergeDish<Row: DishRow>(
 public enum SmallEditorError: Error, Equatable, Sendable {
   case recipeNotFound(Recipe.ID)
   case emptyTitle
-  case conflictingKind
 }
 
 extension MenuRepository {

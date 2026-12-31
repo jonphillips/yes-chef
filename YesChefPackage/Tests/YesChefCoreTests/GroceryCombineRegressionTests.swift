@@ -2,7 +2,7 @@ import Dependencies
 import Foundation
 import SQLiteData
 import Testing
-@testable import YesChefCore
+import YesChefCore
 
 extension RecipeCoreTests {
   @Suite
@@ -141,8 +141,15 @@ extension RecipeCoreTests {
         let rows = try GroceryItemListRequest().fetch(db)
         #expect(rows.map(\.id) == [carrot, measured, alias])
         try GroceryRepository.updateItem(
-          itemID: measured, title: "onion", quantityText: "1", unit: "cup", aisle: "Produce",
-          in: db, now: now, uuid: { ids.next() }
+          opened: try #require(try GroceryItem.find(measured).fetchOne(db)),
+          title: "onion",
+          quantityText: "1",
+          unit: "cup",
+          aisle: "Produce",
+          notes: nil,
+          in: db,
+          now: now,
+          uuid: { ids.next() }
         )
         #expect(try GroceryItem.find(measured).fetchOne(db)?.quantity == 1)
         let recipeID = ids.next()
@@ -153,8 +160,15 @@ extension RecipeCoreTests {
         _ = try GroceryRepository.addRecipe(recipeID: recipeID, groceryListID: list, in: db, now: now, uuid: { ids.next() })
         #expect(try GroceryItem.find(measured).fetchOne(db)?.quantity == 2)
         try GroceryRepository.updateItem(
-          itemID: measured, title: "onion", quantityText: "3", unit: "cup", aisle: "Produce",
-          in: db, now: now, uuid: { ids.next() }
+          opened: try #require(try GroceryItem.find(measured).fetchOne(db)),
+          title: "onion",
+          quantityText: "3",
+          unit: "cup",
+          aisle: "Produce",
+          notes: nil,
+          in: db,
+          now: now,
+          uuid: { ids.next() }
         )
         #expect(try GroceryItem.find(measured).fetchOne(db)?.quantity == nil)
       }
@@ -218,8 +232,15 @@ extension RecipeCoreTests {
           if let renamed {
             let combined = try #require(try GroceryItem.find(generated).fetchOne(db))
             try GroceryRepository.updateItem(
-              itemID: generated, title: renamed, quantityText: combined.quantityText, unit: combined.unit,
-              aisle: combined.aisle, in: db, now: now, uuid: { ids.next() }
+              opened: try #require(try GroceryItem.find(generated).fetchOne(db)),
+              title: renamed,
+              quantityText: combined.quantityText,
+              unit: combined.unit,
+              aisle: combined.aisle,
+              notes: nil,
+              in: db,
+              now: now,
+              uuid: { ids.next() }
             )
           }
           try GroceryRepository.deleteSource(sourceID: source.id, in: db, now: now)

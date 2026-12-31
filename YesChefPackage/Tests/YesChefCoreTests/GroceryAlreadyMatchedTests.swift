@@ -2,7 +2,7 @@ import Dependencies
 import Foundation
 import SQLiteData
 import Testing
-@testable import YesChefCore
+import YesChefCore
 
 extension RecipeCoreTests {
   @Suite
@@ -107,8 +107,15 @@ extension RecipeCoreTests {
         let item = try #require(try GroceryItem.find(second).fetchOne(db))
         #expect(item.quantityText == "⅝ cup + 1")
         try GroceryRepository.updateItem(
-          itemID: second, title: item.title, quantityText: item.quantityText, unit: item.unit,
-          aisle: "Produce", notes: "For soup", in: db, now: now, uuid: { ids.next() }
+          opened: try #require(try GroceryItem.find(second).fetchOne(db)),
+          title: item.title,
+          quantityText: item.quantityText,
+          unit: item.unit,
+          aisle: "Produce",
+          notes: "For soup",
+          in: db,
+          now: now,
+          uuid: { ids.next() }
         )
         let edited = try #require(try GroceryItem.find(second).fetchOne(db))
         #expect(edited.quantityText == "⅝ cup + 1")
