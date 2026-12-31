@@ -47,8 +47,9 @@ extension RecipeCoreTests {
             sortOrder: 0
           )
         }.execute(db)
-        // A thumbnail-less photo with display data, and a reference document with a thumbnail.
-        try RecipePhoto.insert {
+        // Every dish has a reference document with a thumbnail. Only the unplanned-menu dish and
+        // the plain planned one also get a hero, so one visible dish shows the exclusion.
+        if id != library.placedMenuRecipeID { try RecipePhoto.insert {
           RecipePhoto(
             id: SampleUUIDSequence.uuid(31_220 + index),
             recipeID: id,
@@ -58,7 +59,7 @@ extension RecipeCoreTests {
             sortOrder: 0,
             dateCreated: now
           )
-        }.execute(db)
+        }.execute(db) }
         try RecipePhoto.insert {
           RecipePhoto(
             id: SampleUUIDSequence.uuid(31_230 + index),
@@ -68,6 +69,20 @@ extension RecipeCoreTests {
             kind: .referenceDocument,
             sortOrder: 1,
             dateCreated: now
+          )
+        }.execute(db)
+      }
+      // The placed menu's dish has two instruction sections.
+      let dishID = library.placedMenuRecipeID
+      for (index, name) in ["Prep", "Cook"].enumerated() {
+        let sectionID = SampleUUIDSequence.uuid(31_300 + index)
+        try InstructionSection.insert {
+          InstructionSection(id: sectionID, recipeID: dishID, name: name, sortOrder: index)
+        }.execute(db)
+        try InstructionStep.insert {
+          InstructionStep(
+            id: SampleUUIDSequence.uuid(31_310 + index), recipeID: dishID, sectionID: sectionID,
+            text: "\(name) step", sortOrder: 0
           )
         }.execute(db)
       }
@@ -116,7 +131,11 @@ extension RecipeCoreTests {
           Set(rows.compactMap(\.recipe?.id)),
           [library.plannedID, library.placedMenuRecipeID]
         )
-        #expect(rows.allSatisfy { $0.thumbnailData == thumbnail })
+        for row in rows {
+          // A reference document never becomes a thumbnail.
+          let expected = row.recipe?.id == library.placedMenuRecipeID ? nil : thumbnail
+          #expect(row.thumbnailData == expected)
+        }
         #expect(rows.allSatisfy { $0.recipeIngredientLines.count == 1 })
       }
     }
@@ -131,7 +150,12 @@ extension RecipeCoreTests {
           Set(detail.itemRows.compactMap(\.recipe?.id)),
           [library.placedMenuRecipeID, library.archivedID]
         )
-        #expect(detail.itemRows.allSatisfy { $0.thumbnailData == thumbnail })
+        for row in detail.itemRows {
+          let expected = row.recipe?.id == library.placedMenuRecipeID ? nil : thumbnail
+          #expect(row.thumbnailData == expected)
+        }
+        let twoSections = try #require(detail.itemRows.first { $0.recipe?.id == library.placedMenuRecipeID })
+        expectNoDifference(twoSections.recipeMethodLines, ["Prep:", "1. Prep step", "Cook:", "1. Cook step"])
         #expect(detail.itemRows.allSatisfy { $0.recipeIngredientLines.count == 1 })
         let other = try #require(try MenuDetailRequest(menuID: library.unplacedMenuID).fetch(db))
         expectNoDifference(other.itemRows.compactMap(\.recipe?.id), [library.unplacedMenuRecipeID])
@@ -171,6 +195,11 @@ extension RecipeCoreTests {
       #expect(RecipeBrowserDataRequest() == RecipeBrowserDataRequest())
       #expect(GuestListRequest() == GuestListRequest())
       #expect(RecipeCookingHistory.endOfToday() >= Calendar.current.startOfDay(for: Date()))
+      var calendar = Calendar(identifier: .gregorian)
+      calendar.timeZone = TimeZone(identifier: "America/Santiago") ?? .current
+      let skipped = calendar.date(from: DateComponents(year: 2026, month: 9, day: 6, hour: 12)) ?? Date()
+      let cutoff = RecipeCookingHistory.endOfToday(now: skipped, calendar: calendar)
+      #expect(calendar.component(.day, from: cutoff) == 6)
     }
 
     @Test
@@ -188,7 +217,7 @@ extension RecipeCoreTests {
             recipeID: id, on: date, mealSlot: .dinner, notes: nil, in: db, now: now, uuid: { uuids.next() }
           )
         }
-        let cooked = try RecipeCookingHistory.lastCookedValues(onOrBefore: RecipeCookingHistory.endOfToday(), in: db)
+        let cooked = try RecipeCookingHistory.lastCookedValues(onOrBefore: RecipeBrowserDataRequest().today, in: db)
         #expect(cooked[todayID] != nil)
         #expect(cooked[tomorrowID] == nil)
       }

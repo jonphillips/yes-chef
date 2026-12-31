@@ -267,9 +267,9 @@ public enum RecipeCookingHistory {
   /// Planned days are stored as local midnight, so "on or before now" and "by the end of today"
   /// match the same meals. They can differ by a day in another time zone, as before.
   public static func endOfToday(now: Date = Date(), calendar: Calendar = .current) -> Date {
-    let start = calendar.startOfDay(for: now)
-    let nextDay = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
-    return nextDay.addingTimeInterval(-1)
+    // `dateInterval` is the real calendar day, so it holds when daylight saving skips midnight.
+    guard let interval = calendar.dateInterval(of: .day, for: now) else { return now }
+    return interval.end.addingTimeInterval(-1)
   }
 
   public typealias LastCookedValue = (lastCookedAt: Date, timesCooked: Int)
