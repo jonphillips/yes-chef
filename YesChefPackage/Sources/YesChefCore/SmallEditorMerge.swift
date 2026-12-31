@@ -161,14 +161,15 @@ extension WorkbenchRepository {
     }
     let typedEdit = clean(draft.hypothesis) != clean(opened.hypothesis)
       || clean(draft.change) != clean(opened.change) || clean(draft.rationale) != clean(opened.rationale)
-    let restoreExperiment = opened.kind == .experiment && draft.kind == .experiment
-      && current.kind != .experiment && typedEdit
+    if typedEdit && current.kind != opened.kind && draft.kind == opened.kind {
+      throw SmallEditorError.conflictingKind
+    }
     let result = WorkbenchLogEntryDraft(
-      kind: restoreExperiment ? .experiment : edited(draft.kind, opened.kind, current.kind),
+      kind: edited(draft.kind, opened.kind, current.kind),
       body: edited(clean(draft.body) ?? "", clean(opened.body) ?? "", clean(current.body) ?? ""),
-      hypothesis: restoreExperiment ? clean(draft.hypothesis) : edited(clean(draft.hypothesis), clean(opened.hypothesis), clean(current.hypothesis)),
-      change: restoreExperiment ? clean(draft.change) : edited(clean(draft.change), clean(opened.change), clean(current.change)),
-      rationale: restoreExperiment ? clean(draft.rationale) : edited(clean(draft.rationale), clean(opened.rationale), clean(current.rationale)),
+      hypothesis: edited(clean(draft.hypothesis), clean(opened.hypothesis), clean(current.hypothesis)),
+      change: edited(clean(draft.change), clean(opened.change), clean(current.change)),
+      rationale: edited(clean(draft.rationale), clean(opened.rationale), clean(current.rationale)),
       outcome: edited(clean(draft.outcome), clean(opened.outcome), clean(current.outcome)),
       relatedRecipeID: edited(draft.relatedRecipeID, opened.relatedRecipeID, current.relatedRecipeID)
     )
@@ -247,6 +248,7 @@ private func mergeDish<Row: DishRow>(
 public enum SmallEditorError: Error, Equatable, Sendable {
   case recipeNotFound(Recipe.ID)
   case emptyTitle
+  case conflictingKind
 }
 
 extension MenuRepository {
@@ -289,6 +291,9 @@ extension MealCalendarRepository {
     let unchangedDate = date == opened.scheduledDate || date == calendar.startOfDay(for: opened.scheduledDate)
     result.scheduledDate = unchangedDate ? current.scheduledDate : date
     result.mealSlot = edited(mealSlot, opened.mealSlot, current.mealSlot)
+    if result.mealSlot != current.mealSlot && unchangedDate {
+      result.scheduledDate = calendar.startOfDay(for: current.scheduledDate)
+    }
     if result.scheduledDate != current.scheduledDate || result.mealSlot != current.mealSlot {
       let rows = try MealPlanItem.where { $0.scheduledDate.eq(result.scheduledDate) && $0.mealSlot.eq(result.mealSlot) }.fetchAll(db)
       result.sortOrder = (rows.map(\.sortOrder).max() ?? -1) + 1

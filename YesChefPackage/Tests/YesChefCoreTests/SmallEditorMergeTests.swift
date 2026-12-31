@@ -173,11 +173,14 @@ struct SmallEditorMergeTests {
         mealSlot: .lunch, notes: nil, ingredients: "1 onion\n2 carrots", openedIngredients: "",
         in: db, now: now, uuid: UUID.init)
       let lines = try NoteIngredientRepository.lines(for: .menu(id), in: db)
+      #expect(lines.map(\.originalText) == ["1 onion", "2 carrots"])
       try MenuRepository.saveItem(opened: dish, kind: .recipe, recipeID: recipe, title: "", dayOffset: 0,
         mealSlot: .dinner, notes: "Serve warm", ingredients: "", openedIngredients: "", in: db, now: now, uuid: UUID.init)
       let saved = try #require(try MenuItem.find(id).fetchOne(db))
       #expect(saved.kind == .note && saved.title == "Stew" && saved.dayOffset == 1 && saved.notes == "Serve warm")
-      #expect(try NoteIngredientRepository.lines(for: .menu(id), in: db).map(\.id) == lines.map(\.id))
+      let savedLines = try NoteIngredientRepository.lines(for: .menu(id), in: db)
+      #expect(savedLines.map(\.id) == lines.map(\.id))
+      #expect(savedLines.map(\.originalText) == lines.map(\.originalText))
     }
   }
 
@@ -206,10 +209,30 @@ struct SmallEditorMergeTests {
         hypothesis: "First", change: "Chill", rationale: "Texture"), to: bench, in: db, now: now, uuid: UUID.init)
       let opened = try #require(try WorkbenchLogEntry.find(id).fetchOne(db))
       try WorkbenchRepository.updateLogEntry(entryID: id, draft: .init(kind: .note, body: "Legacy"), in: db, now: now)
-      try WorkbenchRepository.updateLogEntry(opened: opened, draft: .init(kind: .experiment, body: "Legacy",
-        hypothesis: "Second", change: "Chill", rationale: "Texture"), in: db, now: now)
+      #expect(throws: SmallEditorError.conflictingKind) {
+        try WorkbenchRepository.updateLogEntry(opened: opened, draft: .init(kind: .experiment, body: "Legacy",
+          hypothesis: "Second", change: "Chill", rationale: "Texture"), in: db, now: now)
+      }
       let saved = try #require(try WorkbenchLogEntry.find(id).fetchOne(db))
-      #expect(saved.kind == .experiment && saved.hypothesis == "Second" && saved.change == "Chill")
+      #expect(saved.kind == .note && saved.body == "Legacy")
+    }
+  }
+
+
+  @Test func calendarSlotMoveUsesTheDestinationDay() throws {
+    let database = try syncTestDatabase()
+    let day = Calendar.current.startOfDay(for: Date(timeIntervalSinceReferenceDate: 820_000_000))
+    try database.write { db in
+      let id = try MealCalendarRepository.addNoteItem(title: "Soup", notes: nil, on: day.addingTimeInterval(3600),
+        mealSlot: .lunch, in: db, now: day, uuid: UUID.init)
+      let dinner = try MealCalendarRepository.addNoteItem(title: "Bread", notes: nil, on: day,
+        mealSlot: .dinner, in: db, now: day, uuid: UUID.init)
+      let opened = try #require(try MealPlanItem.find(id).fetchOne(db))
+      let existing = try #require(try MealPlanItem.find(dinner).fetchOne(db))
+      try MealCalendarRepository.saveItem(opened: opened, kind: .note, recipeID: nil, title: "Soup",
+        on: day, mealSlot: .dinner, notes: nil, ingredients: "", openedIngredients: "", in: db, now: day, uuid: UUID.init)
+      let saved = try #require(try MealPlanItem.find(id).fetchOne(db))
+      #expect(saved.scheduledDate == day && saved.mealSlot == .dinner && saved.sortOrder > existing.sortOrder)
     }
   }
 
