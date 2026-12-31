@@ -382,10 +382,12 @@ extension SyncGuardTests {
         } else {
           id = try MenuRepository.addNoteItem(menuID: menu, title: "Soup", notes: nil, dayOffset: 0,
             mealSlot: .dinner, in: db, now: now, uuid: UUID.init)
+          try NoteIngredientRepository.save("1 onion", for: .menu(id), in: db, uuid: UUID.init)
         }
+        let lines = form == .menuNote ? "1 onion" : ""
         try check(try #require(try MenuItem.find(id).fetchOne(db))) { try MenuItem.find(id).fetchOne(db) } save: { row in
           try MenuRepository.saveItem(opened: row, kind: row.kind, recipeID: row.recipeID, title: row.title,
-            dayOffset: row.dayOffset, mealSlot: row.mealSlot, notes: row.notes, ingredients: "", openedIngredients: "",
+            dayOffset: row.dayOffset, mealSlot: row.mealSlot, notes: row.notes, ingredients: lines, openedIngredients: lines,
             in: db, now: later, uuid: UUID.init)
         }
       case .calendarDish, .calendarNote:
@@ -397,10 +399,12 @@ extension SyncGuardTests {
         } else {
           id = try MealCalendarRepository.addNoteItem(title: "Soup", notes: nil, on: now, mealSlot: .dinner,
             in: db, now: now, uuid: UUID.init)
+          try NoteIngredientRepository.save("1 onion", for: .mealPlan(id), in: db, uuid: UUID.init)
         }
+        let lines = form == .calendarNote ? "1 onion" : ""
         try check(try #require(try MealPlanItem.find(id).fetchOne(db))) { try MealPlanItem.find(id).fetchOne(db) } save: { row in
           try MealCalendarRepository.saveItem(opened: row, kind: row.kind, recipeID: row.recipeID, title: row.title,
-            on: row.scheduledDate, mealSlot: row.mealSlot, notes: row.notes, ingredients: "", openedIngredients: "",
+            on: row.scheduledDate, mealSlot: row.mealSlot, notes: row.notes, ingredients: lines, openedIngredients: lines,
             in: db, now: later, uuid: UUID.init)
         }
       case .grocery:

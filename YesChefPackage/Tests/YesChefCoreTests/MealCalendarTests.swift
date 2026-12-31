@@ -595,12 +595,15 @@ extension RecipeCoreTests {
         }
 
         do {
+          let missing = MealPlanItem(
+            id: SampleUUIDSequence.uuid(6_002), kind: .note, title: "Missing", scheduledDate: scheduledDate,
+            mealSlot: .snack, sortOrder: 0, dateCreated: now, dateModified: now
+          )
           try MealCalendarRepository.saveItem(
-          opened: MealPlanItem(id: SampleUUIDSequence.uuid(6_002), kind: .note, title: "Missing", scheduledDate: scheduledDate, mealSlot: .snack, sortOrder: 0, dateCreated: now, dateModified: now), kind: .note,
-          recipeID: nil, title: "Missing", on: scheduledDate,
-          mealSlot: .snack, notes: nil, ingredients: "",
-          openedIngredients: "", in: db, now: now, uuid: UUID.init
-        )
+            opened: missing, kind: .note, recipeID: nil, title: "Missing", on: scheduledDate,
+            mealSlot: .snack, notes: nil, ingredients: "", openedIngredients: "",
+            in: db, now: now, uuid: UUID.init
+          )
           #expect(Bool(false), "Expected missing meal plan item to be rejected.")
         } catch let error as MealCalendarRepositoryError {
           expectNoDifference(error, .itemNotFound(SampleUUIDSequence.uuid(6_002)))
