@@ -5,7 +5,7 @@ import SQLiteData
 import Testing
 @testable import YesChefCore
 
-/// docs/efforts/faster-meal-and-menu-taps.md: the calendar and menu requests read only the recipes
+/// docs/efforts/archive/faster-meal-and-menu-taps.md: the calendar and menu requests read only the recipes
 /// they show, and requests built on the same day are equal.
 extension RecipeCoreTests {
   @Suite
