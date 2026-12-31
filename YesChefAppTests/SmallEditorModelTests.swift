@@ -38,6 +38,27 @@ struct SmallEditorModelTests {
     }
   }
 
+  @Test func deletingACalendarItemRemovesItsRow() async throws {
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.uuid = .incrementing
+      $0.date.now = Date(timeIntervalSinceReferenceDate: 820_000_000)
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      let day = Calendar.current.startOfDay(for: Date(timeIntervalSinceReferenceDate: 820_000_000))
+      let id = try await database.write { db in
+        try MealCalendarRepository.addNoteItem(title: "Soup", notes: nil, on: day, mealSlot: .dinner,
+          in: db, now: day, uuid: { UUID() })
+      }
+      let model = MealCalendarModel(selectedDate: day)
+      await model.reloadAfterExternalChange()
+      #expect(model.itemRows.contains { $0.item.id == id })
+      model.confirmDeleteItemButtonTapped(itemID: id)
+      #expect(!model.itemRows.contains { $0.item.id == id })
+      #expect(try await database.read { db in try MealPlanItem.find(id).fetchOne(db) } == nil)
+    }
+  }
+
   @Test func calendarEditorKeepsChangesMadeAfterOpening() async throws {
     try await withDependencies {
       try $0.bootstrapDatabase()

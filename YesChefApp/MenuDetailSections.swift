@@ -134,8 +134,12 @@ struct MenuDishList: View {
       }
     }
     .coordinateSpace(name: "menuDays")
-    .onPreferenceChange(MenuDayFramesKey.self) { dayFrames = $0 }
-    .reorderContainer(for: MenuItemRowData.self, in: Int.self) { difference in
+    // The four closures below list their captures on purpose. On an iPad, SwiftUI keeps the closed
+    // screen's drop closure, and an implicit `self` holds the whole view, so its model and live
+    // query stay alive after the menu closes (docs/bugs.md closed-occasions-stay-alive). Don't
+    // tidy the captures away.
+    .onPreferenceChange(MenuDayFramesKey.self) { [frames = $dayFrames] in frames.wrappedValue = $0 }
+    .reorderContainer(for: MenuItemRowData.self, in: Int.self) { [model] difference in
       let destination: MenuItemReorderDestination = switch difference.destination.position {
       case let .before(itemID):
         .before(itemID)
@@ -148,24 +152,25 @@ struct MenuDishList: View {
         destination: destination
       )
     }
-    .onDropSessionUpdated { session in
+    .onDropSessionUpdated { [frames = $dayFrames, hovered = $hoveredDay] session in
       switch session.phase {
       case .exiting, .ended, .dataTransferCompleted:
-        hoveredDay = nil
+        hovered.wrappedValue = nil
       case .entering, .active:
-        hoveredDay = dayFrames.first(where: { $0.value.contains(session.location) })?.key
+        hovered.wrappedValue = frames.wrappedValue.first(where: { $0.value.contains(session.location) })?.key
           ?? session.reorderDestination(for: MenuItemRowData.self, in: Int.self)?.collectionID
-          ?? hoveredDay
+          ?? hovered.wrappedValue
       @unknown default:
-        hoveredDay = nil
+        hovered.wrappedValue = nil
       }
     }
-    .dropDestination(for: MenuDraggedRecipe.self) { recipes, session -> Void in
+    .dropDestination(for: MenuDraggedRecipe.self) {
+      [model, menu, frames = $dayFrames, hovered = $hoveredDay, expansion = $dayExpansionOverrides] recipes, session -> Void in
       guard !recipes.isEmpty else { return }
       let reorderDestination = session.reorderDestination(for: MenuItemRowData.self, in: Int.self)
-      guard let destinationDayOffset = dayFrames.first(where: { $0.value.contains(session.location) })?.key
-        ?? reorderDestination?.collectionID ?? hoveredDay else { return }
-      hoveredDay = nil
+      guard let destinationDayOffset = frames.wrappedValue.first(where: { $0.value.contains(session.location) })?.key
+        ?? reorderDestination?.collectionID ?? hovered.wrappedValue else { return }
+      hovered.wrappedValue = nil
       let position = reorderDestination?.collectionID == destinationDayOffset ? reorderDestination?.position : nil
       let destination: MenuItemReorderDestination = switch position {
       case let .before(itemID):
@@ -179,7 +184,7 @@ struct MenuDishList: View {
         destinationDayOffset: destinationDayOffset,
         destination: destination
       ) {
-        dayExpansionOverrides[destinationDayOffset] = true
+        expansion.wrappedValue[destinationDayOffset] = true
       }
     }
   }

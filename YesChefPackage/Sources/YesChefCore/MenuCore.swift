@@ -178,11 +178,17 @@ public struct MenuDetailRequest: FetchKeyRequest {
   public func fetch(_ db: Database) throws -> MenuDetailData? {
     guard let menu = try Menu.find(menuID).fetchOne(db) else { return nil }
 
+    // Read only this menu's rows: its items first, then the recipes they name. Archived recipes
+    // still show. Never `fetchAll` a whole table here (docs/bugs.md occasion-reads-the-library).
+    let items = try MenuItem
+      .where { $0.menuID.eq(menuID) }
+      .fetchAll(db)
+    let recipeIDs = Set(items.compactMap(\.recipeID))
     let recipesByID = Dictionary(
-      uniqueKeysWithValues: try Recipe.fetchAll(db).map { ($0.id, $0) }
+      uniqueKeysWithValues: try Recipe.where { $0.id.in(recipeIDs) }.fetchAll(db).map { ($0.id, $0) }
     )
-    let recipeIDs = Set(recipesByID.keys)
     let photoRows = try RecipePhoto
+      .where { $0.recipeID.in(recipeIDs) }
       .select {
         MenuItemPhotoRow.Columns(
           recipeID: $0.recipeID,
@@ -203,16 +209,16 @@ public struct MenuDetailRequest: FetchKeyRequest {
       }
     }
     let ingredientLinesByRecipeID = Dictionary(
-      grouping: try IngredientLine.fetchAll(db)
-        .filter { recipeIDs.contains($0.recipeID) },
+      grouping: try IngredientLine.where { $0.recipeID.in(recipeIDs) }.fetchAll(db),
       by: \.recipeID
     )
-    let noteLines = Dictionary(grouping: try MenuItemIngredient.fetchAll(db), by: \.menuItemID)
-    let recipeMethodLinesByRecipeID = try recipeMethodLinesByRecipeID(recipeIDs, in: db)
-    let itemRows = try MenuItem
-      .where { $0.menuID.eq(menuID) }
-      .fetchAll(db)
-      .compactMap { item in
+    let noteLines = Dictionary(
+      grouping: try MenuItemIngredient.where { $0.menuItemID.in(items.map(\.id)) }.fetchAll(db),
+      by: \.menuItemID
+    )
+    let recipeMethodLinesByRecipeID = try recipeMethodLinesByRecipeID(Set(recipesByID.keys), in: db)
+    let itemRows = items
+      .compactMap { item -> MenuItemRowData? in
         let recipe = item.recipeID.flatMap { recipesByID[$0] }
         if item.kind == .recipe && item.recipeID != nil && recipe == nil {
           return nil
@@ -269,12 +275,12 @@ private func recipeMethodLinesByRecipeID(
   in db: Database
 ) throws -> [Recipe.ID: [String]] {
   var sectionsByRecipeID: [Recipe.ID: [InstructionSection]] = [:]
-  for section in try InstructionSection.fetchAll(db) where recipeIDs.contains(section.recipeID) {
+  for section in try InstructionSection.where({ $0.recipeID.in(recipeIDs) }).fetchAll(db) {
     sectionsByRecipeID[section.recipeID, default: []].append(section)
   }
 
   var stepsByRecipeID: [Recipe.ID: [InstructionStep]] = [:]
-  for step in try InstructionStep.fetchAll(db) where recipeIDs.contains(step.recipeID) {
+  for step in try InstructionStep.where({ $0.recipeID.in(recipeIDs) }).fetchAll(db) {
     stepsByRecipeID[step.recipeID, default: []].append(step)
   }
 

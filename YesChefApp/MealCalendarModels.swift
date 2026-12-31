@@ -376,11 +376,11 @@ final class MealCalendarModel {
     destination = nil
 
     do {
-      let updatedRows = try database.write { db in
+      // The delete never uses the calendar rows, so it doesn't fetch them inside the write.
+      try database.write { db in
         try MealCalendarRepository.deleteItem(itemID: itemID, in: db)
-        return try MealCalendarRequest().fetch(db)
       }
-      applyOptimisticRows(updatedRows, deletedItemIDs: [itemID])
+      applyOptimisticRows([], deletedItemIDs: [itemID])
     } catch {
       errorMessage = String(describing: error)
       isShowingError = true
