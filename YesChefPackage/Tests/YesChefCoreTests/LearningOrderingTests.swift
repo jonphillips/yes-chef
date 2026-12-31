@@ -8,7 +8,7 @@ import YesChefCore
 @Suite(
   .serialized,
   .dependencies {
-    try $0.bootstrapDatabase()
+    try $0.guardedBootstrap()
   }
 )
 struct LearningOrderingTests {

@@ -1,3 +1,4 @@
+import CloudSyncTestSupport
 import CustomDump
 import Dependencies
 import Foundation
@@ -320,7 +321,7 @@ extension RecipeCoreTests {
       }
 
       let (restorePoint, overwriteDeletedIDs) = try database.write { db in
-        try installRecipeChildDeleteTracking(in: db)
+        let mark = try SyncWriteGuard.mark(db)
         let restorePoint = try RecipeRepository.overwriteRecipeWithAdjustmentProposal(
           RecipeAdjustmentProposal(
             ingredientOps: [
@@ -339,7 +340,8 @@ extension RecipeCoreTests {
           now: later,
           uuid: { uuids.next() }
         )
-        return (restorePoint, try recipeChildDeleteIDs(in: db))
+        return (restorePoint, try SyncWriteGuard.changes(since: mark, in: db).filter { $0.operation == "delete" }
+          .map { "\($0.table):\($0.key)" }.sorted())
       }
 
       try database.read { db in
@@ -374,7 +376,7 @@ extension RecipeCoreTests {
         return try #require(detail.notes.first { $0.noteType == .general && $0.id != generalNoteID }).id
       }
       let restoreDeletedIDs = try database.write { db in
-        try installRecipeChildDeleteTracking(in: db)
+        let mark = try SyncWriteGuard.mark(db)
         try RecipeRepository.restoreRecipeAdjustment(
           restorePoint,
           recipeID: recipeID,
@@ -382,7 +384,8 @@ extension RecipeCoreTests {
           now: restoredAt,
           uuid: { uuids.next() }
         )
-        return try recipeChildDeleteIDs(in: db)
+        return try SyncWriteGuard.changes(since: mark, in: db).filter { $0.operation == "delete" }
+          .map { "\($0.table):\($0.key)" }.sorted()
       }
 
       try database.read { db in
@@ -502,28 +505,4 @@ extension RecipeCoreTests {
       }
     }
   }
-}
-
-func installRecipeChildDeleteTracking(in db: Database) throws {
-  try db.execute(sql: "CREATE TEMP TABLE IF NOT EXISTS recipeChildDeleteLog (tableName TEXT NOT NULL, rowID TEXT NOT NULL)")
-  try db.execute(sql: "DELETE FROM temp.recipeChildDeleteLog")
-  for table in ["ingredientSections", "ingredientLines", "instructionSections", "instructionSteps", "recipeNotes"] {
-    try db.execute(sql: "DROP TRIGGER IF EXISTS temp.record_\(table)_delete")
-    try db.execute(
-      sql: """
-        CREATE TEMP TRIGGER record_\(table)_delete AFTER DELETE ON main."\(table)"
-        BEGIN
-          INSERT INTO recipeChildDeleteLog (tableName, rowID) VALUES ('\(table)', OLD.id);
-        END
-        """
-    )
-  }
-}
-
-func recipeChildDeleteIDs(in db: Database) throws -> [String] {
-  try #sql(
-    "SELECT \"tableName\" || ':' || lower(\"rowID\") FROM temp.\"recipeChildDeleteLog\" ORDER BY 1",
-    as: String.self
-  )
-  .fetchAll(db)
 }

@@ -234,7 +234,7 @@ extension RecipeCoreTests {
       @Dependency(\.defaultDatabase) var database
       let now = Date(timeIntervalSinceReferenceDate: 911_000_600)
       var ids = SampleUUIDSequence(start: 97_600)
-      try database.write { db in
+      let (other, combined, before) = try database.write { db in
         let list = try GroceryRepository.ensureDefaultList(in: db, now: now, uuid: { ids.next() })
         let other = try GroceryRepository.addList(title: "Other", in: db, now: now, uuid: { ids.next() })
         let combined = ids.next()
@@ -252,6 +252,9 @@ extension RecipeCoreTests {
         #expect(try GroceryItem.find(combined).fetchOne(db)?.quantityText == "1 ½ cup + 50 g + 1")
 
         try GroceryItem.find(combined).delete().execute(db)
+        return (other, combined, before)
+      }
+      try database.write { db in
         for item in before { try GroceryItem.insert { item }.execute(db) }
         #expect(try GroceryRepository.moveItems(Set(before.map(\.id)), toListID: other, in: db, now: now) == 2)
         #expect(try GroceryItem.fetchAll(db).map(\.id) == [combined])

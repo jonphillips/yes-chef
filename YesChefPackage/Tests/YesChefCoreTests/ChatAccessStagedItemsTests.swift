@@ -5,7 +5,7 @@ import SQLiteData
 import Testing
 import YesChefCore
 
-@Suite(.serialized, .dependencies { try $0.bootstrapDatabase() })
+@Suite(.serialized, .dependencies { try $0.guardedBootstrap() })
 struct ChatAccessStagedItemsTests {
   @Test func envelopesRoundTripAndRejectNewerVersions() throws {
     let recipe = ChatAccessStagedRecipeReturn(recipeID: UUID(), recipeTitle: "Soup", text: "YC-REVISION:\nBrown it")

@@ -4,7 +4,7 @@ import Foundation
 import Testing
 import YesChefCore
 
-@Suite(.serialized, .dependencies { try $0.bootstrapDatabase() })
+@Suite(.serialized, .dependencies { try $0.guardedBootstrap() })
 struct ChatAccessExportTests {
   @Test func roundTripsTextOnlyExportAndRejectsNewerVersion() throws {
     let recipeID = UUID()

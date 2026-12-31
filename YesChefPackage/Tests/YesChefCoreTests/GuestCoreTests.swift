@@ -9,7 +9,7 @@ extension RecipeCoreTests {
     $0.context = .live
     let path = FileManager.default.temporaryDirectory
       .appendingPathComponent("YesChefGuestCoreTests-\(UUID().uuidString).sqlite").path
-    try $0.bootstrapDatabase(path: path, syncMode: .disabled)
+    try $0.guardedBootstrap(path: path, syncMode: .disabled)
   })
   struct GuestCoreTests {
     @Test
