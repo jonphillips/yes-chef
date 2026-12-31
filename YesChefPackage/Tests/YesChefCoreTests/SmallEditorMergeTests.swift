@@ -196,7 +196,8 @@ struct SmallEditorMergeTests {
       try MealPlanItem.find(id).update { $0.scheduledDate = #bind(moved) }.execute(db)
       try MealCalendarRepository.saveItem(opened: opened, kind: .note, recipeID: nil, title: "Soup",
         on: day, mealSlot: .dinner, notes: "Mine", ingredients: "", openedIngredients: "", in: db, now: day, uuid: UUID.init)
-      #expect(try MealPlanItem.find(id).fetchOne(db)?.scheduledDate == moved)
+      let saved = try #require(try MealPlanItem.find(id).fetchOne(db))
+      #expect(saved.scheduledDate == moved && saved.notes == "Mine")
     }
   }
 
@@ -248,11 +249,16 @@ struct SmallEditorMergeTests {
       let id = try MealCalendarRepository.addNoteItem(title: "Soup", notes: nil, on: day,
         mealSlot: .lunch, in: db, now: day, uuid: UUID.init)
       let opened = try #require(try MealPlanItem.find(id).fetchOne(db))
-      let moved = day.addingTimeInterval(86_400 + 3 * 3600)
+      let nextDay = day.addingTimeInterval(86_400)
+      let dinner = try MealCalendarRepository.addNoteItem(title: "Bread", notes: nil, on: nextDay,
+        mealSlot: .dinner, in: db, now: day, uuid: UUID.init)
+      let dinnerRow = try #require(try MealPlanItem.find(dinner).fetchOne(db))
+      let moved = nextDay.addingTimeInterval(3 * 3600)
       try MealPlanItem.find(id).update { $0.scheduledDate = #bind(moved) }.execute(db)
       try MealCalendarRepository.saveItem(opened: opened, kind: .note, recipeID: nil, title: "Soup",
         on: day, mealSlot: .dinner, notes: nil, ingredients: "", openedIngredients: "", in: db, now: day, uuid: UUID.init)
-      #expect(try MealPlanItem.find(id).fetchOne(db)?.scheduledDate == moved)
+      let saved = try #require(try MealPlanItem.find(id).fetchOne(db))
+      #expect(saved.scheduledDate == moved && saved.sortOrder > dinnerRow.sortOrder)
     }
   }
 
