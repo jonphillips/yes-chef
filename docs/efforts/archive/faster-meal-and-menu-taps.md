@@ -5,7 +5,7 @@ Summary: The calendar and menu screens read only the recipes they show, so plann
 
 Takes `docs/bugs.md` **occasion-reads-the-library**, **meal-calendar-reads-the-library**, **recipe-browser-runs-twice** and
 **closed-occasions-stay-alive**, from the [live-query audit](https://github.com/jonphillips/jon-platform/blob/main/docs/reviews/2026-12-30-live-query-cost.md)
-(findings 2 and 6). Related: [ADR-0029](../decisions/ADR-0029-main-thread-write-and-fetch-cost.md).
+(findings 2 and 6). Related: [ADR-0029](../../decisions/ADR-0029-main-thread-write-and-fetch-cost.md).
 
 ## Decisions
 

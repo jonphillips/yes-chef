@@ -155,7 +155,13 @@ struct GuestsView: View {
   var body: some View {
     List(rows) { row in
       NavigationLink {
-        GuestDetailView(guestID: row.id, today: now, calendarModel: calendarModel)
+        // End of today, not `now`: this is rebuilt whenever the list changes, and a new `now` would
+        // be a new query key, reading the calendar again.
+        GuestDetailView(
+          guestID: row.id,
+          today: RecipeCookingHistory.endOfToday(now: now),
+          calendarModel: calendarModel
+        )
       } label: {
         HStack(spacing: 6) {
           Text(row.guest.name)

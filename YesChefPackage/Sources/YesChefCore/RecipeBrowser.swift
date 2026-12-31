@@ -660,7 +660,7 @@ public extension RecipeRepository {
 public struct RecipeBrowserDataRequest: FetchKeyRequest {
   public let today: Date
 
-  public init(today: Date = Date()) {
+  public init(today: Date = RecipeCookingHistory.endOfToday()) {
     self.today = today
   }
 

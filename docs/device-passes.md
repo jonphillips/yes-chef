@@ -38,6 +38,7 @@ Dev, on CloudKit Development.
 - **captured-pages-read-right:** (risk) TestFlight, iPhone. In Safari, share a recipe whose title or ingredients contain `&` to Yes Chef → the review shows `&`, not a code, and the photo is there. ([brief](efforts/archive/captured-pages-read-right.md))
 - **background-sync-on-push:** (risk) TestFlight, iPad and iPhone. Open Yes Chef on the iPhone, go to the Home Screen without force-quitting, lock it and wait 2 minutes. On the iPad, add a grocery item and close Yes Chef at once. Wait 10 minutes. Put the iPhone in Airplane Mode with Wi-Fi off, then open Yes Chef. The item is there, and Settings → Sync → Last background check is later than the iPad edit. Try three times, since iOS may skip one. It works at least twice, and over the next week there are no new YesChef 0xdead10cc reports. Tell the architect the result. ([brief](efforts/archive/background-sync-on-push.md))
 - **grocery-already-matched (one slice, one PR):** (feel) On TestFlight iPhone or iPad: open groceries with large red onion and thinly sliced red onion → the rows sit together. Long-press one → Same As… → tap the other under Already Matched → one red onion row shows both amounts and recipe sources clearly. ([brief](efforts/archive/grocery-already-matched.md))
+- **faster-meal-and-menu-taps:** (feel) TestFlight, iPad. Calendar → add a recipe to a day → it appears at once, with its photo. Open a menu → Add Recipes → drag a recipe onto another day → that day highlights and the dish lands there. ([brief](efforts/archive/faster-meal-and-menu-taps.md))
 
 ## Held
 

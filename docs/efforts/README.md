@@ -27,5 +27,4 @@ discoverable"):
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [faster-meal-and-menu-taps.md](faster-meal-and-menu-taps.md) | live-query audit, findings 2 and 6 | Ready |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |

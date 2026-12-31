@@ -190,7 +190,7 @@ public struct GuestListRequest: FetchKeyRequest {
   public var search: String?
   public var today: Date
 
-  public init(search: String? = nil, today: Date = Date()) {
+  public init(search: String? = nil, today: Date = RecipeCookingHistory.endOfToday()) {
     self.search = search
     self.today = today
   }
@@ -296,7 +296,7 @@ public struct GuestHistoryRequest: FetchKeyRequest {
   public var guestID: Guest.ID
   public var today: Date
 
-  public init(guestID: Guest.ID, today: Date = Date()) {
+  public init(guestID: Guest.ID, today: Date = RecipeCookingHistory.endOfToday()) {
     self.guestID = guestID
     self.today = today
   }

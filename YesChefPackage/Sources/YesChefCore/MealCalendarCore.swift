@@ -111,25 +111,39 @@ public struct MealCalendarRequest: FetchKeyRequest {
 
 enum MealCalendarProjection {
   static func rows(in db: Database) throws -> [MealPlanItemRowData] {
+    // Read only what the calendar shows: planned recipes, not the library. Fetch the rows that
+    // name recipes once, pass them down, and filter every recipe table by that set
+    // (docs/bugs.md meal-calendar-reads-the-library).
+    let mealItems = try MealPlanItem.fetchAll(db)
+    let placements = try MenuPlacement.fetchAll(db)
+    let placedMenuIDs = Set(placements.map(\.menuID))
+    let menuItems = placedMenuIDs.isEmpty
+      ? []
+      : try MenuItem.where { $0.menuID.in(placedMenuIDs) }.fetchAll(db)
+    let recipeIDs = Set(mealItems.compactMap(\.recipeID)).union(menuItems.compactMap(\.recipeID))
     let recipesByID = Dictionary(
-      uniqueKeysWithValues: try Recipe.fetchAll(db)
-        .filter { !$0.archived }
+      uniqueKeysWithValues: try Recipe.where { $0.id.in(recipeIDs) && !$0.archived }
+        .fetchAll(db)
         .map { ($0.id, $0) }
     )
-    let recipeIDs = Set(recipesByID.keys)
     let ingredientLinesByRecipeID = Dictionary(
-      grouping: try IngredientLine.fetchAll(db)
-        .filter { recipeIDs.contains($0.recipeID) },
+      grouping: try IngredientLine.where { $0.recipeID.in(recipesByID.keys.map { $0 }) }.fetchAll(db),
       by: \.recipeID
     )
     let mealNoteLines = Dictionary(grouping: try MealPlanItemIngredient.fetchAll(db), by: \.mealPlanItemID)
-    let menuNoteLines = Dictionary(grouping: try MenuItemIngredient.fetchAll(db), by: \.menuItemID)
-    let sourcesByRecipeID = RecipeSource.shownByRecipeID(try RecipeSource.fetchAll(db))
+    let menuNoteLines = Dictionary(
+      grouping: try MenuItemIngredient.where { $0.menuItemID.in(menuItems.map(\.id)) }.fetchAll(db),
+      by: \.menuItemID
+    )
+    let sourcesByRecipeID = RecipeSource.shownByRecipeID(
+      try RecipeSource.where { $0.recipeID.in(recipesByID.keys.map { $0 }) }.fetchAll(db)
+    )
+    // No `displayData`: a photo with no thumbnail shows the placeholder (ADR-0029 S2).
     let photoRows = try RecipePhoto
+      .where { $0.recipeID.in(recipesByID.keys.map { $0 }) }
       .select {
         MealCalendarPhotoRow.Columns(
           recipeID: $0.recipeID,
-          displayData: $0.displayData,
           thumbnailData: $0.thumbnailData,
           pixelWidth: $0.pixelWidth,
           pixelHeight: $0.pixelHeight,
@@ -140,7 +154,7 @@ enum MealCalendarProjection {
       .fetchAll(db)
 
     var thumbnailsByRecipeID: [Recipe.ID: MealCalendarPhotoRow] = [:]
-    for row in photoRows where row.kind != .referenceDocument && row.listImageData != nil {
+    for row in photoRows where row.kind != .referenceDocument && row.thumbnailData != nil {
       guard let existingRow = thumbnailsByRecipeID[row.recipeID] else {
         thumbnailsByRecipeID[row.recipeID] = row
         continue
@@ -150,7 +164,7 @@ enum MealCalendarProjection {
       }
     }
 
-    let manualRows: [MealPlanItemRowData] = try MealPlanItem.fetchAll(db)
+    let manualRows: [MealPlanItemRowData] = mealItems
       .compactMap { item -> MealPlanItemRowData? in
         let recipe = item.recipeID.flatMap { recipesByID[$0] }
         if item.kind == .recipe && item.recipeID != nil && recipe == nil {
@@ -166,12 +180,14 @@ enum MealCalendarProjection {
           } ?? [],
           noteIngredientLines: (mealNoteLines[item.id] ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.originalText),
           source: recipe.flatMap { sourcesByRecipeID[$0.id] },
-          thumbnailData: recipe.flatMap { thumbnailsByRecipeID[$0.id]?.listImageData }
+          thumbnailData: recipe.flatMap { thumbnailsByRecipeID[$0.id]?.thumbnailData }
         )
       }
 
     let menuRows = try projectedMenuRows(
       db,
+      placements: placements,
+      menuItems: menuItems,
       recipesByID: recipesByID,
       ingredientLinesByRecipeID: ingredientLinesByRecipeID,
       menuNoteLines: menuNoteLines,
@@ -185,16 +201,21 @@ enum MealCalendarProjection {
 
   private static func projectedMenuRows(
     _ db: Database,
+    placements: [MenuPlacement],
+    menuItems: [MenuItem],
     recipesByID: [Recipe.ID: Recipe],
     ingredientLinesByRecipeID: [Recipe.ID: [IngredientLine]],
     menuNoteLines: [MenuItem.ID: [MenuItemIngredient]],
     sourcesByRecipeID: [Recipe.ID: RecipeSource],
     thumbnailsByRecipeID: [Recipe.ID: MealCalendarPhotoRow]
   ) throws -> [MealPlanItemRowData] {
-    let menusByID = Dictionary(uniqueKeysWithValues: try Menu.fetchAll(db).map { ($0.id, $0) })
-    let itemsByMenuID = Dictionary(grouping: try MenuItem.fetchAll(db), by: \.menuID)
+    let placedMenuIDs = Set(placements.map(\.menuID))
+    let menusByID = Dictionary(
+      uniqueKeysWithValues: try Menu.where { $0.id.in(placedMenuIDs) }.fetchAll(db).map { ($0.id, $0) }
+    )
+    let itemsByMenuID = Dictionary(grouping: menuItems, by: \.menuID)
 
-    return try MenuPlacement.fetchAll(db).flatMap { placement -> [MealPlanItemRowData] in
+    return placements.flatMap { placement -> [MealPlanItemRowData] in
       guard let menu = menusByID[placement.menuID] else { return [] }
       return (itemsByMenuID[placement.menuID] ?? []).compactMap { menuItem in
         guard
@@ -228,7 +249,7 @@ enum MealCalendarProjection {
           } ?? [],
           noteIngredientLines: (menuNoteLines[menuItem.id] ?? []).sorted { $0.sortOrder < $1.sortOrder }.map(\.originalText),
           source: recipe.flatMap { sourcesByRecipeID[$0.id] },
-          thumbnailData: recipe.flatMap { thumbnailsByRecipeID[$0.id]?.listImageData },
+          thumbnailData: recipe.flatMap { thumbnailsByRecipeID[$0.id]?.thumbnailData },
           menu: menu,
           menuPlacement: placement,
           menuItem: menuItem
@@ -241,6 +262,16 @@ enum MealCalendarProjection {
 /// Calendar-derived cooking history. A past planned recipe is intentionally treated as cooked for
 /// this projection; this is a planned-as-proxy signal, not an explicit cook log.
 public enum RecipeCookingHistory {
+  /// The default "today" for a request: the last instant of the current day, so two requests built
+  /// on the same day are equal and SQLiteData runs one query (docs/bugs.md recipe-browser-runs-twice).
+  /// Planned days are stored as local midnight, so "on or before now" and "by the end of today"
+  /// match the same meals. They can differ by a day in another time zone, as before.
+  public static func endOfToday(now: Date = Date(), calendar: Calendar = .current) -> Date {
+    // `dateInterval` is the real calendar day, so it holds when daylight saving skips midnight.
+    guard let interval = calendar.dateInterval(of: .day, for: now) else { return now }
+    return interval.end.addingTimeInterval(-1)
+  }
+
   public typealias LastCookedValue = (lastCookedAt: Date, timesCooked: Int)
 
   public static func lastCookedValues(
@@ -342,7 +373,7 @@ public struct RecipeLastCookedAtRequest: FetchKeyRequest {
   public let recipeID: Recipe.ID
   public let today: Date
 
-  public init(recipeID: Recipe.ID, today: Date = Date()) {
+  public init(recipeID: Recipe.ID, today: Date = RecipeCookingHistory.endOfToday()) {
     self.recipeID = recipeID
     self.today = today
   }
@@ -558,16 +589,11 @@ public enum MealCalendarRepositoryError: Error, Equatable, Sendable {
 @Selection
 private struct MealCalendarPhotoRow: Equatable, Sendable {
   let recipeID: Recipe.ID
-  let displayData: Data?
   let thumbnailData: Data?
   let pixelWidth: Int?
   let pixelHeight: Int?
   let kind: RecipePhotoKind
   let sortOrder: Int
-
-  var listImageData: Data? {
-    thumbnailData ?? displayData
-  }
 
   var listSortKey: MealCalendarPhotoSortKey {
     MealCalendarPhotoSortKey(

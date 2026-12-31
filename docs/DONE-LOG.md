@@ -9,6 +9,14 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-31 — Planning a meal and changing a recipe stop waiting on the whole library (`effort/faster-meal-and-menu-taps`)
+
+- **Result:** The calendar and menu screens read only the recipes they show, so planning a meal, archiving a recipe or changing its scale responds sooner. Closed menus stop running on iPad.
+- **Verification:** Ran against 79b0a72 (pushed to origin/effort/faster-meal-and-menu-taps). Passed: scripts/verify; scripts/app-tests; xcodebuild test -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -only-testing:YesChefTests -skipMacroValidation; scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache; swift test --filter NarrowedRequestTests. Failed: none.
+- **Waits:** not counted, Sonnet was the executor
+- **Owed:** faster-meal-and-menu-taps's device gate, in [device-passes.md](device-passes.md).
+
+---
 ## 2026-12-31 — The small editors save only what you changed (`effort/small-forms-save-what-changed`)
 
 - **Result:** Thirteen editors now merge changes against their opening rows, preserving concurrent edits, ingredient lines and placement. Unchanged saves write nothing.
