@@ -9,6 +9,13 @@ lean ticket precisely because this history lives here instead.
 Newest first.
 
 ---
+## 2026-12-31 — The small editors save only what you changed (`effort/small-forms-save-what-changed`)
+
+- **Result:** Thirteen editors now merge changes against their opening rows, preserving concurrent edits, ingredient lines and placement. Unchanged saves write nothing.
+- **Verification:** Ran against e7e0ac6 (pushed to origin/effort/small-forms-save-what-changed). Passed: scripts/app-tests; xcodebuild test -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -only-testing:YesChefTests -skipMacroValidation; scripts/xcodebuild-summary.sh -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; scripts/check-drift.sh; xcodebuild build-for-testing -onlyUsePackageVersionsFromResolvedFile -scheme YesChef -destination platform=iOS Simulator,id=9B71339E-7504-418E-918D-7E70412CA9FD -skipMacroValidation CODE_SIGNING_ALLOWED=NO; swift test --package-path YesChefMCP; swift test --package-path YesChefPackage; swiftlint lint --strict --config .swiftlint.yml --cache-path .build/swiftlint-cache. Failed: none. 1,076 core tests (3 existing known issues), 23 MCP tests and 239 app tests passed; lint and iOS build passed.
+- **Waits:** 18 polls (0 short), 2.6M of 15.4M input
+
+---
 ## 2026-12-30 — Tests catch a write that would undo another device's changes (`effort/sync-write-guards`)
 
 - **Result:** Package tests now guard synced writes and check stale editors and first-launch defaults. Existing small-form failures remain tracked as known issues.

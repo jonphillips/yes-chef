@@ -1,7 +1,6 @@
-# Next Up — The small editors save only what you changed
+# Next Up — Planning a meal and changing a recipe stop waiting on the whole library
 
-**Slices:** effort `small-forms-save-what-changed`
-**Briefs:** [docs/efforts/small-forms-save-what-changed.md](efforts/small-forms-save-what-changed.md)
+**Slices:** effort `faster-meal-and-menu-taps`
+**Briefs:** [docs/efforts/faster-meal-and-menu-taps.md](efforts/faster-meal-and-menu-taps.md)
 **Done when:** per the brief
-
 **Owed:** see [device-passes.md](device-passes.md)
