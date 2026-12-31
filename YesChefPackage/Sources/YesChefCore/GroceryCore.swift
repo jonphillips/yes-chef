@@ -199,7 +199,7 @@ public enum GroceryRepository {
     return try addList(title: title, in: db, now: now, uuid: uuid)
   }
 
-  public static func updateList(
+  static func updateList(
     listID: GroceryList.ID,
     title: String,
     remindersListName: String? = nil,
@@ -782,7 +782,7 @@ public enum PantryRepository {
     return item.id
   }
 
-  public static func updateItem(
+  static func updateItem(
     itemID: PantryItem.ID,
     title: String,
     notes: String? = nil,

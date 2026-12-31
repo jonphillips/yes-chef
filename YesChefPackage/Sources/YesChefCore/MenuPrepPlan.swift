@@ -594,7 +594,7 @@ public enum PrepPlanStepRepository {
     }
   }
 
-  public static func update(
+  static func update(
     id: PrepPlanStepRecord.ID,
     session: String,
     task: String,

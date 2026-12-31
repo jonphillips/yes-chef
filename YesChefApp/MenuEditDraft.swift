@@ -16,6 +16,7 @@ struct MenuEditPlacementDraft: Identifiable, Hashable, Sendable {
 
 struct MenuEditDraftContext: Identifiable {
   var menuID: CoreMenu.ID
+  var opened: CoreMenu
   var title: String
   var notes: String
   var dayCount: Int
@@ -36,6 +37,7 @@ struct MenuPlacementDeletionContext: Identifiable, Hashable, Sendable {
 
 struct MenuItemDraftContext: Hashable, Sendable {
   var itemID: MenuItem.ID?
+  var opened: MenuItem? = nil
   var menuID: CoreMenu.ID
   var menuTitle: String
   var dayCount: Int
@@ -46,6 +48,18 @@ struct MenuItemDraftContext: Hashable, Sendable {
   var noteTitle: String = ""
   var notes: String = ""
   var ingredients: String = ""
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine(itemID)
+    hasher.combine(menuID)
+    hasher.combine(kind)
+    hasher.combine(dayOffset)
+    hasher.combine(mealSlot)
+    hasher.combine(recipeID)
+    hasher.combine(noteTitle)
+    hasher.combine(notes)
+    hasher.combine(ingredients)
+  }
 
   var isEditing: Bool { itemID != nil }
 }

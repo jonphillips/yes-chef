@@ -89,6 +89,8 @@ struct MenuPrepPlanStepView: View {
 
 struct PrepPlanStepEditorDraft: Identifiable {
   let stepID: PrepPlanStepRecord.ID?
+  var opened: PrepPlanStepRecord? = nil
+  var openedCalendar: CalendarPrepStepRecord? = nil
   var sessionBand: PrepPlanSessionBand
   var customSession: String
   var task: String
@@ -115,6 +117,7 @@ struct PrepPlanStepEditorDraft: Identifiable {
 
   init(step: PrepPlanStepRecord) {
     stepID = step.id
+    opened = step
     sessionBand = PrepPlanSessionBand.allCases.first(where: { $0.title == step.session }) ?? .other
     customSession = step.session
     task = step.task
@@ -128,6 +131,7 @@ struct PrepPlanStepEditorDraft: Identifiable {
 
   init(calendarStep: CalendarPrepStepRecord) {
     stepID = calendarStep.id
+    openedCalendar = calendarStep
     sessionBand = PrepPlanSessionBand(matching: calendarStep.session) ?? .other
     customSession = calendarStep.session
     task = calendarStep.task
@@ -139,9 +143,25 @@ struct PrepPlanStepEditorDraft: Identifiable {
     calendarWorkDate = calendarStep.workDate
   }
 
+  private var session: String {
+    if let openedCalendar {
+      let band = PrepPlanSessionBand(matching: openedCalendar.session) ?? .other
+      if sessionBand == band && (band != .other || customSession == openedCalendar.session) {
+        return openedCalendar.session
+      }
+    }
+    if let opened {
+      let band = PrepPlanSessionBand.allCases.first(where: { $0.title == opened.session }) ?? .other
+      if sessionBand == band && (band != .other || customSession == opened.session) {
+        return opened.session
+      }
+    }
+    return sessionBand == .other ? customSession : sessionBand.title
+  }
+
   var step: PrepPlanStep {
     PrepPlanStep(
-      session: sessionBand == .other ? customSession : sessionBand.title,
+      session: session,
       task: task,
       serves: serves.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : serves,
       makeAheadWindow: makeAheadWindow.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : makeAheadWindow,

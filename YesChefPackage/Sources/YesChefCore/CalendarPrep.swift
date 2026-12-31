@@ -96,9 +96,10 @@ public enum CalendarPrepRepository {
     try CalendarPrepStepRecord.insert { record }.execute(db)
   }
 
-  public static func update(id: UUID, draft: CalendarPrepStep, in db: Database) throws {
+  static func update(id: UUID, draft: CalendarPrepStep, in db: Database) throws {
     guard let existing = try CalendarPrepStepRecord.find(id).fetchOne(db) else { return }
-    let order = try draft.workDate == existing.workDate ? existing.sortOrder : nextOrder(on: draft.workDate, in: db)
+    let samePlacement = draft.workDate == existing.workDate && draft.timeOfDay == existing.timeOfDay
+    let order = try samePlacement ? existing.sortOrder : nextOrder(on: draft.workDate, in: db)
     _ = try draft.record(id: id, order: order, completedAt: existing.completedAt)
     try CalendarPrepStepRecord.find(id).update {
       $0.workDate = #bind(draft.workDate)

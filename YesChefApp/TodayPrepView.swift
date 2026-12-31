@@ -136,7 +136,7 @@ struct TodayPrepView: View {
         dayCount: detail?.menu.dayCount ?? 1,
         placementStartDate: detail?.placements.count == 1 ? detail?.placements.first?.startDate : nil
       ) { saved in
-        if let id = saved.stepID { detailModel.updatePrepPlanStep(saved.step, id: id) }
+        if let opened = saved.opened { detailModel.updatePrepPlanStep(saved.step, opened: opened) }
         else { detailModel.createPrepPlanStep(saved.step) }
       }
     }

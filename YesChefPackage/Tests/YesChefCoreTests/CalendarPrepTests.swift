@@ -2,7 +2,7 @@ import Dependencies
 import Foundation
 import SQLiteData
 import Testing
-import YesChefCore
+@testable import YesChefCore
 
 struct CalendarPrepTests {
   @Test func movingStepAppendsToNewDayAndPreservesCompletion() throws {

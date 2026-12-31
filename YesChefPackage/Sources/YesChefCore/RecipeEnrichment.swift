@@ -610,7 +610,7 @@ public enum RecipeServeWithRepository {
     try touchRecipe(recipeID, in: db, now: now)
   }
 
-  public static func update(
+  static func update(
     id: RecipeServeWith.ID,
     title: String,
     note: String?,
@@ -631,7 +631,7 @@ public enum RecipeServeWithRepository {
   }
 
   public static func setLink(id: RecipeServeWith.ID, linkedRecipeID: Recipe.ID?, in db: Database, now: Date) throws {
-    guard let existing = try RecipeServeWith.find(id).fetchOne(db) else { return }
+    guard let existing = try RecipeServeWith.find(id).fetchOne(db), existing.linkedRecipeID != linkedRecipeID else { return }
     try RecipeServeWith.find(id).update {
       $0.linkedRecipeID = #bind(linkedRecipeID)
       $0.dateModified = #bind(now)

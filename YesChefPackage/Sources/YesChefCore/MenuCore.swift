@@ -377,7 +377,7 @@ public enum MenuRepository {
     return menu.id
   }
 
-  public static func updateMenu(
+  static func updateMenu(
     menuID: Menu.ID,
     title: String,
     notes: String?,
@@ -524,71 +524,6 @@ public enum MenuRepository {
       dayOffset: suggestion.dayOffset, mealSlot: suggestion.mealSlot, in: db, now: now, uuid: uuid)
   }
 
-  public static func updateRecipeItem(
-    itemID: MenuItem.ID,
-    recipeID: Recipe.ID,
-    dayOffset: Int,
-    mealSlot: MealPlanItemSlot,
-    notes: String?,
-    in db: Database,
-    now: Date
-  ) throws {
-    guard var item = try MenuItem.find(itemID).fetchOne(db) else {
-      throw MenuRepositoryError.menuItemNotFound(itemID)
-    }
-    let menu = try requireMenu(item.menuID, in: db)
-    try validateDayOffset(dayOffset, for: menu)
-    guard let recipe = try Recipe.find(recipeID).fetchOne(db), !recipe.archived else {
-      throw MenuRepositoryError.recipeNotFound(recipeID)
-    }
-
-    let isMoving = item.dayOffset != dayOffset || item.mealSlot != mealSlot
-    try NoteIngredientRepository.delete(for: .menu(itemID), in: db)
-    item.kind = .recipe
-    item.recipeID = recipeID
-    item.title = recipe.title
-    item.dayOffset = dayOffset
-    item.mealSlot = mealSlot
-    item.notes = notes?.nonEmptyMenuText
-    item.sortOrder = isMoving
-      ? try nextSortOrder(menuID: item.menuID, dayOffset: dayOffset, mealSlot: mealSlot, in: db)
-      : item.sortOrder
-    item.dateModified = now
-    try MenuItem.upsert { item }.execute(db)
-  }
-
-  public static func updateNoteItem(
-    itemID: MenuItem.ID,
-    title: String,
-    notes: String?,
-    dayOffset: Int,
-    mealSlot: MealPlanItemSlot,
-    in db: Database,
-    now: Date
-  ) throws {
-    guard var item = try MenuItem.find(itemID).fetchOne(db) else {
-      throw MenuRepositoryError.menuItemNotFound(itemID)
-    }
-    let menu = try requireMenu(item.menuID, in: db)
-    try validateDayOffset(dayOffset, for: menu)
-    guard let title = title.nonEmptyMenuText else {
-      throw MenuRepositoryError.emptyTitle
-    }
-
-    let isMoving = item.dayOffset != dayOffset || item.mealSlot != mealSlot
-    item.kind = .note
-    item.recipeID = nil
-    item.title = title
-    item.dayOffset = dayOffset
-    item.mealSlot = mealSlot
-    item.notes = notes?.nonEmptyMenuText
-    item.sortOrder = isMoving
-      ? try nextSortOrder(menuID: item.menuID, dayOffset: dayOffset, mealSlot: mealSlot, in: db)
-      : item.sortOrder
-    item.dateModified = now
-    try MenuItem.upsert { item }.execute(db)
-  }
-
   /// Turns an existing note-kind menu item into a recipe-kind item without moving it. Promotion is an
   /// explicit second step after the new recipe has been reviewed and saved, so declining this operation
   /// leaves the note untouched.
@@ -649,7 +584,7 @@ public enum MenuRepository {
     try MenuPlacement.upsert { placement }.execute(db)
   }
 
-  public static func updateMenuDayCount(
+  static func updateMenuDayCount(
     menuID: Menu.ID,
     dayCount: Int,
     in db: Database,

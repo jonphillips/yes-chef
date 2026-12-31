@@ -59,7 +59,7 @@ extension RecipeCoreTests {
         let originalRow = try #require(try GroceryItemListRequest().fetch(db).first { $0.id == itemID })
 
         try GroceryRepository.updateItem(
-          itemID: itemID,
+          opened: try #require(try GroceryItem.find(itemID).fetchOne(db)),
           title: "  Whole milk  ",
           quantityText: " 3 cartons ",
           unit: " cartons ",

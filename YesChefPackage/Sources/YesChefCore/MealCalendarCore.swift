@@ -472,63 +472,6 @@ public enum MealCalendarRepository {
     return item.id
   }
 
-  public static func updateRecipeItem(
-    itemID: MealPlanItem.ID,
-    recipeID: Recipe.ID,
-    on scheduledDate: Date,
-    mealSlot: MealPlanItemSlot,
-    notes: String?,
-    in db: Database,
-    now: Date
-  ) throws {
-    guard var item = try MealPlanItem.find(itemID).fetchOne(db) else {
-      throw MealCalendarRepositoryError.itemNotFound(itemID)
-    }
-    guard let recipe = try Recipe.find(recipeID).fetchOne(db), !recipe.archived else {
-      throw MealCalendarRepositoryError.recipeNotFound(recipeID)
-    }
-
-    let isMoving = item.scheduledDate != scheduledDate || item.mealSlot != mealSlot
-    try NoteIngredientRepository.delete(for: .mealPlan(itemID), in: db)
-    item.kind = .recipe
-    item.recipeID = recipeID
-    item.title = recipe.title
-    item.scheduledDate = scheduledDate
-    item.mealSlot = mealSlot
-    item.notes = notes?.nonEmptyMealCalendarText
-    item.sortOrder = isMoving ? try nextSortOrder(on: scheduledDate, mealSlot: mealSlot, in: db) : item.sortOrder
-    item.dateModified = now
-    try MealPlanItem.upsert { item }.execute(db)
-  }
-
-  public static func updateNoteItem(
-    itemID: MealPlanItem.ID,
-    title: String,
-    notes: String?,
-    on scheduledDate: Date,
-    mealSlot: MealPlanItemSlot,
-    in db: Database,
-    now: Date
-  ) throws {
-    guard var item = try MealPlanItem.find(itemID).fetchOne(db) else {
-      throw MealCalendarRepositoryError.itemNotFound(itemID)
-    }
-    guard let title = title.nonEmptyMealCalendarText else {
-      throw MealCalendarRepositoryError.emptyTitle
-    }
-
-    let isMoving = item.scheduledDate != scheduledDate || item.mealSlot != mealSlot
-    item.kind = .note
-    item.recipeID = nil
-    item.title = title
-    item.scheduledDate = scheduledDate
-    item.mealSlot = mealSlot
-    item.notes = notes?.nonEmptyMealCalendarText
-    item.sortOrder = isMoving ? try nextSortOrder(on: scheduledDate, mealSlot: mealSlot, in: db) : item.sortOrder
-    item.dateModified = now
-    try MealPlanItem.upsert { item }.execute(db)
-  }
-
   public static func reorderItems(
     itemIDs: [MealPlanItem.ID],
     destinationDay: Date,

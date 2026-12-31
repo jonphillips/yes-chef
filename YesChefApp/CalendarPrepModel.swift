@@ -87,7 +87,7 @@ final class CalendarPrepModel {
     let value = CalendarPrepStep(workDate: draft.calendarWorkDate, session: step.session, task: step.task,
       serves: step.serves, makeAheadWindow: step.makeAheadWindow, timeOfDay: draft.timeOfDay, sourceDish: step.sourceDish)
     write { db in
-      if let id = draft.stepID { try CalendarPrepRepository.update(id: id, draft: value, in: db) }
+      if let opened = draft.openedCalendar { try CalendarPrepRepository.update(opened: opened, draft: value, in: db) }
       else { try CalendarPrepRepository.create(value, in: db, uuid: { uuid() }) }
     }
   }

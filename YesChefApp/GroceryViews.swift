@@ -622,7 +622,7 @@ struct PantrySettingsView: View {
           Section("Pantry Items") {
             ForEach(model.pantryItems) { item in
               Button {
-                model.editPantryItemButtonTapped(itemID: item.id)
+                model.editPantryItemButtonTapped(item)
               } label: {
                 PantryItemRowView(item: item)
               }
@@ -826,7 +826,7 @@ struct GroceryListEditorView: View {
       ToolbarItem(placement: .confirmationAction) {
         Button("Save") {
           if model.saveListButtonTapped(
-            listID: draft.listID,
+            opened: draft.opened,
             title: draft.title,
             remindersListName: draft.remindersListName
           ) {
@@ -878,9 +878,9 @@ struct GroceryItemEditorView: View {
       }
       ToolbarItem(placement: .confirmationAction) {
         Button("Save") {
-          let didSave = if let itemID = draft.itemID {
+          let didSave = if let opened = draft.opened {
             model.saveItemButtonTapped(
-              itemID: itemID,
+              opened: opened,
               title: draft.title,
               quantityText: draft.quantityText,
               unit: draft.unit,

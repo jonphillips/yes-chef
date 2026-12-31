@@ -3,8 +3,8 @@
 Status: Dispatched
 Summary: Saving a dish, note, grocery item, menu, prep step or label you had open no longer undoes what another device changed meanwhile. Covers thirteen editors, eight more than the bug named. No schema change.
 
-Takes `docs/bugs.md` **small-forms-stale**. Related: [recipe-editor-saves-what-changed](archive/recipe-editor-saves-what-changed.md)
-(the same rule), [sync-write-guards](archive/sync-write-guards.md) (the tests that are waiting),
+Takes `docs/bugs.md` **small-forms-stale**. Related: [recipe-editor-saves-what-changed](recipe-editor-saves-what-changed.md)
+(the same rule), [sync-write-guards](sync-write-guards.md) (the tests that are waiting),
 `AISettingsRepository.save(_:opened:in:now:)` (the shape to copy).
 
 ## Why

@@ -258,7 +258,7 @@ extension RecipeDetailModel {
     do {
       try database.write { db in
         try RecipeServeWithRepository.update(
-          id: item.id,
+          opened: item,
           title: title,
           note: trimmedNote?.isEmpty == false ? trimmedNote : nil,
           in: db,
@@ -276,7 +276,7 @@ extension RecipeDetailModel {
     guard !title.isEmpty else { return false }
     do {
       try database.write { db in
-        try RecipeServeWithRepository.update(id: item.id, title: title, note: note, in: db, now: now)
+        try RecipeServeWithRepository.update(opened: item, title: title, note: note, in: db, now: now)
         if linkedRecipeID != item.linkedRecipeID {
           try RecipeServeWithRepository.setLink(id: item.id, linkedRecipeID: linkedRecipeID, in: db, now: now)
         }

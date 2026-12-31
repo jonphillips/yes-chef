@@ -56,6 +56,7 @@ final class CategoryManagementModel {
   func editCategoryButtonTapped(categoryID: YesChefCore.Category.ID) {
     guard let category = categories.first(where: { $0.id == categoryID }) else { return }
     let editor = CategoryEditorModel()
+    editor.opened = category
     editor.categoryID = category.id
     editor.name = category.name
     editor.facetID = category.facetID
@@ -196,10 +197,10 @@ final class CategoryManagementModel {
     guard let editor = categoryEditor else { return false }
 
     do {
-      if let categoryID = editor.categoryID {
+      if let opened = editor.opened {
         try database.write { db in
           try CategoryRepository.updateCategory(
-            categoryID: categoryID,
+            opened: opened,
             name: editor.name,
             facetID: editor.facetID,
             parentCategoryID: editor.parentCategoryID,
@@ -338,6 +339,7 @@ final class CategoryManagementModel {
 @Observable
 @MainActor
 final class CategoryEditorModel: Identifiable {
+  var opened: YesChefCore.Category?
   var categoryID: YesChefCore.Category.ID?
   var name = ""
   var facetID: Facet.ID?

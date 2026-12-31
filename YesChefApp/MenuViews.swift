@@ -431,7 +431,7 @@ struct MenuPrepPlanSection: View {
   var onRecipeSelected: ((RecipeDetailPresentation) -> Void)?
   var clearPrepPlan: () -> Void
   var createStep: (PrepPlanStep) -> Void
-  var updateStep: (PrepPlanStep, PrepPlanStepRecord.ID) -> Void
+  var updateStep: (PrepPlanStep, PrepPlanStepRecord) -> Void
   var deleteStep: (PrepPlanStepRecord.ID) -> Void
   var reorderStep: (PrepPlanStepRecord.ID, MenuItemMoveDirection) -> Void
   var isInitiallyExpanded: Bool
@@ -541,8 +541,8 @@ struct MenuPrepPlanSection: View {
         dayCount: dayCount,
         placementStartDate: placementStartDate
       ) { savedDraft in
-        if let id = savedDraft.stepID {
-          updateStep(savedDraft.step, id)
+        if let opened = savedDraft.opened {
+          updateStep(savedDraft.step, opened)
         } else {
           createStep(savedDraft.step)
         }
@@ -862,9 +862,9 @@ struct MenuItemEditorView: View {
     switch kind {
     case .recipe:
       guard let selectedRecipeID else { return }
-      if let itemID = context.itemID {
+      if let opened = context.opened {
         if model.updateRecipeItemButtonTapped(
-          itemID: itemID,
+          opened: opened,
           recipeID: selectedRecipeID,
           dayOffset: dayOffset,
           mealSlot: mealSlot,
@@ -884,9 +884,11 @@ struct MenuItemEditorView: View {
         }
       }
     case .note, .reservation:
-      if let itemID = context.itemID {
+      if let opened = context.opened {
         if model.updateNoteItemButtonTapped(
-          itemID: itemID,
+          opened: opened,
+          openedIngredients: context.ingredients,
+          kind: kind,
           title: noteTitle,
           notes: notes,
           ingredients: ingredients,

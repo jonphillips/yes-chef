@@ -31,7 +31,7 @@ extension MenuDetailModel {
   func movePrepPlanStepToNextDay(_ step: PrepPlanStepRecord, targetOffset: Int) {
     var draft = PrepPlanStepEditorDraft(step: step)
     draft.workDayOffset = targetOffset
-    updatePrepPlanStep(draft.step, id: step.id)
+    updatePrepPlanStep(draft.step, opened: step)
   }
 
   func setPrepPlanStepCompleted(_ id: PrepPlanStepRecord.ID, at date: Date?) {
@@ -90,21 +90,10 @@ extension MenuDetailModel {
     }
   }
 
-  func updatePrepPlanStep(_ draft: PrepPlanStep, id: PrepPlanStepRecord.ID) {
+  func updatePrepPlanStep(_ draft: PrepPlanStep, opened: PrepPlanStepRecord) {
     do {
       try database.write { db in
-        try PrepPlanStepRepository.update(
-          id: id,
-          session: draft.session,
-          task: draft.task,
-          serves: draft.serves,
-          makeAheadWindow: draft.makeAheadWindow,
-          timeOfDay: draft.timeOfDay,
-          sourceDish: draft.sourceDish,
-          workDayOffset: draft.workDayOffset,
-          in: db,
-          now: now
-        )
+        try PrepPlanStepRepository.update(opened: opened, draft: draft, in: db, now: now)
       }
       toastCenter?.postSuccess("Updated prep step.")
     } catch {

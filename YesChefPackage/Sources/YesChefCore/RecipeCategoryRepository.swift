@@ -393,7 +393,7 @@ public enum CategoryRepository {
     return category
   }
 
-  public static func updateCategory(
+  static func updateCategory(
     categoryID: Category.ID,
     name: String,
     facetID: Facet.ID?,

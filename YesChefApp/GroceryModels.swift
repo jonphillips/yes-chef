@@ -23,7 +23,7 @@ final class GroceryLibraryModel {
     case help
     case nameFixes
     case sameAs(GroceryItem.ID)
-    case editPantryItem(PantryItem.ID)
+    case editPantryItem(PantryItem)
     case selectIngredients(GroceryIngredientSelectionPresentation)
   }
 
@@ -170,22 +170,15 @@ final class GroceryLibraryModel {
   }
 
   func savePantryItemButtonTapped(
-    itemID: PantryItem.ID? = nil,
+    opened: PantryItem? = nil,
     title: String,
     notes: String,
     policy: PantryPolicy
   ) -> Bool {
     do {
       try database.write { db in
-        if let itemID {
-          try PantryRepository.updateItem(
-            itemID: itemID,
-            title: title,
-            notes: notes,
-            policy: policy,
-            in: db,
-            now: now
-          )
+        if let opened {
+          try PantryRepository.updateItem(opened: opened, title: title, notes: notes, policy: policy, in: db, now: now)
         } else {
           try PantryRepository.addItem(
             title: title,
@@ -206,8 +199,8 @@ final class GroceryLibraryModel {
     }
   }
 
-  func editPantryItemButtonTapped(itemID: PantryItem.ID) {
-    destination = .editPantryItem(itemID)
+  func editPantryItemButtonTapped(_ item: PantryItem) {
+    destination = .editPantryItem(item)
   }
 
   func deletePantryItemButtonTapped(itemID: PantryItem.ID) {
@@ -690,21 +683,15 @@ extension GroceryLibraryModel {
   }
 
   func saveListButtonTapped(
-    listID: CoreGroceryList.ID? = nil,
+    opened: CoreGroceryList? = nil,
     title: String,
     remindersListName: String
   ) -> Bool {
     do {
       let listID = try database.write { db in
-        if let listID {
-          try GroceryRepository.updateList(
-            listID: listID,
-            title: title,
-            remindersListName: remindersListName,
-            in: db,
-            now: now
-          )
-          return listID
+        if let opened {
+          try GroceryRepository.updateList(opened: opened, title: title, remindersListName: remindersListName, in: db, now: now)
+          return opened.id
         } else {
           return try GroceryRepository.addList(
             title: title,
@@ -742,7 +729,7 @@ extension GroceryLibraryModel {
   }
 
   func saveItemButtonTapped(
-    itemID: GroceryItem.ID,
+    opened: GroceryItem,
     title: String,
     quantityText: String,
     unit: String,
@@ -752,7 +739,7 @@ extension GroceryLibraryModel {
     do {
       try database.write { db in
         try GroceryRepository.updateItem(
-          itemID: itemID,
+          opened: opened,
           title: title,
           quantityText: quantityText,
           unit: unit,
@@ -922,6 +909,7 @@ extension GroceryLibraryModel {
 final class GroceryItemEditorDraft: Identifiable {
   let id = UUID()
   let itemID: GroceryItem.ID?
+  let opened: GroceryItem?
   var title: String
   var quantityText: String
   var unit: String
@@ -929,6 +917,7 @@ final class GroceryItemEditorDraft: Identifiable {
   var notes: String
 
   init(item: GroceryItem? = nil) {
+    opened = item
     itemID = item?.id
     title = item?.title ?? ""
     quantityText = item?.quantityText ?? ""
@@ -947,10 +936,12 @@ final class GroceryItemEditorDraft: Identifiable {
 final class GroceryListEditorDraft: Identifiable {
   let id = UUID()
   let listID: CoreGroceryList.ID?
+  let opened: CoreGroceryList?
   var title: String
   var remindersListName: String
 
   init(list: CoreGroceryList? = nil) {
+    opened = list
     listID = list?.id
     title = list?.title ?? ""
     remindersListName = list?.remindersListName ?? ""

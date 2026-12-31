@@ -100,6 +100,7 @@ final class MenuLibraryModel {
     destination = .addItem(
       MenuItemDraftContext(
         itemID: row.id,
+        opened: row.item,
         menuID: menu.id,
         menuTitle: menu.title,
         dayCount: menu.dayCount,
@@ -118,6 +119,7 @@ final class MenuLibraryModel {
     destination = .editMenu(
       MenuEditDraftContext(
         menuID: menu.id,
+        opened: menu,
         title: menu.title,
         notes: menu.notes ?? "",
         dayCount: menu.dayCount,
@@ -199,23 +201,13 @@ final class MenuLibraryModel {
   }
 
   func updateRecipeItemButtonTapped(
-    itemID: MenuItem.ID,
-    recipeID: Recipe.ID,
-    dayOffset: Int,
-    mealSlot: MealPlanItemSlot,
-    notes: String
+    opened: MenuItem, recipeID: Recipe.ID, dayOffset: Int, mealSlot: MealPlanItemSlot, notes: String
   ) -> Bool {
     do {
       try database.write { db in
-        try MenuRepository.updateRecipeItem(
-          itemID: itemID,
-          recipeID: recipeID,
-          dayOffset: dayOffset,
-          mealSlot: mealSlot,
-          notes: notes,
-          in: db,
-          now: now
-        )
+        try MenuRepository.saveItem(opened: opened, kind: .recipe, recipeID: recipeID, title: "",
+          dayOffset: dayOffset, mealSlot: mealSlot, notes: notes, ingredients: "", openedIngredients: "",
+          in: db, now: now, uuid: { uuid() })
       }
       destination = nil
       return true
@@ -390,25 +382,14 @@ final class MenuLibraryModel {
   }
 
   func updateNoteItemButtonTapped(
-    itemID: MenuItem.ID,
-    title: String,
-    notes: String,
-    ingredients: String = "",
-    dayOffset: Int,
-    mealSlot: MealPlanItemSlot
+    opened: MenuItem, openedIngredients: String, kind: MealPlanItemKind, title: String,
+    notes: String, ingredients: String, dayOffset: Int, mealSlot: MealPlanItemSlot
   ) -> Bool {
     do {
       try database.write { db in
-        try MenuRepository.updateNoteItem(
-          itemID: itemID,
-          title: title,
-          notes: notes,
-          dayOffset: dayOffset,
-          mealSlot: mealSlot,
-          in: db,
-          now: now
-        )
-        try NoteIngredientRepository.save(ingredients, for: .menu(itemID), in: db, uuid: { uuid() })
+        try MenuRepository.saveItem(opened: opened, kind: kind, recipeID: nil, title: title,
+          dayOffset: dayOffset, mealSlot: mealSlot, notes: notes, ingredients: ingredients,
+          openedIngredients: openedIngredients, in: db, now: now, uuid: { uuid() })
       }
       destination = nil
       return true
@@ -440,19 +421,8 @@ final class MenuLibraryModel {
         draft.placementID == nil || draft.originalStartDate != date
       }
       try database.write { db in
-        try MenuRepository.updateMenu(
-          menuID: context.menuID,
-          title: context.title,
-          notes: context.notes,
-          in: db,
-          now: now
-        )
-        try MenuRepository.updateMenuDayCount(
-          menuID: context.menuID,
-          dayCount: context.dayCount,
-          in: db,
-          now: now
-        )
+        try MenuRepository.updateMenu(opened: context.opened, title: context.title, notes: context.notes,
+          dayCount: context.dayCount, in: db, now: now)
         for (draft, startDate) in placements {
           guard let placementID = draft.placementID else {
             try MenuRepository.placeMenu(
@@ -939,15 +909,10 @@ final class MenuDetailModel {
       throw MenuDetailError.depositTargetMissing
     }
     try database.write { db in
-      try MenuRepository.updateNoteItem(
-        itemID: targetItemID,
-        title: row.item.title,
-        notes: trimmed,
-        dayOffset: row.item.dayOffset,
-        mealSlot: row.item.mealSlot,
-        in: db,
-        now: now
-      )
+      let ingredients = row.noteIngredientLines.joined(separator: "\n")
+      try MenuRepository.saveItem(opened: row.item, kind: row.item.kind, recipeID: row.item.recipeID,
+        title: row.item.title, dayOffset: row.item.dayOffset, mealSlot: row.item.mealSlot,
+        notes: trimmed, ingredients: ingredients, openedIngredients: ingredients, in: db, now: now, uuid: { uuid() })
     }
   }
 
