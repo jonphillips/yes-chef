@@ -297,7 +297,7 @@ extension MealCalendarRepository {
     }
     if result.scheduledDate != current.scheduledDate || result.mealSlot != current.mealSlot {
       let start = calendar.startOfDay(for: result.scheduledDate)
-      let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+      let end = calendar.dateInterval(of: .day, for: result.scheduledDate)?.end ?? start.addingTimeInterval(86_400)
       let rows = try MealPlanItem.where {
         $0.scheduledDate.gte(start) && $0.scheduledDate.lt(end) && $0.mealSlot.eq(result.mealSlot)
       }.fetchAll(db)
