@@ -33,6 +33,7 @@ struct SyncGuardTests {
 
   enum Form: CaseIterable, Sendable {
     case menuDish, menuNote, calendarDish, calendarNote, grocery
+    case menu, groceryList, pantry, menuPrep, calendarPrep, serveWith, category, workbench
   }
 
   enum Opened {
@@ -43,6 +44,10 @@ struct SyncGuardTests {
 
   @Test(arguments: Form.allCases)
   func openingAndSavingKeepsOtherDeviceChanges(_ form: Form) throws {
+    if ![Form.menuDish, .menuNote, .calendarDish, .calendarNote, .grocery].contains(form) {
+      try openingAndSavingOtherEditors(form)
+      return
+    }
     let database = try syncTestDatabase()
     let now = Date(timeIntervalSinceReferenceDate: 820_000_000)
     let later = now.addingTimeInterval(60)
@@ -73,6 +78,7 @@ struct SyncGuardTests {
           unit: "cup", aisle: "Produce", sortOrder: 0, dateCreated: now, dateModified: now)
         try GroceryItem.insert { row }.execute(db)
         item = row.id
+      default: preconditionFailure()
       }
       return (first, second, item)
     }
@@ -81,6 +87,7 @@ struct SyncGuardTests {
       case .menuDish, .menuNote: return .menu(try #require(try MenuItem.find(item).fetchOne(db)))
       case .calendarDish, .calendarNote: return .calendar(try #require(try MealPlanItem.find(item).fetchOne(db)))
       case .grocery: return .grocery(try #require(try GroceryItem.find(item).fetchOne(db)))
+      default: preconditionFailure()
       }
     } elsewhere: { db in
       switch form {
@@ -101,6 +108,7 @@ struct SyncGuardTests {
       case .grocery:
         try GroceryRepository.updateItem(itemID: item, title: "Second", quantityText: "2", unit: "tablespoons",
           aisle: "Frozen", notes: nil, in: db, now: later, uuid: { UUID() })
+      default: preconditionFailure()
       }
     } save: { db, opened in
       switch opened {
@@ -174,5 +182,116 @@ struct SyncGuardTests {
     }
     #expect(broken.sharedRows > 0)
     #expect(Set(broken.fields.map(\.table)) == ["facets", "categories", "aiSettings"])
+  }
+}
+
+extension SyncGuardTests {
+  func openingAndSavingOtherEditors(_ form: Form) throws {
+    let database = try syncTestDatabase()
+    let now = Date(timeIntervalSinceReferenceDate: 820_000_000)
+    let later = now.addingTimeInterval(60)
+    let id = try database.write { db -> UUID in
+      switch form {
+      case .menu:
+        return try MenuRepository.addMenu(title: "Menu", notes: nil, dayCount: 3, in: db, now: now, uuid: UUID.init)
+      case .groceryList:
+        return try GroceryRepository.ensureDefaultList(in: db, now: now, uuid: UUID.init)
+      case .pantry:
+        return try PantryRepository.addItem(title: "Sugar", notes: nil, policy: .unlimited, in: db, now: now, uuid: UUID.init)
+      case .menuPrep:
+        let menu = try MenuRepository.addMenu(title: "Menu", notes: nil, dayCount: 3, in: db, now: now, uuid: UUID.init)
+        let id = UUID()
+        try PrepPlanStepRecord.insert {
+          PrepPlanStepRecord(id: id, menuID: menu, sortOrder: 0, session: "Morning", task: "Chop")
+        }.execute(db)
+        return id
+      case .calendarPrep:
+        let id = UUID()
+        try CalendarPrepStepRecord.insert {
+          CalendarPrepStepRecord(id: id, workDate: now, sortOrder: 0, session: "Morning", task: "Chop")
+        }.execute(db)
+        return id
+      case .serveWith:
+        let recipe = try RecipeRepository.save(draft: RecipeEditorDraft(title: "Soup"), in: db, now: now, uuid: UUID.init)
+        let id = UUID()
+        try RecipeServeWith.insert {
+          RecipeServeWith(id: id, recipeID: recipe, title: "Bread", sortOrder: 0, provenance: .model,
+            dateCreated: now, dateModified: now)
+        }.execute(db)
+        return id
+      case .category:
+        return try CategoryRepository.createCategory(name: "Soup", parentCategoryID: nil, in: db, now: now, uuid: UUID.init).id
+      case .workbench:
+        let bench = try WorkbenchRepository.addWorkbench(title: "Bench", in: db, now: now, uuid: UUID.init)
+        return try WorkbenchRepository.addLogEntry(.init(body: "First"), to: bench, in: db, now: now, uuid: UUID.init)
+      default: preconditionFailure()
+      }
+    }
+
+    func check<Row>(
+      open: (Database) throws -> Row, elsewhere: (Database) throws -> Void, save: (Database, Row) throws -> Void
+    ) throws {
+      let undone = try SyncWriteGuard.editsUndone(in: database, open: open, elsewhere: elsewhere, save: save)
+      #expect(undone.isEmpty)
+    }
+
+    switch form {
+    case .menu:
+      try check { db in try #require(try Menu.find(id).fetchOne(db)) } elsewhere: { db in
+        try MenuRepository.updateMenu(menuID: id, title: "Other", notes: nil, in: db, now: later)
+        try MenuRepository.updateMenuDayCount(menuID: id, dayCount: 4, in: db, now: later)
+      } save: { db, row in
+        try MenuRepository.updateMenu(opened: row, title: row.title, notes: "Mine", dayCount: row.dayCount, in: db, now: later)
+      }
+    case .groceryList:
+      try check { db in try #require(try GroceryList.find(id).fetchOne(db)) } elsewhere: { db in
+        try GroceryRepository.updateList(listID: id, title: "Other", remindersListName: nil, in: db, now: later)
+      } save: { db, row in
+        try GroceryRepository.updateList(opened: row, title: row.title, remindersListName: "Mine", in: db, now: later)
+      }
+    case .pantry:
+      try check { db in try #require(try PantryItem.find(id).fetchOne(db)) } elsewhere: { db in
+        try PantryRepository.updateItem(itemID: id, title: "Brown sugar", policy: .alwaysConfirm, in: db, now: later)
+      } save: { db, row in
+        try PantryRepository.updateItem(opened: row, title: row.title, notes: "Mine", policy: row.policy, in: db, now: later)
+      }
+    case .menuPrep:
+      try check { db in try #require(try PrepPlanStepRecord.find(id).fetchOne(db)) } elsewhere: { db in
+        try PrepPlanStepRepository.update(id: id, session: "Morning", task: "Dice", serves: nil,
+          sourceDish: nil, workDayOffset: nil, in: db, now: later)
+      } save: { db, row in
+        var draft = PrepPlanStep(row)
+        draft.session = "Evening"
+        try PrepPlanStepRepository.update(opened: row, draft: draft, in: db, now: later)
+      }
+    case .calendarPrep:
+      try check { db in try #require(try CalendarPrepStepRecord.find(id).fetchOne(db)) } elsewhere: { db in
+        try CalendarPrepRepository.update(id: id, draft: .init(workDate: now, session: "Morning", task: "Dice"), in: db)
+      } save: { db, row in
+        var draft = CalendarPrepStep(row)
+        draft.session = "Evening"
+        try CalendarPrepRepository.update(opened: row, draft: draft, in: db)
+      }
+    case .serveWith:
+      try check { db in try #require(try RecipeServeWith.find(id).fetchOne(db)) } elsewhere: { db in
+        try RecipeServeWithRepository.update(id: id, title: "Toast", note: nil, in: db, now: later)
+      } save: { db, row in
+        try RecipeServeWithRepository.update(opened: row, title: row.title, note: "Mine", in: db, now: later)
+      }
+    case .category:
+      let facet = try database.write { db in try CategoryRepository.createFacet(name: "Course", in: db, now: now, uuid: UUID.init) }
+      try check { db in try #require(try Category.find(id).fetchOne(db)) } elsewhere: { db in
+        try CategoryRepository.updateCategory(categoryID: id, name: "Soup", facetID: facet.id, parentCategoryID: nil, in: db)
+      } save: { db, row in
+        try CategoryRepository.updateCategory(opened: row, name: "Stew", facetID: row.facetID, parentCategoryID: nil, in: db)
+      }
+    case .workbench:
+      try check { db in try #require(try WorkbenchLogEntry.find(id).fetchOne(db)) } elsewhere: { db in
+        try WorkbenchRepository.updateLogEntry(entryID: id, draft: .init(body: "Second"), in: db, now: later)
+      } save: { db, row in
+        try WorkbenchRepository.updateLogEntry(opened: row, draft: .init(body: row.body, outcome: "Mine"), in: db, now: later)
+      }
+    default: preconditionFailure()
+    }
   }
 }

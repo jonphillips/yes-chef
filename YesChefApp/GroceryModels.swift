@@ -23,7 +23,7 @@ final class GroceryLibraryModel {
     case help
     case nameFixes
     case sameAs(GroceryItem.ID)
-    case editPantryItem(PantryItem.ID)
+    case editPantryItem(PantryItem)
     case selectIngredients(GroceryIngredientSelectionPresentation)
   }
 
@@ -199,8 +199,8 @@ final class GroceryLibraryModel {
     }
   }
 
-  func editPantryItemButtonTapped(itemID: PantryItem.ID) {
-    destination = .editPantryItem(itemID)
+  func editPantryItemButtonTapped(_ item: PantryItem) {
+    destination = .editPantryItem(item)
   }
 
   func deletePantryItemButtonTapped(itemID: PantryItem.ID) {

@@ -112,9 +112,9 @@ private struct GroceryDestinationsModifier: ViewModifier {
           PantryItemEditorView(model: groceryModel)
         }
       }
-      .sheet(item: gatedBinding($groceryModel.destination.editPantryItem, enabled: isPresentationEnabled), id: \.self) { itemID in
+      .sheet(item: gatedBinding($groceryModel.destination.editPantryItem, enabled: isPresentationEnabled)) { item in
         NavigationStack {
-          PantryItemEditorView(model: groceryModel, itemID: itemID)
+          PantryItemEditorView(model: groceryModel, opened: item)
         }
       }
       .sheet(item: gatedBinding($groceryModel.destination.selectIngredients, enabled: isPresentationEnabled), id: \.id) { presentation in

@@ -159,12 +159,16 @@ extension WorkbenchRepository {
     guard let current = try WorkbenchLogEntry.find(opened.id).fetchOne(db) else {
       throw WorkbenchRepositoryError.logEntryNotFound(opened.id)
     }
+    let typedEdit = clean(draft.hypothesis) != clean(opened.hypothesis)
+      || clean(draft.change) != clean(opened.change) || clean(draft.rationale) != clean(opened.rationale)
+    let restoreExperiment = opened.kind == .experiment && draft.kind == .experiment
+      && current.kind != .experiment && typedEdit
     let result = WorkbenchLogEntryDraft(
-      kind: edited(draft.kind, opened.kind, current.kind),
+      kind: restoreExperiment ? .experiment : edited(draft.kind, opened.kind, current.kind),
       body: edited(clean(draft.body) ?? "", clean(opened.body) ?? "", clean(current.body) ?? ""),
-      hypothesis: edited(clean(draft.hypothesis), clean(opened.hypothesis), clean(current.hypothesis)),
-      change: edited(clean(draft.change), clean(opened.change), clean(current.change)),
-      rationale: edited(clean(draft.rationale), clean(opened.rationale), clean(current.rationale)),
+      hypothesis: restoreExperiment ? clean(draft.hypothesis) : edited(clean(draft.hypothesis), clean(opened.hypothesis), clean(current.hypothesis)),
+      change: restoreExperiment ? clean(draft.change) : edited(clean(draft.change), clean(opened.change), clean(current.change)),
+      rationale: restoreExperiment ? clean(draft.rationale) : edited(clean(draft.rationale), clean(opened.rationale), clean(current.rationale)),
       outcome: edited(clean(draft.outcome), clean(opened.outcome), clean(current.outcome)),
       relatedRecipeID: edited(draft.relatedRecipeID, opened.relatedRecipeID, current.relatedRecipeID)
     )
@@ -281,7 +285,9 @@ extension MealCalendarRepository {
     }
     var (result, lines) = try mergeDish(current, opened: opened, kind: kind, recipeID: recipeID, title: title,
       notes: notes, ingredients: ingredients, openedIngredients: openedIngredients, parent: .mealPlan(opened.id), in: db, uuid: uuid)
-    result.scheduledDate = edited(date, opened.scheduledDate, current.scheduledDate)
+    let calendar = Calendar.current
+    let unchangedDate = date == opened.scheduledDate || date == calendar.startOfDay(for: opened.scheduledDate)
+    result.scheduledDate = unchangedDate ? current.scheduledDate : date
     result.mealSlot = edited(mealSlot, opened.mealSlot, current.mealSlot)
     if result.scheduledDate != current.scheduledDate || result.mealSlot != current.mealSlot {
       let rows = try MealPlanItem.where { $0.scheduledDate.eq(result.scheduledDate) && $0.mealSlot.eq(result.mealSlot) }.fetchAll(db)

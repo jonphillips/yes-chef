@@ -622,7 +622,7 @@ struct PantrySettingsView: View {
           Section("Pantry Items") {
             ForEach(model.pantryItems) { item in
               Button {
-                model.editPantryItemButtonTapped(itemID: item.id)
+                model.editPantryItemButtonTapped(item)
               } label: {
                 PantryItemRowView(item: item)
               }

@@ -10,16 +10,13 @@ struct PantryItemEditorView: View {
   @State private var thresholdUnit = ""
 
   let model: GroceryLibraryModel
-  let itemID: PantryItem.ID?
   let opened: PantryItem?
+  private var itemID: PantryItem.ID? { opened?.id }
 
-  init(model: GroceryLibraryModel, itemID: PantryItem.ID? = nil) {
+  init(model: GroceryLibraryModel, opened: PantryItem? = nil) {
     self.model = model
-    self.itemID = itemID
-    let item = itemID.flatMap { id in
-      model.pantryItems.first { $0.id == id }
-    }
-    self.opened = item
+    self.opened = opened
+    let item = opened
     _title = State(initialValue: item?.title ?? "")
     _notes = State(initialValue: item?.notes ?? "")
     _policyMode = State(initialValue: PantryPolicyMode(policy: item?.policy ?? .unlimited))
@@ -146,8 +143,5 @@ extension PantryPolicy {
 }
 
 private func formatPantryThresholdQuantity(_ quantity: Double) -> String {
-  if quantity.rounded() == quantity {
-    return String(Int(quantity))
-  }
-  return String(format: "%g", quantity)
+  String(quantity)
 }

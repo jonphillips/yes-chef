@@ -143,9 +143,25 @@ struct PrepPlanStepEditorDraft: Identifiable {
     calendarWorkDate = calendarStep.workDate
   }
 
+  private var session: String {
+    if let openedCalendar {
+      let band = PrepPlanSessionBand(matching: openedCalendar.session) ?? .other
+      if sessionBand == band && (band != .other || customSession == openedCalendar.session) {
+        return openedCalendar.session
+      }
+    }
+    if let opened {
+      let band = PrepPlanSessionBand.allCases.first(where: { $0.title == opened.session }) ?? .other
+      if sessionBand == band && (band != .other || customSession == opened.session) {
+        return opened.session
+      }
+    }
+    return sessionBand == .other ? customSession : sessionBand.title
+  }
+
   var step: PrepPlanStep {
     PrepPlanStep(
-      session: sessionBand == .other ? customSession : sessionBand.title,
+      session: session,
       task: task,
       serves: serves.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : serves,
       makeAheadWindow: makeAheadWindow.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : makeAheadWindow,
