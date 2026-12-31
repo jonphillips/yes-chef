@@ -215,6 +215,10 @@ struct SmallEditorMergeTests {
       }
       let saved = try #require(try WorkbenchLogEntry.find(id).fetchOne(db))
       #expect(saved.kind == .note && saved.body == "Legacy")
+      try WorkbenchRepository.updateLogEntry(opened: opened, draft: .init(kind: .experiment, body: "Legacy", outcome: "Done"),
+        in: db, now: now)
+      let cleared = try #require(try WorkbenchLogEntry.find(id).fetchOne(db))
+      #expect(cleared.kind == .note && cleared.outcome == "Done")
     }
   }
 
@@ -233,6 +237,22 @@ struct SmallEditorMergeTests {
         on: day, mealSlot: .dinner, notes: nil, ingredients: "", openedIngredients: "", in: db, now: day, uuid: UUID.init)
       let saved = try #require(try MealPlanItem.find(id).fetchOne(db))
       #expect(saved.scheduledDate == day && saved.mealSlot == .dinner && saved.sortOrder > existing.sortOrder)
+    }
+  }
+
+
+  @Test func slotMovePreservesAConcurrentDate() throws {
+    let database = try syncTestDatabase()
+    let day = Calendar.current.startOfDay(for: Date(timeIntervalSinceReferenceDate: 820_000_000))
+    try database.write { db in
+      let id = try MealCalendarRepository.addNoteItem(title: "Soup", notes: nil, on: day,
+        mealSlot: .lunch, in: db, now: day, uuid: UUID.init)
+      let opened = try #require(try MealPlanItem.find(id).fetchOne(db))
+      let moved = day.addingTimeInterval(86_400 + 3 * 3600)
+      try MealPlanItem.find(id).update { $0.scheduledDate = #bind(moved) }.execute(db)
+      try MealCalendarRepository.saveItem(opened: opened, kind: .note, recipeID: nil, title: "Soup",
+        on: day, mealSlot: .dinner, notes: nil, ingredients: "", openedIngredients: "", in: db, now: day, uuid: UUID.init)
+      #expect(try MealPlanItem.find(id).fetchOne(db)?.scheduledDate == moved)
     }
   }
 

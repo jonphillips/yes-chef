@@ -161,7 +161,8 @@ extension WorkbenchRepository {
     }
     let typedEdit = clean(draft.hypothesis) != clean(opened.hypothesis)
       || clean(draft.change) != clean(opened.change) || clean(draft.rationale) != clean(opened.rationale)
-    if typedEdit && current.kind != opened.kind && draft.kind == opened.kind {
+    let hasTypedEdits = clean(draft.hypothesis) != nil || clean(draft.change) != nil || clean(draft.rationale) != nil
+    if typedEdit && hasTypedEdits && current.kind != opened.kind && draft.kind == opened.kind {
       throw SmallEditorError.conflictingKind
     }
     let result = WorkbenchLogEntryDraft(
@@ -291,7 +292,7 @@ extension MealCalendarRepository {
     let unchangedDate = date == opened.scheduledDate || date == calendar.startOfDay(for: opened.scheduledDate)
     result.scheduledDate = unchangedDate ? current.scheduledDate : date
     result.mealSlot = edited(mealSlot, opened.mealSlot, current.mealSlot)
-    if result.mealSlot != current.mealSlot && unchangedDate {
+    if result.mealSlot != current.mealSlot && unchangedDate && current.scheduledDate == opened.scheduledDate {
       result.scheduledDate = calendar.startOfDay(for: current.scheduledDate)
     }
     if result.scheduledDate != current.scheduledDate || result.mealSlot != current.mealSlot {
