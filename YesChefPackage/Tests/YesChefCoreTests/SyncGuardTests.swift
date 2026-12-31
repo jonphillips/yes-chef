@@ -61,6 +61,7 @@ struct SyncGuardTests {
       case .calendarNote:
         item = try MealCalendarRepository.addNoteItem(title: "First", notes: nil, on: now, mealSlot: .dinner,
           in: db, now: now, uuid: { UUID() })
+        try NoteIngredientRepository.save("1 onion", for: .mealPlan(item), in: db, uuid: { UUID() })
       case .grocery:
         let row = GroceryItem(id: UUID(), groceryListID: list, title: "First", quantityText: "1",
           unit: "cup", aisle: "Produce", sortOrder: 0, dateCreated: now, dateModified: now)
