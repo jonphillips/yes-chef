@@ -185,6 +185,11 @@ struct SyncGuardTests {
       }
     }
     #expect(undone.isEmpty)
+    if form == .menuNote || form == .calendarNote {
+      let parent: NoteIngredientParent = form == .menuNote ? .menu(item) : .mealPlan(item)
+      let lines = try database.read { db in try NoteIngredientRepository.lines(for: parent, in: db) }
+      #expect(Set(lines.map(\.originalText)) == ["1 onion", "2 carrots", "3 peas"])
+    }
   }
 
   @Test func recipeEditorKeepsOtherDeviceChanges() throws {
