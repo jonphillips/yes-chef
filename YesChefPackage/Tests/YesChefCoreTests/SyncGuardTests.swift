@@ -33,7 +33,7 @@ struct SyncGuardTests {
 
   enum Form: CaseIterable, Sendable {
     case menuDish, menuNote, calendarDish, calendarNote, grocery
-    case menu, groceryList, pantry, menuPrep, calendarPrep, serveWith, category, workbench
+    case menu, groceryList, pantry, menuPrep, calendarPrep, serveWith, category, workbench, variation
   }
 
   enum Opened {
@@ -284,6 +284,8 @@ extension SyncGuardTests {
       case .workbench:
         let bench = try WorkbenchRepository.addWorkbench(title: "Bench", in: db, now: now, uuid: UUID.init)
         return try WorkbenchRepository.addLogEntry(.init(body: "First"), to: bench, in: db, now: now, uuid: UUID.init)
+      case .variation:
+        return try addVariation(in: db, now: now)
       default: preconditionFailure()
       }
     }
@@ -351,8 +353,40 @@ extension SyncGuardTests {
       } save: { db, row in
         try WorkbenchRepository.updateLogEntry(opened: row, draft: .init(body: row.body, outcome: "Mine"), in: db, now: later)
       }
+    case .variation:
+      try check { db in try openVariation(id, in: db) } elsewhere: { db in
+        try RecipeRepository.renameVariation(id, to: "Other", in: db, now: later)
+        let recipe = try #require(try RecipeVariation.find(id).fetchOne(db)).recipeID
+        try IngredientLine.where { $0.recipeID.eq(recipe) && $0.originalText.eq("1 egg") }
+          .update { $0.originalText = "2 eggs" }.execute(db)
+      } save: { db, opened in
+        try RecipeRepository.saveEditedVariation(
+          opened: opened, resolvedDetail: try opened.recipeDetail.resolved(applying: opened.variation).detail,
+          name: opened.variation.name, note: "Mine", in: db, now: later
+        )
+      }
     default: preconditionFailure()
     }
+  }
+
+  private func addVariation(in db: Database, now: Date) throws -> UUID {
+    let recipe = try RecipeRepository.save(
+      draft: RecipeEditorDraft(title: "Pancakes", ingredientText: "1 egg\n1 cup milk"), in: db, now: now, uuid: UUID.init
+    )
+    let egg = try #require(try IngredientLine.where { $0.recipeID.eq(recipe) }.order(by: \.sortOrder).fetchOne(db))
+    return try RecipeRepository.keepAdjustmentProposalAsVariation(
+      RecipeAdjustmentProposal(ingredientOps: [
+        .scale(RecipeIngredientReference(id: egg.id), line: "4 eggs"), .add(line: "Salt", sectionName: nil),
+      ]),
+      recipeID: recipe, name: "Double", deliberationBody: nil, in: db, now: now, uuid: UUID.init
+    ).id
+  }
+
+  private func openVariation(_ id: UUID, in db: Database) throws -> OpenedRecipeVariation {
+    let variation = try #require(try RecipeVariation.find(id).fetchOne(db))
+    return OpenedRecipeVariation(
+      variation: variation, recipeDetail: try #require(try RecipeRepository.fetchDetail(recipeID: variation.recipeID, in: db))
+    )
   }
 }
 
@@ -467,6 +501,14 @@ extension SyncGuardTests {
           try WorkbenchRepository.updateLogEntry(opened: row, draft: .init(kind: row.kind, body: row.body,
             hypothesis: row.hypothesis, change: row.change, rationale: row.rationale, outcome: row.outcome,
             relatedRecipeID: row.relatedRecipeID), in: db, now: later)
+        }
+      case .variation:
+        let opened = try openVariation(try addVariation(in: db, now: now), in: db)
+        try check(opened.variation) { try RecipeVariation.find(opened.variation.id).fetchOne(db) } save: { row in
+          try RecipeRepository.saveEditedVariation(
+            opened: opened, resolvedDetail: try opened.recipeDetail.resolved(applying: row).detail,
+            name: row.name, note: row.note ?? "", in: db, now: later
+          )
         }
       }
     }

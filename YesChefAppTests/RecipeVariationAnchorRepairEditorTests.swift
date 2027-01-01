@@ -121,4 +121,59 @@ struct RecipeVariationAnchorRepairEditorTests {
       ])
     }
   }
+
+  @Test
+  func savingKeepsWhatAnotherDeviceChangedWhileTheEditorWasOpen() async throws {
+    let now = Date(timeIntervalSinceReferenceDate: 910_600_000)
+    let recipeID = SampleUUIDSequence.uuid(91_800)
+    let sectionID = SampleUUIDSequence.uuid(91_801)
+    let eggID = SampleUUIDSequence.uuid(91_802)
+    let milkID = SampleUUIDSequence.uuid(91_803)
+    let variationID = SampleUUIDSequence.uuid(91_804)
+
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date.now = now
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      let deltas = try RecipeVariationPayload(ingredientOps: [], methodStepReplacements: []).encodedData()
+      try await database.write { db in
+        try Recipe.insert { Recipe(id: recipeID, title: "Pancakes", dateCreated: now, dateModified: now) }.execute(db)
+        try IngredientSection.insert { IngredientSection(id: sectionID, recipeID: recipeID, sortOrder: 0) }.execute(db)
+        for (order, line) in [(eggID, "1 egg"), (milkID, "1 cup milk")].enumerated() {
+          try IngredientLine.insert {
+            IngredientLine(id: line.0, recipeID: recipeID, sectionID: sectionID, originalText: line.1, sortOrder: order)
+          }
+          .execute(db)
+        }
+        try RecipeVariation.insert {
+          RecipeVariation(
+            id: variationID, recipeID: recipeID, name: "Oat", sortIndex: 0, deltas: deltas,
+            dateCreated: now, dateModified: now
+          )
+        }
+        .execute(db)
+      }
+
+      let model = RecipeVariationEditorModel(recipeID: recipeID, variationID: variationID)
+      try await model.$baseDetail.load()
+      model.baseDetailChanged(model.baseDetail)
+      try await database.write { db in
+        try IngredientLine.find(eggID).update { $0.originalText = "2 eggs" }.execute(db)
+        try RecipeRepository.renameVariation(variationID, to: "Renamed elsewhere", in: db, now: now)
+      }
+      try await model.$baseDetail.load()
+      model.baseDetailChanged(model.baseDetail)
+      model.ingredientLineText(milkID).wrappedValue = "1 cup oat milk"
+      let result = await model.saveButtonTapped()
+      expectNoDifference(result, .saved)
+
+      let detail = try #require(try await database.read { db in try RecipeDetailRequest(recipeID: recipeID).fetch(db) })
+      let saved = try #require(detail.variations.first)
+      expectNoDifference(saved.name, "Renamed elsewhere")
+      expectNoDifference(
+        try detail.resolved(applying: saved).detail.ingredientLines.map(\.originalText), ["2 eggs", "1 cup oat milk"]
+      )
+    }
+  }
 }
