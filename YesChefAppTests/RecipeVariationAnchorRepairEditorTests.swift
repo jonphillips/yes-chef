@@ -87,22 +87,24 @@ struct RecipeVariationAnchorRepairEditorTests {
         try IngredientLine.find(secondIngredientID).update { $0.originalText = "1 tablespoon salt" }.execute(db)
       }
 
+      #expect(!model.canEditRows)
+      let locked = model.resolvedDetail
+      model.ingredientLineText(secondIngredientID).wrappedValue = "typed before the repair"
+      model.addIngredientLine(to: sectionID)
+      model.removeIngredientLine(secondIngredientID)
+      expectNoDifference(model.resolvedDetail, locked)
+
       await model.repairAnchor(repairItem, reanchoringTo: ingredientID)
 
+      #expect(model.canEditRows)
       expectNoDifference(model.repairItems, [])
       expectNoDifference(model.unresolvedAnchors, [])
       expectNoDifference(model.resolvedDetail?.ingredientLines.map(\.originalText), [
         "2 tablespoons lime juice", "1 tablespoon salt",
       ])
 
-      if var detail = model.resolvedDetail,
-        let repairedIndex = detail.ingredientLines.firstIndex(where: { $0.id == ingredientID }),
-        let concurrentIndex = detail.ingredientLines.firstIndex(where: { $0.id == secondIngredientID })
-      {
-        detail.ingredientLines[repairedIndex].originalText = "3 tablespoons lime juice"
-        detail.ingredientLines[concurrentIndex].originalText = "2 teaspoons salt"
-        model.resolvedDetail = detail
-      }
+      model.ingredientLineText(ingredientID).wrappedValue = "3 tablespoons lime juice"
+      model.ingredientLineText(secondIngredientID).wrappedValue = "2 teaspoons salt"
       let saveResult = await model.saveButtonTapped()
       #expect(saveResult == .saved, "Got \(saveResult): \(model.errorMessage ?? "no error message")")
       guard saveResult == .saved else {

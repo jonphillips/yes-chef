@@ -468,7 +468,7 @@ private struct RecipeReaderView: View {
                 header(recipe)
                 metadata(recipe)
                 if !model.activeVariationUnresolvedAnchors.isEmpty {
-                  RecipeVariationRepairNotice(anchors: model.activeVariationUnresolvedAnchors, blocksSaving: false)
+                  RecipeVariationRepairNotice(anchors: model.activeVariationUnresolvedAnchors, blocksEditing: false)
                 }
                 if let rowNote = model.rowNote {
                   RecipeRowNoteCard(note: rowNote)
@@ -883,7 +883,7 @@ private struct RecipeReaderView: View {
       if !model.activeVariationUnresolvedAnchors.isEmpty {
         RecipeVariationRepairNotice(
           anchors: model.activeVariationUnresolvedAnchors,
-          blocksSaving: false
+          blocksEditing: false
         )
       }
       if let note = model.activeVariationNote {

@@ -3,7 +3,7 @@ import YesChefCore
 
 struct RecipeVariationRepairNotice: View {
   let anchors: [RecipeVariationUnresolvedAnchor]
-  let blocksSaving: Bool
+  let blocksEditing: Bool
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -19,8 +19,8 @@ struct RecipeVariationRepairNotice: View {
   }
 
   private var message: String {
-    if blocksSaving {
-      "The remaining changes are applied, but this variation cannot be saved until these original anchors are repaired:"
+    if blocksEditing {
+      "The remaining changes are applied. Repair these original anchors before you edit ingredients or steps, or save:"
     } else {
       "The remaining variation changes are applied, but these original anchors need repair:"
     }
