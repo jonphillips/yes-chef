@@ -100,16 +100,25 @@ private func mergeOrder<Key: Hashable>(
 func mergeText(_ edited: String, _ opened: String, _ current: String, separator: String) -> String {
   if edited == opened { return current }
   if current == opened { return edited }
-  let before = occurrences(opened, separator: separator).map(\.text)
-  let local = alignedText(occurrences(edited, separator: separator).map(\.text), with: before)
-  let latest = alignedText(occurrences(current, separator: separator).map(\.text), with: before)
-  let original = before.indices.map { TextKey.original($0) }
+  return mergeTextList(
+    occurrences(edited, separator: separator).map(\.text),
+    occurrences(opened, separator: separator).map(\.text),
+    occurrences(current, separator: separator).map(\.text)
+  ).joined(separator: separator)
+}
+
+func mergeTextList(_ edited: [String], _ opened: [String], _ current: [String]) -> [String] {
+  if edited == opened { return current }
+  if current == opened { return edited }
+  let local = alignedText(edited, with: opened)
+  let latest = alignedText(current, with: opened)
+  let original = opened.indices.map { TextKey.original($0) }
   return mergeOrder(local, original, latest).map { key in
     switch key {
-    case let .original(index): before[index]
+    case let .original(index): opened[index]
     case let .added(occurrence): occurrence.text
     }
-  }.joined(separator: separator)
+  }
 }
 
 private enum TextKey: Hashable {

@@ -56,9 +56,7 @@ extension HandoffReviewCoordinator {
       proposedDetail: try proposal.proposedDetail(applyingTo: detail, now: now, uuid: { uuid() }),
       proposal: proposal,
       deliberationBody: brief,
-      variationID: scopedVariation?.id,
-      variationName: scopedVariation?.name,
-      variationNote: scopedVariation?.note
+      openedVariation: scopedVariation.map { OpenedRecipeVariation(variation: $0, recipeDetail: baseDetail) }
     )
   }
 }

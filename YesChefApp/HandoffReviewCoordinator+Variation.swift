@@ -2,16 +2,15 @@ import YesChefCore
 
 extension HandoffReviewCoordinator {
   func saveScopedVariationButtonTapped(_ review: RecipeAdjustmentReviewState) -> Result<Void, any Error> {
-    guard let variationID = review.variationID, let variationName = review.variationName else {
+    guard let opened = review.openedVariation else {
       return .failure(HandoffReviewError.invalidVariationReview)
     }
     do {
       let derivation = try commitReviewWrite(recordWhen: { $0.isRepresentable }) { db in
         let derivation = try RecipeRepository.saveEditedVariation(
-          variationID,
+          opened: opened,
           resolvedDetail: review.proposedDetail,
-          name: variationName,
-          note: review.proposal.methodNote ?? review.variationNote,
+          note: review.proposal.methodNote,
           in: db,
           now: now
         )

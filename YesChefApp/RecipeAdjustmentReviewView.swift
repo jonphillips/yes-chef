@@ -49,7 +49,7 @@ struct RecipeAdjustmentReviewView: View {
         switch segment {
         case .ingredients:
           VStack(spacing: 0) {
-            if review.variationID == nil {
+            if review.openedVariation == nil {
               variationNameField
             }
             Divider()
@@ -57,7 +57,7 @@ struct RecipeAdjustmentReviewView: View {
           }
         case .method:
           VStack(spacing: 0) {
-            if review.variationID == nil {
+            if review.openedVariation == nil {
               variationNameField
             }
             Divider()
@@ -69,7 +69,7 @@ struct RecipeAdjustmentReviewView: View {
           }
         }
       }
-      .navigationTitle(review.variationID == nil ? "Adjust Recipe" : "Adjust Variation")
+      .navigationTitle(review.openedVariation == nil ? "Adjust Recipe" : "Adjust Variation")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .principal) {
@@ -89,10 +89,10 @@ struct RecipeAdjustmentReviewView: View {
         }
         ToolbarItemGroup(placement: .confirmationAction) {
           // The scoped "Save Variation" button only makes sense when the review is actually scoped to
-          // an existing variation. A base-recipe adjustment (variationID == nil) has no variation to
+          // an existing variation. A base-recipe adjustment has no variation to
           // save into, so it takes the "Keep as Variation" + "Overwrite" pair — even when the presenter
           // supplied a saveVariation closure (the library sheet always does).
-          if let saveVariation, review.variationID != nil {
+          if let saveVariation, review.openedVariation != nil {
             Button {
               saveVariationButtonTapped(saveVariation)
             } label: {

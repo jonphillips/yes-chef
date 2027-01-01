@@ -31,6 +31,7 @@ final class RecipeVariationEditorModel {
   var unresolvedAnchors: [RecipeVariationUnresolvedAnchor] = []
   var repairItems: [RecipeVariationAnchorRepairItem] = []
   private var hasLoaded = false
+  private var opened: OpenedRecipeVariation?
 
   init(recipeID: Recipe.ID, variationID: RecipeVariation.ID) {
     self.recipeID = recipeID
@@ -57,6 +58,7 @@ final class RecipeVariationEditorModel {
     do {
       let resolution = try detail.resolved(applying: variation)
       resolvedDetail = resolution.detail
+      opened = OpenedRecipeVariation(variation: variation, recipeDetail: detail)
       name = variation.name
       note = variation.note ?? ""
       unresolvedAnchors = resolution.unresolvedAnchors
@@ -92,6 +94,15 @@ final class RecipeVariationEditorModel {
       detail.variations[variationIndex] = variation
       let resolution = try detail.resolved(applying: variation)
       resolvedDetail = resolution.detail
+      if let opened {
+        var repairedVariation = variation
+        repairedVariation.name = opened.variation.name
+        repairedVariation.note = opened.variation.note
+        self.opened = OpenedRecipeVariation(
+          variation: repairedVariation,
+          recipeDetail: detail
+        )
+      }
       unresolvedAnchors = resolution.unresolvedAnchors
       repairItems = try RecipeRepository.variationAnchorRepairItems(for: variation, in: detail)
     } catch {
@@ -180,7 +191,7 @@ final class RecipeVariationEditorModel {
   }
 
   func saveButtonTapped() async -> SaveResult {
-    guard !isSaveDisabled, let resolvedDetail else { return .failed }
+    guard !isSaveDisabled, let resolvedDetail, let opened else { return .failed }
     isSaving = true
     defer { isSaving = false }
     let now = now
@@ -189,7 +200,9 @@ final class RecipeVariationEditorModel {
     do {
       let derivation = try await database.write { db in
         try RecipeRepository.saveEditedVariation(
-          variationID, resolvedDetail: resolvedDetail, name: name, note: note,
+          opened: opened, resolvedDetail: resolvedDetail,
+          name: name == opened.variation.name ? nil : name,
+          note: note == (opened.variation.note ?? "") ? nil : note,
           in: db, now: now
         )
       }
