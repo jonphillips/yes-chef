@@ -90,27 +90,30 @@ func mergeVariationPayload(
       ingredientOps.append(latest)
     }
   }
-  ingredientOps.append(contentsOf: stored.ingredientOps.filter { variationIngredientID($0) == nil })
-  let addedNames = Set((opened.ingredientOps + edited.ingredientOps + stored.ingredientOps).compactMap { op -> String? in
-    if case let .add(_, name) = op { return name }
-    return nil
+  ingredientOps.append(contentsOf: stored.ingredientOps.filter { operation in
+    if case .add = operation { return false }
+    return variationIngredientID(operation) == nil
   })
-  for name in addedNames.sorted() {
+  let addedSections = Set((opened.ingredientOps + edited.ingredientOps + stored.ingredientOps).flatMap { op -> [String?] in
+    if case let .add(_, name) = op { return [name] }
+    return []
+  })
+  for sectionName in addedSections.sorted(by: { ($0 ?? "") < ($1 ?? "") }) {
     let old = opened.ingredientOps.compactMap { op -> String? in
-      if case let .add(line, section) = op, section == name { return line }
+      if case let .add(line, section) = op, section == sectionName { return line }
       return nil
     }
     let local = edited.ingredientOps.compactMap { op -> String? in
-      if case let .add(line, section) = op, section == name { return line }
+      if case let .add(line, section) = op, section == sectionName { return line }
       return nil
     }
     let latest = stored.ingredientOps.compactMap { op -> String? in
-      if case let .add(line, section) = op, section == name { return line }
+      if case let .add(line, section) = op, section == sectionName { return line }
       return nil
     }
     let merged = mergeTextList(local, old, latest)
     for line in merged where !line.isEmpty {
-      ingredientOps.append(.add(line: line, sectionName: name))
+      ingredientOps.append(.add(line: line, sectionName: sectionName))
     }
   }
 
@@ -147,7 +150,7 @@ func mergeVariationPayload(
     return (VariationInsertGroup(anchor: after?.id, sectionID: sectionID), text)
   }
   let insertGroups = Set(inserts.map(\.0))
-  var pendingInserts: [(anchor: UUID?, sourcePosition: Int, sectionID: UUID?, text: String)] = []
+  var pendingInserts: [(anchor: UUID?, sourcePosition: Int, sectionID: UUID?, text: String, carriedAnchor: RecipeStepReference?)] = []
   for group in insertGroups.sorted(by: { ($0.anchor?.uuidString ?? "") + ($0.sectionID?.uuidString ?? "") < ($1.anchor?.uuidString ?? "") + ($1.sectionID?.uuidString ?? "") }) {
     func texts(_ payload: RecipeVariationPayload) -> [String] {
       payload.methodStepStructuralOps.compactMap { op in
@@ -161,9 +164,19 @@ func mergeVariationPayload(
       guard removedStepIDs.contains(anchor), let index = recipeStepIDs.firstIndex(of: anchor) else { return anchor }
       return recipeStepIDs[..<index].reversed().first(where: { !removedStepIDs.contains($0) })
     }
+    let existingAnchor = anchorID.flatMap { id in
+      recipe.instructionSteps.first(where: { $0.id == id }).map { RecipeStepReference(id: id, originalText: $0.text) }
+    }
+    let carriedAnchor = [stored, edited, opened].lazy.flatMap(\.methodStepStructuralOps).compactMap { operation -> RecipeStepReference? in
+      guard case let .insert(after, sectionID, _) = operation, after?.id == group.anchor, sectionID == group.sectionID else {
+        return nil
+      }
+      return after
+    }.first
+    let resolvedAnchor = existingAnchor ?? (anchorID == group.anchor ? carriedAnchor : nil)
     let sourcePosition = group.anchor.flatMap { recipeStepIDs.firstIndex(of: $0) } ?? -1
     for text in merged where !text.isEmpty {
-      pendingInserts.append((anchorID, sourcePosition, group.sectionID, text))
+      pendingInserts.append((anchorID, sourcePosition, group.sectionID, text, resolvedAnchor))
     }
   }
   pendingInserts.sort { left, right in
@@ -175,7 +188,7 @@ func mergeVariationPayload(
   for insert in pendingInserts {
     let anchor = insert.anchor.flatMap { id in
       recipe.instructionSteps.first(where: { $0.id == id }).map { RecipeStepReference(id: id, originalText: $0.text) }
-    }
+    } ?? insert.carriedAnchor
     structural.append(.insert(after: anchor, sectionID: insert.sectionID, text: insert.text))
   }
 
@@ -1564,25 +1577,92 @@ extension RecipeRepository {
     }
 
     let openedResolution = try opened.recipeDetail.resolved(applying: opened.variation)
-    let openedDerivation = openedResolution.detail.derivingVariation(from: openedResolution.detail).payload
-    let derivation = openedResolution.detail.derivingVariation(from: resolvedDetail)
+    let openedDerivation = opened.recipeDetail.derivingVariation(from: openedResolution.detail).payload
+    let derivation = opened.recipeDetail.derivingVariation(from: resolvedDetail)
     guard derivation.isRepresentable else { return derivation }
     let storedPayload = try RecipeVariationPayload.decode(stored.deltas, variationID: stored.id)
-    let mergedPayload: RecipeVariationPayload
-    if derivation.payload == openedDerivation {
-      mergedPayload = storedPayload
-    } else {
+    let hasLocalDeltaEdit = derivation.payload != openedDerivation
+    var mergedPayload: RecipeVariationPayload
+    if hasLocalDeltaEdit {
+      let storedResolution = try opened.recipeDetail.resolved(applying: stored)
+      let normalizedStored = opened.recipeDetail.derivingVariation(from: storedResolution.detail).payload
+      let baseIngredientIDs = Set(opened.recipeDetail.ingredientLines.map(\.id))
+      let baseStepIDs = Set(opened.recipeDetail.instructionSteps.map(\.id))
+      let unavailableIngredientOps = storedPayload.ingredientOps.filter { operation in
+        if case .add = operation { return false }
+        guard let id = variationIngredientID(operation) else { return true }
+        return !baseIngredientIDs.contains(id)
+      }
+      let unavailableStepReplacements = storedPayload.methodStepReplacements.filter {
+        guard let id = $0.id else { return true }
+        return !baseStepIDs.contains(id)
+      }
+      let unavailableStepStructuralOps = storedPayload.methodStepStructuralOps.filter { operation in
+        switch operation {
+        case let .insert(after, _, _):
+          guard let id = after?.id else { return false }
+          return !baseStepIDs.contains(id)
+        case let .remove(reference):
+          guard let id = reference.id else { return true }
+          return !baseStepIDs.contains(id)
+        }
+      }
+      var storedForMerge = RecipeVariationPayload(
+        ingredientOps: storedPayload.ingredientOps.filter { if case .add = $0 { return true }; return false },
+        methodStepReplacements: normalizedStored.methodStepReplacements,
+        methodStepStructuralOps: normalizedStored.methodStepStructuralOps
+      )
+      for operation in normalizedStored.ingredientOps {
+        guard let id = variationIngredientID(operation) else { continue }
+        let storedForRow = storedPayload.ingredientOps.filter { variationIngredientID($0) == id }
+        storedForMerge.ingredientOps.append(storedForRow.count == 1 ? storedForRow[0] : operation)
+      }
+      for operation in storedPayload.methodStepReplacements {
+        guard let id = operation.id, baseStepIDs.contains(id) else { continue }
+        let replacements = storedPayload.methodStepReplacements.filter { $0.id == id }
+        let removals = storedPayload.methodStepStructuralOps.filter {
+          if case let .remove(reference) = $0 { return reference.id == id }
+          return false
+        }
+        if replacements.count + removals.count == 1, let index = storedForMerge.methodStepReplacements.firstIndex(where: { $0.id == id }) {
+          storedForMerge.methodStepReplacements[index] = operation
+        }
+      }
+      for operation in storedPayload.methodStepStructuralOps {
+        guard case let .remove(reference) = operation, let id = reference.id,
+          baseStepIDs.contains(id) else { continue }
+        let replacements = storedPayload.methodStepReplacements.filter { $0.id == id }
+        let removals = storedPayload.methodStepStructuralOps.filter {
+          if case let .remove(candidate) = $0 { return candidate.id == id }
+          return false
+        }
+        if replacements.count + removals.count == 1,
+          let index = storedForMerge.methodStepStructuralOps.firstIndex(where: { operation in
+            if case let .remove(candidate) = operation { return candidate.id == id }
+            return false
+          })
+        {
+          storedForMerge.methodStepStructuralOps[index] = operation
+        }
+      }
       mergedPayload = mergeVariationPayload(
         edited: derivation.payload,
         opened: openedDerivation,
-        stored: storedPayload,
+        stored: storedForMerge,
         recipe: opened.recipeDetail
       )
+      mergedPayload.ingredientOps.append(contentsOf: unavailableIngredientOps)
+      mergedPayload.methodStepReplacements.append(contentsOf: unavailableStepReplacements)
+      mergedPayload.methodStepStructuralOps.append(contentsOf: unavailableStepStructuralOps)
+    } else {
+      mergedPayload = storedPayload
     }
     var updated = stored
-    let backfilled = mergedPayload.backfillingAnchors(in: currentDetail, variation: stored).payload
-    if backfilled != storedPayload {
-      updated.deltas = try backfilled.encodedData()
+    if hasLocalDeltaEdit {
+      let backfilled = mergedPayload.backfillingAnchors(in: currentDetail, variation: stored).payload
+      if backfilled != storedPayload {
+        updated.deltas = try backfilled.encodedData()
+      }
     }
     if let name, name != opened.variation.name {
       updated.name = variationName(name, fallback: stored.name)
