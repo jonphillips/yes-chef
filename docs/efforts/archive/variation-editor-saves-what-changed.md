@@ -3,9 +3,9 @@
 Status: Dispatched
 Summary: Saving a variation you had open no longer undoes what another device changed meanwhile, in the recipe or in the variation. Covers the editor and saving a chat's changes to a variation. No schema change.
 
-Takes `docs/bugs.md` **variation-editor-stale**. Related: [small-forms-save-what-changed](archive/small-forms-save-what-changed.md)
-and [recipe-editor-saves-what-changed](archive/recipe-editor-saves-what-changed.md) (the same rule),
-[ADR-0021](../decisions/ADR-0021-recipe-variations.md) (Amd1-D1: operations are derived from the edited recipe, never authored).
+Takes `docs/bugs.md` **variation-editor-stale**. Related: [small-forms-save-what-changed](small-forms-save-what-changed.md)
+and [recipe-editor-saves-what-changed](recipe-editor-saves-what-changed.md) (the same rule),
+[ADR-0021](../../decisions/ADR-0021-recipe-variations.md) (Amd1-D1: operations are derived from the edited recipe, never authored).
 
 ## Why
 
