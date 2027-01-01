@@ -152,6 +152,39 @@ struct RecipeVariationConcurrentSaveTests {
   }
 
   @Test
+  func anIngredientAddedElsewhereToANewSectionWithAnOldNameStaysThere() throws {
+    let database = try makeDatabase(.init(ingredientOps: [], methodStepReplacements: []))
+    var (opened, detail) = try open(database)
+    let newSauceID = SampleUUIDSequence.uuid(32_051)
+    try renameSauce("Glaze", in: database)
+    try database.write { db in
+      try IngredientSection.insert { IngredientSection(id: newSauceID, recipeID: recipeID, name: "Sauce", sortOrder: 2) }.execute(db)
+      let deltas = try RecipeVariationPayload(
+        ingredientOps: [.add(line: "Honey", sectionName: "Sauce", sectionID: newSauceID)], methodStepReplacements: []
+      ).encodedData()
+      try RecipeVariation.find(variationID).update { $0.deltas = #bind(deltas) }.execute(db)
+    }
+    detail.ingredientLines[0].originalText = "2 eggs"
+    try save(detail, opened: opened, in: database)
+    expectNoDifference(try section(of: "Honey", in: database), newSauceID)
+  }
+
+  @Test(arguments: [nil, "Nowhere"] as [String?])
+  func aKeptChatProposalStaysInTheSectionItWasShownIn(_ name: String?) throws {
+    let database = try makeDatabase(.init(ingredientOps: [], methodStepReplacements: []))
+    let kept = try database.write { db in
+      let kept = try RecipeRepository.keepAdjustmentProposalAsVariation(
+        RecipeAdjustmentProposal(ingredientOps: [.add(line: "1 lime", sectionName: name)]),
+        recipeID: recipeID, name: "Lime", deliberationBody: nil, in: db, now: now, uuid: UUID.init
+      )
+      try IngredientSection.find(sauceID).update { $0.sortOrder = -1 }.execute(db)
+      return kept
+    }
+    let detail = try open(database).0.recipeDetail.resolved(applying: kept).detail
+    expectNoDifference(detail.ingredientLines.first { $0.originalText == "1 lime" }?.sectionID, batterID)
+  }
+
+  @Test
   func anIngredientAddedToTheSecondUnnamedSectionStaysThere() throws {
     let database = try makeDatabase(.init(ingredientOps: [], methodStepReplacements: []))
     try renameSauce(nil, in: database)

@@ -392,8 +392,12 @@ public struct RecipeVariationPayload: Codable, Equatable, Sendable {
     let steps = detail.instructionGroups.flatMap(\.steps)
     payload.ingredientOps = try ingredientOps.map { operation in
       switch operation {
-      case .add:
-        return operation.pinningAddedSection(in: detail.ingredientSections)
+      case let .add(line, name, id):
+        // Without a match the review showed the line in the first section, so that's the one it keeps.
+        guard let section = namedIngredientSection(id: id, named: name, in: detail.ingredientSections)
+          ?? detail.ingredientSections.min(by: { $0.sortOrder < $1.sortOrder })
+        else { return operation }
+        return .add(line: line, sectionName: section.name, sectionID: section.id)
       case let .remove(reference):
         return .remove(try normalizedIngredientReference(reference, in: detail.ingredientLines))
       case let .substitute(reference, line):
@@ -438,10 +442,12 @@ public struct RecipeVariationPayload: Codable, Equatable, Sendable {
     func isKnown(_ operation: RecipeIngredientDelta) -> Bool {
       switch operation {
       case let .add(_, name, id):
-        // An add the editor opened with was shown somewhere, whatever its section says.
-        (name == nil && id == nil)
-          || namedIngredientSection(id: id, named: name, in: detail.ingredientSections) != nil
-          || opened.ingredientOps.contains(operation)
+        // An add the editor opened with was shown somewhere, whatever its section says. Otherwise an ID that
+        // isn't here belongs to a newer section, even when an older one has the same name.
+        opened.ingredientOps.contains(operation)
+          || (id == nil && name == nil)
+          || (id == nil || detail.ingredientSections.contains { $0.id == id })
+            && namedIngredientSection(id: id, named: name, in: detail.ingredientSections) != nil
       case let .remove(reference), let .substitute(reference, _), let .scale(reference, _):
         reference.index(in: detail.ingredientLines) != nil
       }

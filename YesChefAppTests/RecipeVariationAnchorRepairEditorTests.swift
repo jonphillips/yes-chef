@@ -17,6 +17,8 @@ struct RecipeVariationAnchorRepairEditorTests {
     let secondIngredientID = SampleUUIDSequence.uuid(91_705)
     let variationID = SampleUUIDSequence.uuid(91_703)
     let missingIngredientID = SampleUUIDSequence.uuid(91_704)
+    let instructionSectionID = SampleUUIDSequence.uuid(91_706)
+    let stepID = SampleUUIDSequence.uuid(91_707)
 
     try await withDependencies {
       try $0.bootstrapDatabase()
@@ -62,6 +64,14 @@ struct RecipeVariationAnchorRepairEditorTests {
           )
         }
         .execute(db)
+        try InstructionSection.insert {
+          InstructionSection(id: instructionSectionID, recipeID: recipeID, sortOrder: 0)
+        }
+        .execute(db)
+        try InstructionStep.insert {
+          InstructionStep(id: stepID, recipeID: recipeID, sectionID: instructionSectionID, text: "Toss.", sortOrder: 0)
+        }
+        .execute(db)
         try RecipeVariation.insert {
           RecipeVariation(
             id: variationID,
@@ -92,6 +102,9 @@ struct RecipeVariationAnchorRepairEditorTests {
       model.ingredientLineText(secondIngredientID).wrappedValue = "typed before the repair"
       model.addIngredientLine(to: sectionID)
       model.removeIngredientLine(secondIngredientID)
+      model.instructionStepText(stepID).wrappedValue = "typed before the repair"
+      model.addInstructionStep(to: instructionSectionID)
+      model.removeInstructionStep(stepID)
       expectNoDifference(model.resolvedDetail, locked)
 
       await model.repairAnchor(repairItem, reanchoringTo: ingredientID)
@@ -105,6 +118,7 @@ struct RecipeVariationAnchorRepairEditorTests {
 
       model.ingredientLineText(ingredientID).wrappedValue = "3 tablespoons lime juice"
       model.ingredientLineText(secondIngredientID).wrappedValue = "2 teaspoons salt"
+      model.instructionStepText(stepID).wrappedValue = "Toss well."
       let saveResult = await model.saveButtonTapped()
       #expect(saveResult == .saved, "Got \(saveResult): \(model.errorMessage ?? "no error message")")
       guard saveResult == .saved else {
@@ -121,6 +135,7 @@ struct RecipeVariationAnchorRepairEditorTests {
       expectNoDifference(try savedDetail.resolved(applying: saved).detail.ingredientLines.map(\.originalText), [
         "3 tablespoons lime juice", "2 teaspoons salt",
       ])
+      expectNoDifference(try savedDetail.resolved(applying: saved).detail.instructionSteps.map(\.text), ["Toss well."])
     }
   }
 
