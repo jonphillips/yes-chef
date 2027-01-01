@@ -48,6 +48,162 @@ public enum RecipeAdjustmentError: Error, Equatable, LocalizedError {
   }
 }
 
+private enum VariationStepEdit: Equatable {
+  case replacement(RecipeMethodStepReplacement)
+  case remove(RecipeStepReference)
+}
+
+private struct VariationInsertGroup: Hashable {
+  var anchor: UUID?
+  var sectionID: UUID?
+}
+
+func mergeVariationPayload(
+  edited: RecipeVariationPayload,
+  opened: RecipeVariationPayload,
+  stored: RecipeVariationPayload,
+  recipe: RecipeDetailData
+) -> RecipeVariationPayload {
+  let lineIDs = recipe.ingredientLines.map(\.id)
+  let openedLines = Dictionary(uniqueKeysWithValues: opened.ingredientOps.compactMap { op -> (UUID, RecipeIngredientDelta)? in
+    guard let id = variationIngredientID(op) else { return nil }
+    return (id, op)
+  })
+  let editedLines = Dictionary(uniqueKeysWithValues: edited.ingredientOps.compactMap { op -> (UUID, RecipeIngredientDelta)? in
+    guard let id = variationIngredientID(op) else { return nil }
+    return (id, op)
+  })
+  let storedLines = Dictionary(uniqueKeysWithValues: stored.ingredientOps.compactMap { op -> (UUID, RecipeIngredientDelta)? in
+    guard let id = variationIngredientID(op) else { return nil }
+    return (id, op)
+  })
+  var ingredientOps: [RecipeIngredientDelta] = []
+  let allLineIDs = Set(openedLines.keys).union(editedLines.keys).union(storedLines.keys)
+  let orderedLineIDs = lineIDs + allLineIDs.filter { !lineIDs.contains($0) }.sorted(by: { $0.uuidString < $1.uuidString })
+  for id in orderedLineIDs {
+    let old = openedLines[id]
+    let local = editedLines[id]
+    let latest = storedLines[id]
+    if local != old {
+      if let local { ingredientOps.append(local) }
+    } else if let latest {
+      ingredientOps.append(latest)
+    }
+  }
+  ingredientOps.append(contentsOf: stored.ingredientOps.filter { variationIngredientID($0) == nil })
+  let addedNames = Set((opened.ingredientOps + edited.ingredientOps + stored.ingredientOps).compactMap { op -> String? in
+    if case let .add(_, name) = op { return name }
+    return nil
+  })
+  for name in addedNames.sorted() {
+    let old = opened.ingredientOps.compactMap { op -> String? in
+      if case let .add(line, section) = op, section == name { return line }
+      return nil
+    }
+    let local = edited.ingredientOps.compactMap { op -> String? in
+      if case let .add(line, section) = op, section == name { return line }
+      return nil
+    }
+    let latest = stored.ingredientOps.compactMap { op -> String? in
+      if case let .add(line, section) = op, section == name { return line }
+      return nil
+    }
+    let merged = mergeTextList(local, old, latest)
+    for line in merged where !line.isEmpty {
+      ingredientOps.append(.add(line: line, sectionName: name))
+    }
+  }
+
+  let openedSteps = variationStepEdits(opened)
+  let editedSteps = variationStepEdits(edited)
+  let storedSteps = variationStepEdits(stored)
+  let allStepIDs = Set(openedSteps.keys).union(editedSteps.keys).union(storedSteps.keys)
+  let recipeStepIDs = recipe.instructionGroups.flatMap(\.steps).map(\.id)
+  let stepIDs = recipeStepIDs
+    + allStepIDs.filter { id in !recipeStepIDs.contains(id) }.sorted(by: { $0.uuidString < $1.uuidString })
+  var replacements: [RecipeMethodStepReplacement] = []
+  var structural: [RecipeMethodStepStructuralOp] = []
+  var removedStepIDs: Set<UUID> = []
+  for id in stepIDs {
+    let old = openedSteps[id]
+    let local = editedSteps[id]
+    let latest = storedSteps[id]
+    let chosen = local != old ? local : latest
+    guard let chosen else { continue }
+    switch chosen {
+    case let .replacement(value): replacements.append(value)
+    case let .remove(reference):
+      structural.append(.remove(reference))
+      if let id = reference.id { removedStepIDs.insert(id) }
+    }
+  }
+  replacements.append(contentsOf: stored.methodStepReplacements.filter { $0.id == nil })
+  structural.append(contentsOf: stored.methodStepStructuralOps.filter { operation in
+    if case let .remove(reference) = operation { return reference.id == nil }
+    return false
+  })
+  let inserts = [opened, edited, stored].flatMap(\.methodStepStructuralOps).compactMap { op -> (VariationInsertGroup, String)? in
+    guard case let .insert(after, sectionID, text) = op else { return nil }
+    return (VariationInsertGroup(anchor: after?.id, sectionID: sectionID), text)
+  }
+  let insertGroups = Set(inserts.map(\.0))
+  var pendingInserts: [(anchor: UUID?, sourcePosition: Int, sectionID: UUID?, text: String)] = []
+  for group in insertGroups.sorted(by: { ($0.anchor?.uuidString ?? "") + ($0.sectionID?.uuidString ?? "") < ($1.anchor?.uuidString ?? "") + ($1.sectionID?.uuidString ?? "") }) {
+    func texts(_ payload: RecipeVariationPayload) -> [String] {
+      payload.methodStepStructuralOps.compactMap { op in
+        guard case let .insert(after, sectionID, text) = op,
+          after?.id == group.anchor, sectionID == group.sectionID else { return nil }
+        return text
+      }
+    }
+    let merged = mergeTextList(texts(edited), texts(opened), texts(stored))
+    let anchorID = group.anchor.flatMap { anchor in
+      guard removedStepIDs.contains(anchor), let index = recipeStepIDs.firstIndex(of: anchor) else { return anchor }
+      return recipeStepIDs[..<index].reversed().first(where: { !removedStepIDs.contains($0) })
+    }
+    let sourcePosition = group.anchor.flatMap { recipeStepIDs.firstIndex(of: $0) } ?? -1
+    for text in merged where !text.isEmpty {
+      pendingInserts.append((anchorID, sourcePosition, group.sectionID, text))
+    }
+  }
+  pendingInserts.sort { left, right in
+    let leftPosition = left.anchor.flatMap { recipeStepIDs.firstIndex(of: $0) } ?? -1
+    let rightPosition = right.anchor.flatMap { recipeStepIDs.firstIndex(of: $0) } ?? -1
+    if leftPosition != rightPosition { return leftPosition < rightPosition }
+    return left.sourcePosition < right.sourcePosition
+  }
+  for insert in pendingInserts {
+    let anchor = insert.anchor.flatMap { id in
+      recipe.instructionSteps.first(where: { $0.id == id }).map { RecipeStepReference(id: id, originalText: $0.text) }
+    }
+    structural.append(.insert(after: anchor, sectionID: insert.sectionID, text: insert.text))
+  }
+
+  return RecipeVariationPayload(
+    ingredientOps: ingredientOps,
+    methodStepReplacements: replacements,
+    methodStepStructuralOps: structural
+  )
+}
+
+private func variationIngredientID(_ operation: RecipeIngredientDelta) -> UUID? {
+  switch operation {
+  case .add: nil
+  case let .remove(reference), let .substitute(reference, _), let .scale(reference, _): reference.id
+  }
+}
+
+private func variationStepEdits(_ payload: RecipeVariationPayload) -> [UUID: VariationStepEdit] {
+  var result = Dictionary(uniqueKeysWithValues: payload.methodStepReplacements.compactMap { replacement -> (UUID, VariationStepEdit)? in
+    guard let id = replacement.id else { return nil }
+    return (id, .replacement(replacement))
+  })
+  for operation in payload.methodStepStructuralOps {
+    if case let .remove(reference) = operation, let id = reference.id { result[id] = .remove(reference) }
+  }
+  return result
+}
+
 public struct RecipeAdjustmentProposal: Codable, Equatable, Sendable {
   public var summary: String
   public var ingredientOps: [RecipeIngredientDelta]
@@ -452,6 +608,17 @@ public struct RecipeVariationPayload: Codable, Equatable, Sendable {
       )
     }
     return items
+  }
+}
+
+/// The exact variation and resolved base the user started editing.
+public struct OpenedRecipeVariation: Equatable, Sendable {
+  public var variation: RecipeVariation
+  public var recipeDetail: RecipeDetailData
+
+  public init(variation: RecipeVariation, recipeDetail: RecipeDetailData) {
+    self.variation = variation
+    self.recipeDetail = recipeDetail
   }
 }
 
@@ -1382,31 +1549,53 @@ extension RecipeRepository {
   /// `unrepresentableEdits` before writing so no part of a richer edit is lost.
   @discardableResult
   public static func saveEditedVariation(
-    _ variationID: RecipeVariation.ID,
+    opened: OpenedRecipeVariation,
     resolvedDetail: RecipeDetailData,
-    name: String,
-    note: String?,
+    name: String? = nil,
+    note: String? = nil,
     in db: Database,
     now: Date
   ) throws -> RecipeVariationDerivation {
-    guard let variation = try RecipeVariation.find(variationID).fetchOne(db) else {
-      throw RecipeAdjustmentError.missingVariation(variationID)
+    guard let stored = try RecipeVariation.find(opened.variation.id).fetchOne(db) else {
+      throw RecipeAdjustmentError.missingVariation(opened.variation.id)
     }
-    guard let baseDetail = try fetchDetail(recipeID: variation.recipeID, in: db) else {
-      throw RecipeAdjustmentError.missingRecipe(variation.recipeID)
+    guard let currentDetail = try fetchDetail(recipeID: opened.variation.recipeID, in: db) else {
+      throw RecipeAdjustmentError.missingRecipe(opened.variation.recipeID)
     }
 
-    let derivation = baseDetail.derivingVariation(from: resolvedDetail)
+    let openedResolution = try opened.recipeDetail.resolved(applying: opened.variation)
+    let openedDerivation = openedResolution.detail.derivingVariation(from: openedResolution.detail).payload
+    let derivation = openedResolution.detail.derivingVariation(from: resolvedDetail)
     guard derivation.isRepresentable else { return derivation }
-    let deltas = try derivation.payload.encodedData()
-
-    try RecipeVariation.find(variationID).update {
-      $0.name = #bind(variationName(name, fallback: variation.name))
-      $0.note = #bind(note?.nonEmptyAdjustmentText)
-      $0.deltas = #bind(deltas)
-      $0.dateModified = #bind(now)
+    let storedPayload = try RecipeVariationPayload.decode(stored.deltas, variationID: stored.id)
+    let mergedPayload: RecipeVariationPayload
+    if derivation.payload == openedDerivation {
+      mergedPayload = storedPayload
+    } else {
+      mergedPayload = mergeVariationPayload(
+        edited: derivation.payload,
+        opened: openedDerivation,
+        stored: storedPayload,
+        recipe: opened.recipeDetail
+      )
     }
-    .execute(db)
+    var updated = stored
+    let backfilled = mergedPayload.backfillingAnchors(in: currentDetail, variation: stored).payload
+    if backfilled != storedPayload {
+      updated.deltas = try backfilled.encodedData()
+    }
+    if let name, name != opened.variation.name {
+      updated.name = variationName(name, fallback: stored.name)
+    }
+    if let note, note != opened.variation.note {
+      updated.note = note.nonEmptyAdjustmentText
+    }
+    guard updated.name != stored.name || updated.note != stored.note || updated.deltas != stored.deltas else {
+      return derivation
+    }
+    updated.dateModified = now
+
+    try RecipeVariation.upsert { updated }.execute(db)
     return derivation
   }
 

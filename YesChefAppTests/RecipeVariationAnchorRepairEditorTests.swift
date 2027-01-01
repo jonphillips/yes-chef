@@ -76,6 +76,24 @@ struct RecipeVariationAnchorRepairEditorTests {
       expectNoDifference(model.repairItems, [])
       expectNoDifference(model.unresolvedAnchors, [])
       expectNoDifference(model.resolvedDetail?.ingredientLines.map(\.originalText), ["2 tablespoons lime juice"])
+
+      try await database.write { db in
+        try RecipeVariation.find(variationID).update { $0.name = "Remote Lime" }.execute(db)
+      }
+      if let index = model.resolvedDetail?.ingredientLines.firstIndex(where: { $0.id == ingredientID }) {
+        model.resolvedDetail?.ingredientLines[index].originalText = "3 tablespoons lime juice"
+      }
+      #expect(await model.saveButtonTapped() == .saved)
+      let saved = try await database.read { db in
+        try #require(try RecipeVariation.find(variationID).fetchOne(db))
+      }
+      expectNoDifference(saved.name, "Remote Lime")
+      let savedDetail = try await database.read { db in
+        try #require(try RecipeDetailRequest(recipeID: recipeID).fetch(db))
+      }
+      expectNoDifference(try savedDetail.resolved(applying: saved).detail.ingredientLines.map(\.originalText), [
+        "3 tablespoons lime juice",
+      ])
     }
   }
 }
