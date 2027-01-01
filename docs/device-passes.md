@@ -1,12 +1,12 @@
 # Device passes & held ops
 
-Jon's checklist: real-device passes owed by merged work, and held ops steps. `NEXT_UP.md`'s **Owed** line
-points here. The executor never reads this file; it only appends its own gate through `closeout`.
+Jon's checklist: real-device passes owed by merged work, and held ops steps.
+The executor never reads this file; it only appends its own gate through `closeout`.
 
 - **Adding:** `closeout` puts a new gate at the end of **Owed now**, so that list runs oldest to newest. Don't add
   at the top.
-- **Clearing:** when a pass clears, the architect or Jon deletes its line and adds a note to `DONE-LOG.md`. The
-  DONE-LOG's earlier "Owed" line stays, because it's history. Telling the architect what cleared is enough.
+- **Clearing:** when a pass clears, the architect or Jon deletes its line. Telling the architect what
+  cleared is enough.
 - **Held:** waiting on an ops step or on other work. Move a line to **Owed now** when it can be run.
 
 **Standing state (not a task):** Yes Chef runs on CloudKit Production on both physical devices (`iPad Pro 13-inch
@@ -63,7 +63,7 @@ Rewritten 2026-12-19 against `main` at 4486de9, replacing the 2026-12-09 sheet. 
 carries the code for every gate above except Check iCloud across devices, which needs a build after #597. Each
 sitting names its gates. Run each gate's line as written, in the order given; a gate clears when its line passes.
 Report a sitting as "all pass", or give the gates that didn't, with a screenshot. The architect then deletes the
-cleared lines in a plan PR, with a DONE-LOG note.
+cleared lines in a plan PR.
 
 **Leave Spanish Croquetas (Master Recipe) alone on both devices** until overwrite-sync-loss S2 has run. Its rows are
 that gate's evidence. **Never install a Debug build from before #526** on either device: SQLiteData 1.13.0's

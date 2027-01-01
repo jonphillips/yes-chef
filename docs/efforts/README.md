@@ -6,8 +6,8 @@ implements a decision (or explores toward one).
 
 **A brief's location is its status** (jon-platform ADR-0005 D10). This folder's root holds
 only live briefs, and this index lists only them. Shipped, retired, superseded and parked
-briefs live in [`archive/`](archive/), which needs no index: the folder listing and
-[`../DONE-LOG.md`](../DONE-LOG.md) cover it. Parked work has a one-line candidate in
+briefs live in [`archive/`](archive/), which needs no index: the folder listing
+covers it. Parked work has a one-line candidate in
 [`../open-questions.md`](../open-questions.md). For what's outstanding, run
 `jon-platform/scripts/outstanding`.
 
@@ -18,8 +18,7 @@ discoverable"):
   **Ready**, **Dispatched**, **Blocked**) and a one-line `Summary:`; the entry below copies
   them.
 - **Archive on completion.** The PR that finishes an effort runs
-  `jon-platform/scripts/archive-brief` alongside its `DONE-LOG.md` entry and drops the row
-  here. Parking or retiring a brief happens in a plan PR.
+  `jon-platform/scripts/archive-brief` and drops the row here. Parking or retiring a brief happens in a plan PR.
 - **Search before authoring.** Before writing a new effort or an ADR, `grep -ri
   <topic> docs/` and read adjacent efforts, including `archive/`, and cross-link them.
 
