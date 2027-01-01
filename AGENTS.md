@@ -60,7 +60,7 @@ now house law are one-line pointers to where the rule lives.
 7. A review that finds a data-preservation bug gets a regression test, covering at least stable IDs
    and the preservation of out-of-scope structured data.
 8. No agent drives or screenshots a simulator; Jon does the UI pass (jon-platform
-   `agent-collaboration.md` § The loop, "A runtime check is either a UI test or Jon's").
+   `agent-collaboration.md` § The loop, "Nobody drives a simulator").
 9. Verify lean, per [`docs/verification.md`](docs/verification.md).
 
 ## Data Preservation Rules
