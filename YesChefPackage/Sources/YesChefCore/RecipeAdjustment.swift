@@ -53,6 +53,11 @@ private enum VariationStepEdit: Equatable {
   case remove(RecipeStepReference)
 }
 
+private struct VariationAddGroup: Hashable {
+  var sectionName: String?
+  var sectionID: UUID?
+}
+
 private struct VariationInsertGroup: Hashable {
   var anchor: UUID?
   var sectionID: UUID?
@@ -91,26 +96,19 @@ func mergeVariationPayload(
       ingredientOps.append(latest)
     }
   }
-  let addedSections = Set((opened.ingredientOps + edited.ingredientOps + stored.ingredientOps).flatMap { op -> [String?] in
-    if case let .add(_, name) = op { return [name] }
-    return []
-  })
-  for sectionName in addedSections.sorted(by: { ($0 ?? "") < ($1 ?? "") }) {
-    let old = opened.ingredientOps.compactMap { op -> String? in
-      if case let .add(line, section) = op, section == sectionName { return line }
-      return nil
+  func addGroup(_ op: RecipeIngredientDelta) -> (group: VariationAddGroup, line: String)? {
+    guard case let .add(line, sectionName, sectionID) = op else { return nil }
+    return (VariationAddGroup(sectionName: sectionName, sectionID: sectionID), line)
+  }
+  let addGroups = Set((opened.ingredientOps + edited.ingredientOps + stored.ingredientOps).compactMap { addGroup($0)?.group })
+  for group in addGroups.sorted(by: {
+    ($0.sectionName ?? "", $0.sectionID?.uuidString ?? "") < ($1.sectionName ?? "", $1.sectionID?.uuidString ?? "")
+  }) {
+    func lines(_ payload: RecipeVariationPayload) -> [String] {
+      payload.ingredientOps.compactMap { addGroup($0) }.filter { $0.group == group }.map(\.line)
     }
-    let local = edited.ingredientOps.compactMap { op -> String? in
-      if case let .add(line, section) = op, section == sectionName { return line }
-      return nil
-    }
-    let latest = stored.ingredientOps.compactMap { op -> String? in
-      if case let .add(line, section) = op, section == sectionName { return line }
-      return nil
-    }
-    let merged = mergeTextList(local, old, latest)
-    for line in merged where !line.isEmpty {
-      ingredientOps.append(.add(line: line, sectionName: sectionName))
+    for line in mergeTextList(lines(edited), lines(opened), lines(stored)) where !line.isEmpty {
+      ingredientOps.append(.add(line: line, sectionName: group.sectionName, sectionID: group.sectionID))
     }
   }
 
@@ -264,8 +262,9 @@ public struct RecipeAdjustmentProposal: Codable, Equatable, Sendable {
     var unresolvedAnchors: [RecipeVariationUnresolvedAnchor] = []
     for op in ingredientOps {
       switch op {
-      case let .add(line, sectionName):
+      case let .add(line, sectionName, sectionID):
         guard let section = targetIngredientSection(
+          id: sectionID,
           named: sectionName,
           sections: &ingredientSections,
           recipeID: detail.recipe.id,
@@ -393,8 +392,12 @@ public struct RecipeVariationPayload: Codable, Equatable, Sendable {
     let steps = detail.instructionGroups.flatMap(\.steps)
     payload.ingredientOps = try ingredientOps.map { operation in
       switch operation {
-      case .add:
-        return operation
+      case let .add(line, name, id):
+        // Without a match the review showed the line in the first section, so that's the one it keeps.
+        guard let section = namedIngredientSection(id: id, named: name, in: detail.ingredientSections)
+          ?? detail.ingredientSections.min(by: { $0.sortOrder < $1.sortOrder })
+        else { return operation }
+        return .add(line: line, sectionName: section.name, sectionID: section.id)
       case let .remove(reference):
         return .remove(try normalizedIngredientReference(reference, in: detail.ingredientLines))
       case let .substitute(reference, line):
@@ -436,12 +439,15 @@ public struct RecipeVariationPayload: Codable, Equatable, Sendable {
     opened: Self
   ) -> (known: Self, unknown: Self) {
     let steps = detail.instructionGroups.flatMap(\.steps)
-    let sections = detail.ingredientSections.compactMap { $0.name?.lowercased() }
     func isKnown(_ operation: RecipeIngredientDelta) -> Bool {
       switch operation {
-      case let .add(_, section):
-        // An add the editor opened with was shown somewhere, whatever its section name says.
-        section.map { sections.contains($0.lowercased()) } ?? true || opened.ingredientOps.contains(operation)
+      case let .add(_, name, id):
+        // An add the editor opened with was shown somewhere, whatever its section says. Otherwise an ID that
+        // isn't here belongs to a newer section, even when an older one has the same name.
+        opened.ingredientOps.contains(operation)
+          || (id == nil && name == nil)
+          || (id == nil || detail.ingredientSections.contains { $0.id == id })
+            && namedIngredientSection(id: id, named: name, in: detail.ingredientSections) != nil
       case let .remove(reference), let .substitute(reference, _), let .scale(reference, _):
         reference.index(in: detail.ingredientLines) != nil
       }
@@ -476,7 +482,7 @@ public struct RecipeVariationPayload: Codable, Equatable, Sendable {
     payload.ingredientOps = ingredientOps.map { operation in
       switch operation {
       case .add:
-        return operation
+        return operation.pinningAddedSection(in: detail.ingredientSections)
       case let .remove(reference):
         guard let reference = normalizedIngredientReferenceIfPossible(reference, in: detail.ingredientLines) else {
           unresolvedAnchors.append(
@@ -555,8 +561,9 @@ public struct RecipeVariationPayload: Codable, Equatable, Sendable {
     var uuids = VariationUUIDSequence(variationID: variationID)
     for (index, operation) in ingredientOps.enumerated() {
       switch operation {
-      case let .add(line, sectionName):
+      case let .add(line, sectionName, sectionID):
         guard let section = targetIngredientSection(
+          id: sectionID,
           named: sectionName,
           sections: &ingredientSections,
           recipeID: detail.recipe.id,
@@ -822,10 +829,24 @@ public enum RecipeVariationIngredientHighlight: Equatable, Sendable {
 }
 
 public enum RecipeIngredientDelta: Codable, Equatable, Sendable {
-  case add(line: String, sectionName: String?)
+  /// `sectionID` places the line. `sectionName` is what the model writes, and the fallback when the ID is
+  /// missing (older builds) or its section was deleted. Neither is an anchor: a line with no matching
+  /// section goes to the first one.
+  case add(line: String, sectionName: String?, sectionID: IngredientSection.ID? = nil)
   case remove(RecipeIngredientReference)
   case substitute(RecipeIngredientReference, line: String)
   case scale(RecipeIngredientReference, line: String)
+}
+
+extension RecipeIngredientDelta {
+  /// Stores the ID and current name of the section an added line names. Without a match nothing is guessed,
+  /// so a section renamed back, or not synced yet, can still match later.
+  fileprivate func pinningAddedSection(in sections: [IngredientSection]) -> Self {
+    guard case let .add(line, name, id) = self,
+      let section = namedIngredientSection(id: id, named: name, in: sections)
+    else { return self }
+    return .add(line: line, sectionName: section.name, sectionID: section.id)
+  }
 }
 
 public struct RecipeIngredientReference: Codable, Equatable, Sendable {
@@ -2122,7 +2143,7 @@ public extension RecipeDetailData {
       guard let section = editedIngredientSections[line.sectionID], baseIngredientSections[section.id] != nil else {
         continue
       }
-      ingredientOps.append(.add(line: line.originalText, sectionName: section.name))
+      ingredientOps.append(.add(line: line.originalText, sectionName: section.name, sectionID: section.id))
     }
 
     let baseInstructionSections = Dictionary(uniqueKeysWithValues: instructionSections.map { ($0.id, $0) })
@@ -2309,18 +2330,26 @@ private func adjustmentContext(_ detail: RecipeDetailData) -> String {
   return lines.joined(separator: "\n")
 }
 
+private func namedIngredientSection(
+  id: IngredientSection.ID?,
+  named name: String?,
+  in sections: [IngredientSection]
+) -> IngredientSection? {
+  if let id, let section = sections.first(where: { $0.id == id }) { return section }
+  guard let name else { return nil }
+  return sections.sorted { $0.sortOrder < $1.sortOrder }
+    .first { $0.name?.caseInsensitiveCompare(name) == .orderedSame }
+}
+
 private func targetIngredientSection(
+  id: IngredientSection.ID?,
   named sectionName: String?,
   sections: inout [IngredientSection],
   recipeID: Recipe.ID,
   uuid: () -> UUID
 ) -> IngredientSection? {
+  if let section = namedIngredientSection(id: id, named: sectionName, in: sections) { return section }
   let sortedSections = sections.sorted { $0.sortOrder < $1.sortOrder }
-  if let sectionName,
-    let section = sortedSections.first(where: { $0.name?.caseInsensitiveCompare(sectionName) == .orderedSame })
-  {
-    return section
-  }
   if let firstSection = sortedSections.first {
     return firstSection
   }

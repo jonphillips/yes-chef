@@ -39,8 +39,12 @@ final class RecipeVariationEditorModel {
     _baseDetail = Fetch(wrappedValue: nil, RecipeDetailRequest(recipeID: recipeID), animation: .default)
   }
 
+  /// A repair resolves the variation again, which would drop row edits made before it. The anchors that
+  /// need one are known when the editor opens, so the rows stay locked until none is left.
+  var canEditRows: Bool { unresolvedAnchors.isEmpty }
+
   var isSaveDisabled: Bool {
-    isSaving || isRepairingAnchor || !unresolvedAnchors.isEmpty || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    isSaving || isRepairingAnchor || !canEditRows || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 
   var repairIngredientLines: [IngredientLine] {
@@ -113,7 +117,7 @@ final class RecipeVariationEditorModel {
   }
 
   func addIngredientSection() {
-    guard var detail = resolvedDetail else { return }
+    guard canEditRows, var detail = resolvedDetail else { return }
     detail.ingredientSections.append(
       IngredientSection(
         id: uuid(), recipeID: recipeID, name: nil,
@@ -124,7 +128,7 @@ final class RecipeVariationEditorModel {
   }
 
   func addIngredientLine(to sectionID: IngredientSection.ID) {
-    guard var detail = resolvedDetail else { return }
+    guard canEditRows, var detail = resolvedDetail else { return }
     let sortOrder = (detail.ingredientLines.filter { $0.sectionID == sectionID }.map(\.sortOrder).max() ?? -1) + 1
     detail.ingredientLines.append(
       IngredientLine(id: uuid(), recipeID: recipeID, sectionID: sectionID, originalText: "", sortOrder: sortOrder)
@@ -133,13 +137,13 @@ final class RecipeVariationEditorModel {
   }
 
   func removeIngredientLine(_ id: IngredientLine.ID) {
-    guard var detail = resolvedDetail else { return }
+    guard canEditRows, var detail = resolvedDetail else { return }
     detail.ingredientLines.removeAll { $0.id == id }
     resolvedDetail = detail
   }
 
   func addInstructionSection() {
-    guard var detail = resolvedDetail else { return }
+    guard canEditRows, var detail = resolvedDetail else { return }
     detail.instructionSections.append(
       InstructionSection(
         id: uuid(), recipeID: recipeID, name: nil,
@@ -150,7 +154,7 @@ final class RecipeVariationEditorModel {
   }
 
   func addInstructionStep(to sectionID: InstructionSection.ID) {
-    guard var detail = resolvedDetail else { return }
+    guard canEditRows, var detail = resolvedDetail else { return }
     let sortOrder = (detail.instructionSteps.filter { $0.sectionID == sectionID }.map(\.sortOrder).max() ?? -1) + 1
     detail.instructionSteps.append(
       InstructionStep(id: uuid(), recipeID: recipeID, sectionID: sectionID, text: "", sortOrder: sortOrder)
@@ -159,7 +163,7 @@ final class RecipeVariationEditorModel {
   }
 
   func removeInstructionStep(_ id: InstructionStep.ID) {
-    guard var detail = resolvedDetail else { return }
+    guard canEditRows, var detail = resolvedDetail else { return }
     detail.instructionSteps.removeAll { $0.id == id }
     resolvedDetail = detail
   }
@@ -168,7 +172,7 @@ final class RecipeVariationEditorModel {
     Binding(
       get: { self.resolvedDetail?.ingredientLines.first { $0.id == id }?.originalText ?? "" },
       set: { text in
-        guard var detail = self.resolvedDetail,
+        guard self.canEditRows, var detail = self.resolvedDetail,
           let index = detail.ingredientLines.firstIndex(where: { $0.id == id })
         else { return }
         detail.ingredientLines[index].originalText = text
@@ -181,7 +185,7 @@ final class RecipeVariationEditorModel {
     Binding(
       get: { self.resolvedDetail?.instructionSteps.first { $0.id == id }?.text ?? "" },
       set: { text in
-        guard var detail = self.resolvedDetail,
+        guard self.canEditRows, var detail = self.resolvedDetail,
           let index = detail.instructionSteps.firstIndex(where: { $0.id == id })
         else { return }
         detail.instructionSteps[index].text = text
@@ -262,7 +266,7 @@ struct RecipeVariationEditorView: View {
         Section {
           RecipeVariationRepairNotice(
             anchors: model.unresolvedAnchors,
-            blocksSaving: true
+            blocksEditing: true
           )
           Button("Repair Anchors", systemImage: "wrench.and.screwdriver") {
             isRepairingAnchors = true
@@ -270,8 +274,11 @@ struct RecipeVariationEditorView: View {
         }
       }
       if let detail = model.resolvedDetail {
-        ingredients(detail: detail, model: model)
-        instructions(detail: detail, model: model)
+        Group {
+          ingredients(detail: detail, model: model)
+          instructions(detail: detail, model: model)
+        }
+        .disabled(!model.canEditRows)
       } else {
         ContentUnavailableView("Loading Variation", systemImage: "square.stack.3d.up")
       }

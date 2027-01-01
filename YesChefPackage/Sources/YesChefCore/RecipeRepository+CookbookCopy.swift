@@ -176,7 +176,7 @@ extension RecipeRepository {
           }
           payload.ingredientOps = payload.ingredientOps.map { op in
             switch op {
-            case .add: op
+            case let .add(line, name, sectionID): .add(line: line, sectionName: name, sectionID: sectionID.flatMap { ingredientSections[$0] })
             case let .remove(ref): .remove(ingredient(ref))
             case let .substitute(ref, line): .substitute(ingredient(ref), line: line)
             case let .scale(ref, line): .scale(ingredient(ref), line: line)

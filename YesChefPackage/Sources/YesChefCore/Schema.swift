@@ -1605,9 +1605,9 @@ private func recipeSyncMetadataStates(
 }
 
 public enum YesChefDataPasses {
-  // Raise codeVersion when the pass list changes. The file version independently re-runs passes
-  // when promoted kitchen knowledge changes.
-  private static let codeVersion = 6
+  // Raise codeVersion when the pass list, or what a pass does, changes. The file version independently
+  // re-runs passes when promoted kitchen knowledge changes.
+  private static let codeVersion = 7
   public static var currentVersion: Int { codeVersion + BuiltInKnowledge.current.version }
 
   public static func runIfNeeded(in database: any DatabaseWriter) async {

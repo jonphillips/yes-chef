@@ -17,6 +17,8 @@ struct RecipeVariationAnchorRepairEditorTests {
     let secondIngredientID = SampleUUIDSequence.uuid(91_705)
     let variationID = SampleUUIDSequence.uuid(91_703)
     let missingIngredientID = SampleUUIDSequence.uuid(91_704)
+    let instructionSectionID = SampleUUIDSequence.uuid(91_706)
+    let stepID = SampleUUIDSequence.uuid(91_707)
 
     try await withDependencies {
       try $0.bootstrapDatabase()
@@ -62,6 +64,14 @@ struct RecipeVariationAnchorRepairEditorTests {
           )
         }
         .execute(db)
+        try InstructionSection.insert {
+          InstructionSection(id: instructionSectionID, recipeID: recipeID, sortOrder: 0)
+        }
+        .execute(db)
+        try InstructionStep.insert {
+          InstructionStep(id: stepID, recipeID: recipeID, sectionID: instructionSectionID, text: "Toss.", sortOrder: 0)
+        }
+        .execute(db)
         try RecipeVariation.insert {
           RecipeVariation(
             id: variationID,
@@ -87,22 +97,28 @@ struct RecipeVariationAnchorRepairEditorTests {
         try IngredientLine.find(secondIngredientID).update { $0.originalText = "1 tablespoon salt" }.execute(db)
       }
 
+      #expect(!model.canEditRows)
+      let locked = model.resolvedDetail
+      model.ingredientLineText(secondIngredientID).wrappedValue = "typed before the repair"
+      model.addIngredientLine(to: sectionID)
+      model.removeIngredientLine(secondIngredientID)
+      model.instructionStepText(stepID).wrappedValue = "typed before the repair"
+      model.addInstructionStep(to: instructionSectionID)
+      model.removeInstructionStep(stepID)
+      expectNoDifference(model.resolvedDetail, locked)
+
       await model.repairAnchor(repairItem, reanchoringTo: ingredientID)
 
+      #expect(model.canEditRows)
       expectNoDifference(model.repairItems, [])
       expectNoDifference(model.unresolvedAnchors, [])
       expectNoDifference(model.resolvedDetail?.ingredientLines.map(\.originalText), [
         "2 tablespoons lime juice", "1 tablespoon salt",
       ])
 
-      if var detail = model.resolvedDetail,
-        let repairedIndex = detail.ingredientLines.firstIndex(where: { $0.id == ingredientID }),
-        let concurrentIndex = detail.ingredientLines.firstIndex(where: { $0.id == secondIngredientID })
-      {
-        detail.ingredientLines[repairedIndex].originalText = "3 tablespoons lime juice"
-        detail.ingredientLines[concurrentIndex].originalText = "2 teaspoons salt"
-        model.resolvedDetail = detail
-      }
+      model.ingredientLineText(ingredientID).wrappedValue = "3 tablespoons lime juice"
+      model.ingredientLineText(secondIngredientID).wrappedValue = "2 teaspoons salt"
+      model.instructionStepText(stepID).wrappedValue = "Toss well."
       let saveResult = await model.saveButtonTapped()
       #expect(saveResult == .saved, "Got \(saveResult): \(model.errorMessage ?? "no error message")")
       guard saveResult == .saved else {
@@ -119,6 +135,7 @@ struct RecipeVariationAnchorRepairEditorTests {
       expectNoDifference(try savedDetail.resolved(applying: saved).detail.ingredientLines.map(\.originalText), [
         "3 tablespoons lime juice", "2 teaspoons salt",
       ])
+      expectNoDifference(try savedDetail.resolved(applying: saved).detail.instructionSteps.map(\.text), ["Toss well."])
     }
   }
 

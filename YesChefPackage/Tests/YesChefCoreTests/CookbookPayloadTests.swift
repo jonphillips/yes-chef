@@ -56,7 +56,8 @@ struct CookbookPayloadTests {
     let category = Category(id: categoryID, name: "Thai", facetID: facetID, sortOrder: 0, dateCreated: now)
     let join = RecipeCategory(id: UUID(), recipeID: originalID, categoryID: categoryID)
     let serve = RecipeServeWith(id: UUID(), recipeID: originalID, linkedRecipeID: targetID, title: "Bread", sortOrder: 0, provenance: .model, dateCreated: now, dateModified: now, editedAt: now)
-    let payload = RecipeVariationPayload(ingredientOps: [.substitute(.init(id: duplicateLine.id, originalText: "1 onion"), line: "2 onions")],
+    let payload = RecipeVariationPayload(ingredientOps: [.substitute(.init(id: duplicateLine.id, originalText: "1 onion"), line: "2 onions"),
+      .add(line: "1 leek", sectionName: nil, sectionID: sectionID)],
       methodStepReplacements: [.init(id: stepID, originalText: "Cook", replacementText: "Fry")],
       methodStepStructuralOps: [.insert(after: .init(id: stepID, originalText: "Cook"), sectionID: instructionID, text: "Serve")])
     let variation = RecipeVariation(id: UUID(), recipeID: originalID, name: "Variation", sortIndex: 0, deltas: try payload.encodedData(), dateCreated: now, dateModified: now)
@@ -106,6 +107,7 @@ struct CookbookPayloadTests {
       let decoded = try RecipeVariationPayload.decode(copiedVariation.deltas, variationID: copiedVariation.id)
       guard case let .substitute(ref, _) = decoded.ingredientOps[0] else { Issue.record("Missing substitute"); return }
       #expect(ref.id == copiedLine.id)
+      expectNoDifference(decoded.ingredientOps[1], .add(line: "1 leek", sectionName: nil, sectionID: copiedLine.sectionID))
       let copiedStep = try #require(try InstructionStep.where { $0.recipeID.eq(copy.recipeID) }.fetchOne(db))
       #expect(decoded.methodStepReplacements[0].id == copiedStep.id)
       guard case let .insert(after, mappedSection, _) = decoded.methodStepStructuralOps[0] else { Issue.record("Missing insert"); return }
