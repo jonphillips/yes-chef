@@ -27,3 +27,4 @@ discoverable"):
 | Brief | Implements | Status |
 | --- | --- | --- |
 | [overwrite-sync-loss.md](overwrite-sync-loss.md) | sync-not-applied-diagnosis readout | Blocked |
+| [variation-rows-stay-put.md](variation-rows-stay-put.md) | `docs/bugs.md` variation-section-rename, variation-repair-drops-edits | Dispatched |
