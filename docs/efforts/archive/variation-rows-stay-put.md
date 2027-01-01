@@ -4,8 +4,8 @@ Status: Dispatched
 Summary: Renaming an ingredient section no longer moves the ingredients a variation added there, and repairing a variation can't drop what you typed first. Variations store one more optional value. No schema change.
 
 Takes `docs/bugs.md` **variation-section-rename** and **variation-repair-drops-edits**. Related:
-[variation-editor-saves-what-changed](archive/variation-editor-saves-what-changed.md),
-[ADR-0021](../decisions/ADR-0021-recipe-variations.md).
+[variation-editor-saves-what-changed](variation-editor-saves-what-changed.md),
+[ADR-0021](../../decisions/ADR-0021-recipe-variations.md).
 
 ## Why
 
